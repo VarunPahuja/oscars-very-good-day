@@ -30304,6 +30304,7 @@ void main() {
       else if (l) lines.push(l);
     }
     return {
+      id: c2.id,
       name: c2.name,
       x: wx(c2.at.x),
       z: wz(c2.at.y),
@@ -30559,40 +30560,63 @@ void main() {
     if (row) rows.push(row);
     return rows;
   }
+  function drawTightTitle(text, y, color, shadow) {
+    const full = textWidth(text, 1);
+    if (full <= internalW - 6) {
+      drawText(hctx, text, Math.round((internalW - full) / 2), y, color, 1, shadow);
+      return;
+    }
+    const pitch = 5;
+    const tw = text.length * pitch - 1;
+    let x = Math.round((internalW - tw) / 2);
+    for (const ch of text.toUpperCase()) {
+      drawText(hctx, ch, x, y, color, 1, shadow);
+      x += pitch;
+    }
+  }
   function drawMap() {
     const w = internalW;
     const h = internalH;
     hctx.clearRect(0, 0, w, h);
     hctx.fillStyle = P.ink;
     hctx.fillRect(0, 0, w, h);
-    const titleRows = wrap(TEXT.map.title, w - 10);
-    let ty0 = 4;
-    for (const row of titleRows) {
-      drawText(hctx, row, Math.round((w - textWidth(row, 1)) / 2), ty0, P.paper, 1);
-      ty0 += 9;
-    }
-    const stripH = 18;
     const narrow = w < 170;
-    const pad = 6;
-    const top = ty0 + 2 + (narrow ? stripH : 0);
+    const dot = Math.max(2, Math.round(w / 90));
+    const pad = narrow ? 2 : 6;
+    const slot = narrow ? 9 : 10;
+    const stripH = 14;
+    const titleH = 9;
+    const legendH = 11;
+    const gap = narrow ? 6 : 8;
+    const underRows = narrow ? 2 : 1;
     const availW = w - pad * 2;
-    const availH = h - top - 13;
+    const availH = h - titleH - stripH - underRows * 10 - gap * 2 - 16;
     const k = Math.min(availW / MAP_W, availH / MAP_H);
     const mw = Math.max(8, Math.round(MAP_W * k));
     const mh = Math.max(6, Math.round(MAP_H * k));
+    const blockH = titleH + gap + stripH + gap + mh + gap + underRows * 10;
     const ox = Math.round((w - mw) / 2);
-    const oy = top + Math.round((availH - mh) / 2);
+    let oy = Math.round((h - blockH) / 2) + titleH + gap + stripH + gap;
     const detailed = mw >= 120;
-    if (narrow) {
-      const slot = 10;
+    drawTightTitle(TEXT.map.title, Math.round((h - blockH) / 2), P.paper, "rgba(47,38,32,0.6)");
+    {
       const stripW = spots.length * slot + 4;
       const sx = Math.round((w - stripW) / 2);
-      const sy = ty0 + 2;
+      const sy = Math.round((h - blockH) / 2) + titleH + gap;
       hctx.fillStyle = "rgba(251,241,220,0.12)";
-      hctx.fillRect(sx, sy, stripW, 14);
+      hctx.fillRect(sx, sy, stripW, stripH);
       spots.forEach((sp, i) => {
-        hctx.fillStyle = sp.found ? P.paper : "rgba(251,241,220,0.25)";
-        hctx.fillRect(sx + 3 + i * slot, sy + 3, slot - 3, 8);
+        const bx2 = sx + 2 + i * slot;
+        const by = sy + 3;
+        if (sp.found) {
+          hctx.fillStyle = P.paper;
+          hctx.fillRect(bx2, by, slot - 3, 8);
+        } else {
+          hctx.fillStyle = "rgba(251,241,220,0.32)";
+          hctx.fillRect(bx2, by, slot - 3, 8);
+          hctx.fillStyle = P.paper;
+          hctx.fillRect(bx2 + 1, by + 3, slot - 5, 2);
+        }
       });
     }
     hctx.fillStyle = P.paperEdge;
@@ -30645,33 +30669,30 @@ void main() {
       box2(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.floor2);
       box2(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y0 + 1, P.roof);
     }
-    const dot = Math.max(2, Math.round(w / 90));
     const markers = [];
     const mark2 = (px, py, half) => {
       markers.push({ x: px - half - 1, y: py - half - 1, w: half * 2 + 3, h: half * 2 + 3 });
     };
     for (const sp of spots) mark2(X(sp.x + MAP_W / 2), Y(sp.z + MAP_H / 2), dot + 1);
-    for (const m of family) if (present(m)) mark2(X(m.x + MAP_W / 2), Y(m.z + MAP_H / 2), dot);
-    mark2(X(player.x + MAP_W / 2), Y(player.z + MAP_H / 2), dot + 2);
+    for (const m of family) if (present(m)) mark2(X(m.x + MAP_W / 2), Y(m.z + MAP_H / 2), m.id === "human" ? dot + 2 : dot - 1);
+    mark2(X(player.x + MAP_W / 2), Y(player.z + MAP_H / 2), dot + 3);
     if (detailed) {
       const placed = [];
       const clash = (r) => placed.some((p) => r.x < p.x + p.w + 2 && r.x + r.w > p.x - 2 && r.y < p.y + p.h + 2 && r.y + r.h > p.y - 2) || markers.some((m) => r.x < m.x + m.w + 1 && r.x + r.w > m.x - 1 && r.y < m.y + m.h + 1 && r.y + r.h > m.y - 1);
-      const name = (text, tx, ty, plate2) => {
+      const name = (text, lx, ly, plate2) => {
         const tw = textWidth(text, 1);
-        const lx = X(tx);
-        const ly = Y(ty);
         const tries = [
           [0, 0],
-          [0, 10],
-          [0, -10],
-          [0, 20],
-          [0, -20],
+          [0, 11],
+          [0, -11],
+          [0, 22],
+          [0, -22],
           [-(tw + 6), 0],
           [6, 0],
-          [-(tw + 6), 10],
-          [6, 10],
-          [-(tw + 6), -10],
-          [6, -10]
+          [-(tw + 6), 11],
+          [6, 11],
+          [-(tw + 6), -11],
+          [6, -11]
         ];
         for (const [dx, dy] of tries) {
           const px = lx + dx;
@@ -30690,9 +30711,9 @@ void main() {
           return;
         }
       };
-      name("HOUSE", HOUSE.x0, HOUSE.y1 + 1.4, true);
-      name("GARDEN", GARDEN.x0, GARDEN.y1 + 1.4, true);
-      name("POND", POND.tx - 3, POND.ty - POND.ry - 4.4, false);
+      name("HOUSE", X(HOUSE.x0), Y(HOUSE.y1 + 1) + 3, true);
+      name("GARDEN", X(GARDEN.x1 + 1) + 2, Y(GARDEN.y0 + 2), true);
+      name("POND", X(POND.tx - 3), Y(POND.ty - POND.ry) - 12, false);
     }
     for (const sp of spots) {
       const px = X(sp.x + MAP_W / 2);
@@ -30714,24 +30735,55 @@ void main() {
       if (!present(m)) continue;
       const ax = X(m.x + MAP_W / 2);
       const ay = Y(m.z + MAP_H / 2);
+      const mine = m.id === "human";
+      const r = mine ? dot + 1 : Math.max(1, dot - 1);
       hctx.fillStyle = P.panel;
-      hctx.fillRect(ax - dot, ay - dot, dot * 2 + 1, dot * 2 + 1);
+      hctx.fillRect(ax - r, ay - r, r * 2 + 1, r * 2 + 1);
       hctx.fillStyle = m.shirt;
-      hctx.fillRect(ax - dot + 1, ay - dot + 1, dot * 2 - 1, dot * 2 - 1);
+      hctx.fillRect(ax - r + 1, ay - r + 1, r * 2 - 1, r * 2 - 1);
+      if (mine) {
+        hctx.fillStyle = P.paper;
+        hctx.fillRect(ax - r - 2, ay - r - 2, r * 2 + 5, 2);
+        hctx.fillRect(ax - r - 2, ay + r, r * 2 + 5, 2);
+        hctx.fillRect(ax - r - 2, ay - r - 2, 2, r * 2 + 5);
+        hctx.fillRect(ax + r, ay - r - 2, 2, r * 2 + 5);
+      }
     }
-    const hx = X(player.x + MAP_W / 2);
-    const hy = Y(player.z + MAP_H / 2);
-    const hd = dot + 2;
-    hctx.fillStyle = P.panel;
-    hctx.fillRect(hx - hd, hy - hd, hd * 2 + 1, hd * 2 + 1);
-    hctx.fillStyle = Math.sin(performance.now() / 180) > 0 ? P.coatHi : P.fur;
-    hctx.fillRect(hx - hd + 1, hy - hd + 1, hd * 2 - 1, hd * 2 - 1);
-    hctx.fillStyle = P.furDeep;
-    hctx.fillRect(hx - 1, hy - 1, 3, 3);
-    hctx.fillStyle = P.paper;
-    hctx.fillRect(hx - 1, hy - 1, 1, 1);
+    {
+      const hx = X(player.x + MAP_W / 2);
+      const hy = Y(player.z + MAP_H / 2);
+      const hd = dot + 3;
+      hctx.fillStyle = P.panel;
+      hctx.fillRect(hx - hd, hy - hd, hd * 2 + 1, hd * 2 + 1);
+      hctx.fillStyle = Math.sin(performance.now() / 180) > 0 ? P.coatHi : P.fur;
+      hctx.fillRect(hx - hd + 1, hy - hd + 1, hd * 2 - 1, hd * 2 - 1);
+      hctx.fillStyle = P.furDeep;
+      hctx.fillRect(hx - 2, hy - 2, 5, 5);
+      hctx.fillStyle = P.paper;
+      hctx.fillRect(hx - 1, hy - 1, 2, 2);
+    }
+    const legend = TEXT.map.here;
     const hint = TOUCH2 ? TEXT.map.close : TEXT.map.key + " TO CLOSE";
-    drawText(hctx, hint, Math.round((w - textWidth(hint, 1)) / 2), h - 11, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+    const ring = 7;
+    const legendW = ring + 4 + textWidth(legend, 1);
+    const hintW = textWidth(hint, 1);
+    const rowY = oy + mh + 5;
+    const drawLegend = (lx, ly) => {
+      hctx.fillStyle = P.panel;
+      hctx.fillRect(lx, ly + 1, ring, ring);
+      hctx.fillStyle = P.paper;
+      hctx.fillRect(lx + 1, ly + 2, ring - 2, ring - 2);
+      hctx.fillStyle = P.panel;
+      hctx.fillRect(lx + 2, ly + 3, ring - 4, ring - 4);
+      drawText(hctx, legend, lx + ring + 4, ly, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+    };
+    if (narrow) {
+      drawLegend(Math.round((w - legendW) / 2), rowY);
+      drawText(hctx, hint, Math.round((w - hintW) / 2), rowY + 11, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+    } else {
+      drawLegend(ox, rowY);
+      drawText(hctx, hint, ox + mw - hintW, rowY, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+    }
   }
   function drawHud() {
     hctx.clearRect(0, 0, internalW, internalH);
