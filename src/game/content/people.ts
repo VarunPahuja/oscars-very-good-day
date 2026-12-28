@@ -70,6 +70,8 @@ export interface Character {
     playsBall?: boolean;
     /** Do they potter about the world, or stay where they are? */
     wanders?: boolean;
+    /** Seated, if they are: their chair is a prop in the layout. */
+    pose?: 'sit';
     /** Placeholders must not ship. */
     placeholder?: boolean;
 }
@@ -285,6 +287,33 @@ export const CAST: Character[] = [
                 pose: 'sit',
                 duration: 2,
                 effect: 'hearts',
+            },
+        ],
+    },
+    {
+        // In the living room, in front of the television, with the remote. He
+        // talks to the screen more than to the family, and Oscar is his footrest.
+        id: 'dadu',
+        name: 'Dadu',
+        at: { x: 18.3, y: 19.6 },
+        look: {
+            shirt: '#7c6a4f', shirtDark: '#5f5140', skin: '#b98459', hair: '#c9c4bb',
+            build: 'stocky', hairStyle: 'cap', old: true,
+        },
+        who: 'oscar',
+        pose: 'sit',
+        beats: [
+            {
+                prompt: 'SAY HI',
+                ask: ['HI. HI.'],
+                caption: ['HE HAS NOT LOOKED AWAY FROM THE TELLY ONCE.', 'I AM ON HIS FEET. HE HAS NOT NOTICED.'],
+                line: [
+                    'Arre, dekho. Dekho what they are doing now.',
+                    'Sit, sit. You are blocking the screen.',
+                    'Best seat in the house. Nobody knows it but me.',
+                ],
+                pose: 'sit',
+                duration: 2,
             },
         ],
     },

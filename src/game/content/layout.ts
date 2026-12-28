@@ -171,7 +171,7 @@ export const BUSHES: [number, number][] = [
 
 export type PropKind =
     | 'bed' | 'tv' | 'bowl' | 'bench' | 'lamp'
-    | 'sofa' | 'table' | 'counter' | 'fridge' | 'cot' | 'wardrobe' | 'pillow' | 'basket';
+    | 'sofa' | 'table' | 'counter' | 'fridge' | 'cot' | 'wardrobe' | 'pillow' | 'basket' | 'chair';
 
 /** Single props, in tiles. */
 export const PROPS: { kind: PropKind; x: number; y: number }[] = [
@@ -191,6 +191,9 @@ export const PROPS: { kind: PropKind; x: number; y: number }[] = [
     // Living room.
     { kind: 'sofa', x: 16.4, y: 16.6 },
     { kind: 'tv', x: 18.6, y: 21 },
+    // Dadu's chair, in front of the television. It lives here, in the layout,
+    // so both builds put the same chair in the same place.
+    { kind: 'chair', x: 18.3, y: 19.6 },
     { kind: 'table', x: 16.4, y: 20.4 },
     // Kitchen.
     { kind: 'counter', x: 23.4, y: 15.6 },

@@ -2,7 +2,7 @@ import { P } from './palette';
 import {
     drawBed, drawBench, drawBowl, drawBush, drawButterfly, drawFence, drawHuman,
     drawItemIcon, drawLamp, drawPortrait, drawTree, drawTv, drawBall, Dir, Pose, ell,
-    drawSofa, drawTable, drawCounter, drawFridge, drawCot, drawWardrobe, drawBasket, drawPillow,
+    drawSofa, drawTable, drawCounter, drawFridge, drawCot, drawWardrobe, drawBasket, drawPillow, drawChair,
 } from './art';
 import { drawDog } from './dog';
 import { buildWorld, isSolid, MAP_H, MAP_W, TILE, WORLD_H, WORLD_W, World } from './world';
@@ -902,6 +902,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
                     else if (prop.kind === 'wardrobe') drawWardrobe(ctx);
                     else if (prop.kind === 'basket') drawBasket(ctx);
                     else if (prop.kind === 'pillow') drawPillow(ctx, Math.round(prop.x / 97) % 3);
+                    else if (prop.kind === 'chair') drawChair(ctx);
                     ctx.restore();
                 },
             });
@@ -926,7 +927,8 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
                 draw: () => {
                     ctx.save();
                     ctx.translate(Math.round(a.x), Math.round(a.y));
-                    drawHuman(ctx, a.dir, a.frame, a.pose, a.def.look);
+                    const basePose = a.def.pose === 'sit' ? 'sit' : 'idle';
+                    drawHuman(ctx, a.dir, a.frame, a.pose === 'idle' ? basePose : a.pose, a.def.look);
                     ctx.restore();
                 },
             });

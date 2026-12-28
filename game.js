@@ -190,6 +190,16 @@
     ell(ctx, 0, -13, 5, 3, P.leaf3);
     px(ctx, -7, -9, 2, 2, P.leaf3);
   }
+  function drawChair(ctx) {
+    px(ctx, -6, 2, 12, 3, P.trunk);
+    px(ctx, -6, -8, 12, 4, P.trunkDark ?? P.trunk);
+    px(ctx, -6, -6, 2, 10, P.trunk);
+    px(ctx, 4, -6, 2, 10, P.trunk);
+    px(ctx, -5, -7, 10, 3, P.path);
+    px(ctx, -5, 5, 2, 4, P.trunk);
+    px(ctx, 3, 5, 2, 4, P.trunk);
+    px(ctx, -6, 1, 12, 1, P.paperEdge);
+  }
   function drawBench(ctx) {
     px(ctx, -13, -6, 3, 7, P.woodDark);
     px(ctx, 10, -6, 3, 7, P.woodDark);
@@ -980,6 +990,9 @@
     // Living room.
     { kind: "sofa", x: 16.4, y: 16.6 },
     { kind: "tv", x: 18.6, y: 21 },
+    // Dadu's chair, in front of the television. It lives here, in the layout,
+    // so both builds put the same chair in the same place.
+    { kind: "chair", x: 18.3, y: 19.6 },
     { kind: "table", x: 16.4, y: 20.4 },
     // Kitchen.
     { kind: "counter", x: 23.4, y: 15.6 },
@@ -1791,6 +1804,38 @@
           pose: "sit",
           duration: 2,
           effect: "hearts"
+        }
+      ]
+    },
+    {
+      // In the living room, in front of the television, with the remote. He
+      // talks to the screen more than to the family, and Oscar is his footrest.
+      id: "dadu",
+      name: "Dadu",
+      at: { x: 18.3, y: 19.6 },
+      look: {
+        shirt: "#7c6a4f",
+        shirtDark: "#5f5140",
+        skin: "#b98459",
+        hair: "#c9c4bb",
+        build: "stocky",
+        hairStyle: "cap",
+        old: true
+      },
+      who: "oscar",
+      pose: "sit",
+      beats: [
+        {
+          prompt: "SAY HI",
+          ask: ["HI. HI."],
+          caption: ["HE HAS NOT LOOKED AWAY FROM THE TELLY ONCE.", "I AM ON HIS FEET. HE HAS NOT NOTICED."],
+          line: [
+            "Arre, dekho. Dekho what they are doing now.",
+            "Sit, sit. You are blocking the screen.",
+            "Best seat in the house. Nobody knows it but me."
+          ],
+          pose: "sit",
+          duration: 2
         }
       ]
     }
@@ -2819,6 +2864,7 @@
             else if (prop.kind === "wardrobe") drawWardrobe(ctx);
             else if (prop.kind === "basket") drawBasket(ctx);
             else if (prop.kind === "pillow") drawPillow(ctx, Math.round(prop.x / 97) % 3);
+            else if (prop.kind === "chair") drawChair(ctx);
             ctx.restore();
           }
         });
@@ -2841,7 +2887,8 @@
           draw: () => {
             ctx.save();
             ctx.translate(Math.round(a.x), Math.round(a.y));
-            drawHuman(ctx, a.dir, a.frame, a.pose, a.def.look);
+            const basePose = a.def.pose === "sit" ? "sit" : "idle";
+            drawHuman(ctx, a.dir, a.frame, a.pose === "idle" ? basePose : a.pose, a.def.look);
             ctx.restore();
           }
         });
@@ -32236,106 +32283,6 @@ void main() {
   var _hashFloat64 = new Float64Array(1);
   var _hashInt32 = new Int32Array(_hashFloat64.buffer);
 
-  // src3d/props.ts
-  var mat = (color) => new MeshLambertMaterial({ color: new Color(color) });
-  function block(w, h, d, color, x, y, z) {
-    const m = new Mesh(new BoxGeometry(w, h, d), mat(color));
-    m.position.set(x, y, z);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    return m;
-  }
-  function buildProp(kind, x, z) {
-    const g = new Group();
-    g.position.set(x, 0, z);
-    switch (kind) {
-      case "bed":
-      case "cot": {
-        const w = kind === "bed" ? 2 : 1.7;
-        const d = kind === "bed" ? 2.9 : 2.4;
-        g.add(block(w, 0.36, d, P.floorLine, 0, 0.18, 0));
-        g.add(block(w - 0.2, 0.24, d - 0.24, P.paper, 0, 0.46, 0));
-        g.add(block(w - 0.4, 0.16, 0.6, P.paperEdge, 0, 0.6, -d / 2 + 0.45));
-        g.add(block(w, 0.5, 0.16, P.floor3, 0, 0.3, -d / 2));
-        return g;
-      }
-      case "sofa": {
-        g.add(block(2.4, 0.42, 0.95, P.carpet2, 0, 0.3, 0));
-        g.add(block(2.4, 0.5, 0.2, P.carpet, 0, 0.6, -0.38));
-        g.add(block(0.2, 0.42, 0.95, P.carpet, -1.1, 0.5, 0));
-        g.add(block(0.2, 0.42, 0.95, P.carpet, 1.1, 0.5, 0));
-        return g;
-      }
-      case "table": {
-        g.add(block(1.8, 0.12, 1.1, P.floor2, 0, 0.66, 0));
-        for (const [dx, dz] of [[-0.75, -0.42], [0.75, -0.42], [-0.75, 0.42], [0.75, 0.42]]) {
-          g.add(block(0.12, 0.6, 0.12, P.floorLine, dx, 0.3, dz));
-        }
-        return g;
-      }
-      case "tv": {
-        g.add(block(1.3, 0.42, 0.5, P.floor3, 0, 0.21, 0));
-        g.add(block(1.5, 0.9, 0.2, "#2f2620", 0, 0.88, 0));
-        g.add(block(1.26, 0.66, 0.06, "#7fc7d6", 0, 0.88, -0.12));
-        return g;
-      }
-      case "counter": {
-        g.add(block(2.6, 0.9, 0.8, P.paper, 0, 0.45, 0));
-        g.add(block(2.7, 0.1, 0.9, P.stone, 0, 0.95, 0));
-        return g;
-      }
-      case "fridge": {
-        g.add(block(1, 1.9, 0.9, "#dfe7ea", 0, 0.95, 0));
-        g.add(block(0.1, 0.7, 0.06, "#b9c4c8", 0.3, 1.3, 0.48));
-        return g;
-      }
-      case "wardrobe": {
-        g.add(block(1.8, 2, 0.7, P.floor3, 0, 1, 0));
-        g.add(block(0.06, 1.6, 0.06, P.floorLine, 0.1, 1, 0.38));
-        return g;
-      }
-      case "bench": {
-        g.add(block(1.8, 0.12, 0.5, P.floor2, 0, 0.45, 0));
-        for (const dx of [-0.7, 0.7]) g.add(block(0.14, 0.45, 0.44, P.floorLine, dx, 0.22, 0));
-        return g;
-      }
-      case "bowl": {
-        g.add(block(0.5, 0.2, 0.5, "#9fb8c9", 0, 0.1, 0));
-        g.add(block(0.3, 0.08, 0.3, P.soil2, 0, 0.22, 0));
-        return g;
-      }
-      case "basket": {
-        g.add(block(0.7, 0.5, 0.7, "#b98a5a", 0, 0.25, 0));
-        return g;
-      }
-      case "lamp": {
-        g.add(block(0.12, 1.6, 0.12, P.stoneDark, 0, 0.8, 0));
-        g.add(block(0.6, 0.4, 0.6, P.sparkle, 0, 1.75, 0));
-        return g;
-      }
-      case "pillow": {
-        g.add(block(0.8, 0.24, 0.6, P.paper, 0, 0.12, 0));
-        return g;
-      }
-      default:
-        return null;
-    }
-  }
-  function buildProps(wx, wz, skip) {
-    const all = new Group();
-    for (const p of PROPS) {
-      if (skip && skip(p)) continue;
-      const g = buildProp(p.kind, wx(p.x), wz(p.y));
-      if (g) all.add(g);
-    }
-    return all;
-  }
-  function oneProp(kind, x, z, rotY = 0) {
-    const g = buildProp(kind, x, z);
-    if (g) g.rotation.y = rotY;
-    return g;
-  }
-
   // src3d/people.ts
   var BUILD_H = { thin: 1.85, regular: 1.8, stocky: 1.72, small: 1.42 };
   var BUILD_W = { thin: 0.44, regular: 0.52, stocky: 0.62, small: 0.4 };
@@ -32421,6 +32368,111 @@ void main() {
     g.add(bx(0.12, 0.46, 0.12, "#6b4630", 0.34, 0.23, -0.3));
     g.add(bx(0.12, 0.46, 0.12, "#6b4630", -0.34, 0.23, 0.3));
     g.add(bx(0.12, 0.46, 0.12, "#6b4630", 0.34, 0.23, 0.3));
+    return g;
+  }
+
+  // src3d/props.ts
+  var mat = (color) => new MeshLambertMaterial({ color: new Color(color) });
+  function block(w, h, d, color, x, y, z) {
+    const m = new Mesh(new BoxGeometry(w, h, d), mat(color));
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    return m;
+  }
+  function buildProp(kind, x, z) {
+    const g = new Group();
+    g.position.set(x, 0, z);
+    switch (kind) {
+      case "bed":
+      case "cot": {
+        const w = kind === "bed" ? 2 : 1.7;
+        const d = kind === "bed" ? 2.9 : 2.4;
+        g.add(block(w, 0.36, d, P.floorLine, 0, 0.18, 0));
+        g.add(block(w - 0.2, 0.24, d - 0.24, P.paper, 0, 0.46, 0));
+        g.add(block(w - 0.4, 0.16, 0.6, P.paperEdge, 0, 0.6, -d / 2 + 0.45));
+        g.add(block(w, 0.5, 0.16, P.floor3, 0, 0.3, -d / 2));
+        return g;
+      }
+      case "chair": {
+        const chair = buildChair();
+        g.add(chair);
+        return g;
+      }
+      case "sofa": {
+        g.add(block(2.4, 0.42, 0.95, P.carpet2, 0, 0.3, 0));
+        g.add(block(2.4, 0.5, 0.2, P.carpet, 0, 0.6, -0.38));
+        g.add(block(0.2, 0.42, 0.95, P.carpet, -1.1, 0.5, 0));
+        g.add(block(0.2, 0.42, 0.95, P.carpet, 1.1, 0.5, 0));
+        return g;
+      }
+      case "table": {
+        g.add(block(1.8, 0.12, 1.1, P.floor2, 0, 0.66, 0));
+        for (const [dx, dz] of [[-0.75, -0.42], [0.75, -0.42], [-0.75, 0.42], [0.75, 0.42]]) {
+          g.add(block(0.12, 0.6, 0.12, P.floorLine, dx, 0.3, dz));
+        }
+        return g;
+      }
+      case "tv": {
+        g.add(block(1.3, 0.42, 0.5, P.floor3, 0, 0.21, 0));
+        g.add(block(1.5, 0.9, 0.2, "#2f2620", 0, 0.88, 0));
+        g.add(block(1.26, 0.66, 0.06, "#7fc7d6", 0, 0.88, -0.12));
+        return g;
+      }
+      case "counter": {
+        g.add(block(2.6, 0.9, 0.8, P.paper, 0, 0.45, 0));
+        g.add(block(2.7, 0.1, 0.9, P.stone, 0, 0.95, 0));
+        return g;
+      }
+      case "fridge": {
+        g.add(block(1, 1.9, 0.9, "#dfe7ea", 0, 0.95, 0));
+        g.add(block(0.1, 0.7, 0.06, "#b9c4c8", 0.3, 1.3, 0.48));
+        return g;
+      }
+      case "wardrobe": {
+        g.add(block(1.8, 2, 0.7, P.floor3, 0, 1, 0));
+        g.add(block(0.06, 1.6, 0.06, P.floorLine, 0.1, 1, 0.38));
+        return g;
+      }
+      case "bench": {
+        g.add(block(1.8, 0.12, 0.5, P.floor2, 0, 0.45, 0));
+        for (const dx of [-0.7, 0.7]) g.add(block(0.14, 0.45, 0.44, P.floorLine, dx, 0.22, 0));
+        return g;
+      }
+      case "bowl": {
+        g.add(block(0.5, 0.2, 0.5, "#9fb8c9", 0, 0.1, 0));
+        g.add(block(0.3, 0.08, 0.3, P.soil2, 0, 0.22, 0));
+        return g;
+      }
+      case "basket": {
+        g.add(block(0.7, 0.5, 0.7, "#b98a5a", 0, 0.25, 0));
+        return g;
+      }
+      case "lamp": {
+        g.add(block(0.12, 1.6, 0.12, P.stoneDark, 0, 0.8, 0));
+        g.add(block(0.6, 0.4, 0.6, P.sparkle, 0, 1.75, 0));
+        return g;
+      }
+      case "pillow": {
+        g.add(block(0.8, 0.24, 0.6, P.paper, 0, 0.12, 0));
+        return g;
+      }
+      default:
+        return null;
+    }
+  }
+  function buildProps(wx, wz, skip) {
+    const all = new Group();
+    for (const p of PROPS) {
+      if (skip && skip(p)) continue;
+      const g = buildProp(p.kind, wx(p.x), wz(p.y));
+      if (g) all.add(g);
+    }
+    return all;
+  }
+  function oneProp(kind, x, z, rotY = 0) {
+    const g = buildProp(kind, x, z);
+    if (g) g.rotation.y = rotY;
     return g;
   }
 
@@ -32879,30 +32931,6 @@ void main() {
         scene.add(art);
       }
     }
-    const DADU = {
-      build: "stocky",
-      shirt: "#7c6a4f",
-      shirtDark: "#5f5140",
-      skin: "#b98459",
-      hair: "#c9c4bb",
-      hairStyle: "cap"
-    };
-    const dadu = buildHuman(DADU, "sit");
-    {
-      const seatX = 18.3;
-      const seatZ = 19.6;
-      const turn = Math.PI / 2;
-      dadu.position.set(wx(seatX), 0, wz(seatZ));
-      dadu.rotation.y = turn;
-      scene.add(dadu);
-      const chair = buildChair();
-      chair.position.set(wx(seatX), 0, wz(seatZ) - 0.05);
-      chair.rotation.y = turn;
-      scene.add(chair);
-      const remote = new Mesh(new BoxGeometry(0.14, 0.2, 0.1), mat2("#2f2620"));
-      remote.position.set(0.42, 0.95, 0.34);
-      dadu.add(remote);
-    }
     const gold = c("#e8a63c");
     const goldDark = c("#c9852b");
     const cream = c("#f6e3bd");
@@ -32987,7 +33015,7 @@ void main() {
       };
     }
     const family = CAST.map((c2) => {
-      const g = buildHuman(lookFor(c2.look), "stand");
+      const g = buildHuman(lookFor(c2.look), c2.pose === "sit" ? "sit" : "stand");
       g.position.set(wx(c2.at.x), 0, wz(c2.at.y));
       g.rotation.y = Math.PI;
       scene.add(g);

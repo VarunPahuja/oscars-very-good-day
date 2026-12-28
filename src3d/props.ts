@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { PROPS, PropKind } from '../src/game/content/layout';
 import { P } from '../src/game/palette';
+import { buildChair } from './people';
 
 const mat = (color: string) => new THREE.MeshLambertMaterial({ color: new THREE.Color(color) });
 
@@ -32,6 +33,11 @@ function buildProp(kind: PropKind, x: number, z: number): THREE.Group | null {
             g.add(block(w - 0.2, 0.24, d - 0.24, P.paper, 0, 0.46, 0));
             g.add(block(w - 0.4, 0.16, 0.6, P.paperEdge, 0, 0.6, -d / 2 + 0.45));
             g.add(block(w, 0.5, 0.16, P.floor3, 0, 0.3, -d / 2));
+            return g;
+        }
+        case 'chair': {
+            const chair = buildChair();
+            g.add(chair);
             return g;
         }
         case 'sofa': {

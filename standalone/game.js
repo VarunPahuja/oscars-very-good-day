@@ -214,6 +214,16 @@ var Oscar = (() => {
     ell(ctx, 0, -13, 5, 3, P.leaf3);
     px(ctx, -7, -9, 2, 2, P.leaf3);
   }
+  function drawChair(ctx) {
+    px(ctx, -6, 2, 12, 3, P.trunk);
+    px(ctx, -6, -8, 12, 4, P.trunkDark ?? P.trunk);
+    px(ctx, -6, -6, 2, 10, P.trunk);
+    px(ctx, 4, -6, 2, 10, P.trunk);
+    px(ctx, -5, -7, 10, 3, P.path);
+    px(ctx, -5, 5, 2, 4, P.trunk);
+    px(ctx, 3, 5, 2, 4, P.trunk);
+    px(ctx, -6, 1, 12, 1, P.paperEdge);
+  }
   function drawBench(ctx) {
     px(ctx, -13, -6, 3, 7, P.woodDark);
     px(ctx, 10, -6, 3, 7, P.woodDark);
@@ -1004,6 +1014,9 @@ var Oscar = (() => {
     // Living room.
     { kind: "sofa", x: 16.4, y: 16.6 },
     { kind: "tv", x: 18.6, y: 21 },
+    // Dadu's chair, in front of the television. It lives here, in the layout,
+    // so both builds put the same chair in the same place.
+    { kind: "chair", x: 18.3, y: 19.6 },
     { kind: "table", x: 16.4, y: 20.4 },
     // Kitchen.
     { kind: "counter", x: 23.4, y: 15.6 },
@@ -1815,6 +1828,38 @@ var Oscar = (() => {
           pose: "sit",
           duration: 2,
           effect: "hearts"
+        }
+      ]
+    },
+    {
+      // In the living room, in front of the television, with the remote. He
+      // talks to the screen more than to the family, and Oscar is his footrest.
+      id: "dadu",
+      name: "Dadu",
+      at: { x: 18.3, y: 19.6 },
+      look: {
+        shirt: "#7c6a4f",
+        shirtDark: "#5f5140",
+        skin: "#b98459",
+        hair: "#c9c4bb",
+        build: "stocky",
+        hairStyle: "cap",
+        old: true
+      },
+      who: "oscar",
+      pose: "sit",
+      beats: [
+        {
+          prompt: "SAY HI",
+          ask: ["HI. HI."],
+          caption: ["HE HAS NOT LOOKED AWAY FROM THE TELLY ONCE.", "I AM ON HIS FEET. HE HAS NOT NOTICED."],
+          line: [
+            "Arre, dekho. Dekho what they are doing now.",
+            "Sit, sit. You are blocking the screen.",
+            "Best seat in the house. Nobody knows it but me."
+          ],
+          pose: "sit",
+          duration: 2
         }
       ]
     }
@@ -2771,6 +2816,7 @@ var Oscar = (() => {
             else if (prop.kind === "wardrobe") drawWardrobe(ctx);
             else if (prop.kind === "basket") drawBasket(ctx);
             else if (prop.kind === "pillow") drawPillow(ctx, Math.round(prop.x / 97) % 3);
+            else if (prop.kind === "chair") drawChair(ctx);
             ctx.restore();
           }
         });
@@ -2793,7 +2839,8 @@ var Oscar = (() => {
           draw: () => {
             ctx.save();
             ctx.translate(Math.round(a.x), Math.round(a.y));
-            drawHuman(ctx, a.dir, a.frame, a.pose, a.def.look);
+            const basePose = a.def.pose === "sit" ? "sit" : "idle";
+            drawHuman(ctx, a.dir, a.frame, a.pose === "idle" ? basePose : a.pose, a.def.look);
             ctx.restore();
           }
         });

@@ -128,6 +128,18 @@ export function drawBush(ctx: CanvasRenderingContext2D): void {
     px(ctx, -7, -9, 2, 2, P.leaf3);
 }
 
+/** A chair: seat, back, four legs. Dadu's, mostly. */
+export function drawChair(ctx: CanvasRenderingContext2D): void {
+    px(ctx, -6, 2, 12, 3, P.trunk);
+    px(ctx, -6, -8, 12, 4, P.trunkDark ?? P.trunk);
+    px(ctx, -6, -6, 2, 10, P.trunk);
+    px(ctx, 4, -6, 2, 10, P.trunk);
+    px(ctx, -5, -7, 10, 3, P.path);
+    px(ctx, -5, 5, 2, 4, P.trunk);
+    px(ctx, 3, 5, 2, 4, P.trunk);
+    px(ctx, -6, 1, 12, 1, P.paperEdge);
+}
+
 export function drawBench(ctx: CanvasRenderingContext2D): void {
     px(ctx, -13, -6, 3, 7, P.woodDark);
     px(ctx, 10, -6, 3, 7, P.woodDark);

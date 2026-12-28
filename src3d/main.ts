@@ -546,32 +546,6 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         }
     }
 
-    // Dadu, in his chair in front of the television, with the remote.
-    const DADU: Look = {
-        build: 'stocky',
-        shirt: '#7c6a4f', shirtDark: '#5f5140', skin: '#b98459', hair: '#c9c4bb',
-        hairStyle: 'cap',
-    };
-    const dadu = buildHuman(DADU, 'sit');
-    {
-        // He sits off to one side of the screen, turned toward it, so the sightline
-        // from the living-room door catches him in three-quarter view rather than
-        // showing the back of his chair.
-        const seatX = 18.3;
-        const seatZ = 19.6;
-        const turn = Math.PI / 2;
-        dadu.position.set(wx(seatX), 0, wz(seatZ));
-        dadu.rotation.y = turn;
-        scene.add(dadu);
-        const chair = buildChair();
-        chair.position.set(wx(seatX), 0, wz(seatZ) - 0.05);
-        chair.rotation.y = turn;
-        scene.add(chair);
-        const remote = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.1), mat('#2f2620'));
-        remote.position.set(0.42, 0.95, 0.34);
-        dadu.add(remote);
-    }
-
     /* ------------------------------------------------------------------- Oscar */
 
     const gold = c('#e8a63c');
@@ -689,7 +663,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     }
 
     const family: FamilyMember[] = CAST.map((c) => {
-        const g = buildHuman(lookFor(c.look), 'stand');
+        const g = buildHuman(lookFor(c.look), c.pose === 'sit' ? 'sit' : 'stand');
         g.position.set(wx(c.at.x), 0, wz(c.at.y));
         g.rotation.y = Math.PI;
         scene.add(g);
