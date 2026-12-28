@@ -31100,6 +31100,7 @@ void main() {
       return best;
     }
     function currentPrompt() {
+      if (plate) return null;
       const m = nearestPerson();
       return m ? castPrompt(m.def, m.beats) : null;
     }
@@ -31569,6 +31570,7 @@ void main() {
         clock: clockText(),
         dayMinutes,
         plate: plate ? plate.who + ": " + plate.text : null,
+        prompt: currentPrompt(),
         found: foundCount(),
         ended,
         family: family.map((m) => ({ name: m.name, visible: m.group.visible }))
@@ -31579,6 +31581,15 @@ void main() {
       beat: (i) => {
         const m = family[i];
         if (m) runBeat(m, "oscar");
+      },
+      // Stand Oscar right beside the nth of the family, so the prompt resolves.
+      stand: (i) => {
+        const m = family[i];
+        if (!m) return;
+        player.x = m.x + 0.9;
+        player.z = m.z;
+        oscar.position.x = player.x;
+        oscar.position.z = player.z;
       },
       say: (who, text) => say(who, text),
       map: () => mapOpen,

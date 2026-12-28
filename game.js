@@ -2577,6 +2577,7 @@
     }
     function currentPrompt() {
       if (mode !== "play" || oscar.poseT > 0) return null;
+      if (floaters.length > 0) return null;
       for (let i = 0; i < world.spots.length; i++) {
         const s = world.spots[i];
         if (found[s.item]) continue;
@@ -3707,6 +3708,13 @@
       beat: (i) => {
         const a = actors[i];
         if (a) startCast(a, "oscar");
+      },
+      // Stand Oscar right beside the nth of the cast, so the prompt resolves.
+      stand: (i) => {
+        const a = actors[i];
+        if (!a) return;
+        oscar.x = a.x + 24;
+        oscar.y = a.y;
       },
       solidAt: (tx, ty) => isSolid(world, tx * TILE + TILE / 2, ty * TILE + TILE / 2),
       rooms: () => world.rooms.map((r) => ({ id: r.id, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 })),
@@ -33362,6 +33370,7 @@ void main() {
       return best;
     }
     function currentPrompt() {
+      if (plate) return null;
       const m = nearestPerson();
       return m ? castPrompt(m.def, m.beats) : null;
     }
@@ -33831,6 +33840,7 @@ void main() {
         clock: clockText(),
         dayMinutes,
         plate: plate ? plate.who + ": " + plate.text : null,
+        prompt: currentPrompt(),
         found: foundCount(),
         ended,
         family: family.map((m) => ({ name: m.name, visible: m.group.visible }))
@@ -33841,6 +33851,15 @@ void main() {
       beat: (i) => {
         const m = family[i];
         if (m) runBeat(m, "oscar");
+      },
+      // Stand Oscar right beside the nth of the family, so the prompt resolves.
+      stand: (i) => {
+        const m = family[i];
+        if (!m) return;
+        player.x = m.x + 0.9;
+        player.z = m.z;
+        oscar.position.x = player.x;
+        oscar.position.z = player.z;
       },
       say: (who, text) => say(who, text),
       map: () => mapOpen,

@@ -822,6 +822,8 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
 
     /** What pressing the paw would do right now, for the HUD to show. */
     function currentPrompt(): string | null {
+        // A line on screen owns the frame: no hint until he presses it away.
+        if (plate) return null;
         const m = nearestPerson();
         return m ? castPrompt(m.def, m.beats) : null;
     }
@@ -1369,6 +1371,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             clock: clockText(),
             dayMinutes,
             plate: plate ? plate.who + ': ' + plate.text : null,
+            prompt: currentPrompt(),
             found: foundCount(),
             ended,
             family: family.map((m) => ({ name: m.name, visible: m.group.visible })),
@@ -1377,6 +1380,13 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         trace: () => trace.slice(),
         // Start a beat with the nth of the family, for the auto-advance check.
         beat: (i: number) => { const m = family[i]; if (m) runBeat(m, 'oscar'); },
+        // Stand Oscar right beside the nth of the family, so the prompt resolves.
+        stand: (i: number) => {
+            const m = family[i];
+            if (!m) return;
+            player.x = m.x + 0.9; player.z = m.z;
+            oscar.position.x = player.x; oscar.position.z = player.z;
+        },
         say: (who: string, text: string) => say(who, text),
         map: () => mapOpen,
         firstPerson: () => firstPerson,

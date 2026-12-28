@@ -239,6 +239,9 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
 
     function currentPrompt(): Prompt | null {
         if (mode !== 'play' || oscar.poseT > 0) return null;
+        // A line on screen owns the frame: the hint comes back when he presses
+        // the line away, not when a beat's duration happens to run out.
+        if (floaters.length > 0) return null;
         // Six things.
         for (let i = 0; i < world.spots.length; i++) {
             const s = world.spots[i];
@@ -1487,6 +1490,12 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         }),
         // Start a beat with the nth of the cast, for the auto-advance check.
         beat: (i: number) => { const a = actors[i]; if (a) startCast(a, 'oscar'); },
+        // Stand Oscar right beside the nth of the cast, so the prompt resolves.
+        stand: (i: number) => {
+            const a = actors[i];
+            if (!a) return;
+            oscar.x = a.x + 24; oscar.y = a.y;
+        },
         solidAt: (tx: number, ty: number) => isSolid(world, tx * TILE + TILE / 2, ty * TILE + TILE / 2),
         rooms: () => world.rooms.map((r) => ({ id: r.id, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 })),
         setClock: (m: number) => { dayMinutes = m; },

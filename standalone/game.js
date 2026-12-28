@@ -2552,6 +2552,7 @@ var Oscar = (() => {
     }
     function currentPrompt() {
       if (mode !== "play" || oscar.poseT > 0) return null;
+      if (floaters.length > 0) return null;
       for (let i = 0; i < world.spots.length; i++) {
         const s = world.spots[i];
         if (found[s.item]) continue;
@@ -3682,6 +3683,13 @@ var Oscar = (() => {
       beat: (i) => {
         const a = actors[i];
         if (a) startCast(a, "oscar");
+      },
+      // Stand Oscar right beside the nth of the cast, so the prompt resolves.
+      stand: (i) => {
+        const a = actors[i];
+        if (!a) return;
+        oscar.x = a.x + 24;
+        oscar.y = a.y;
       },
       solidAt: (tx, ty) => isSolid(world, tx * TILE + TILE / 2, ty * TILE + TILE / 2),
       rooms: () => world.rooms.map((r) => ({ id: r.id, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 })),
