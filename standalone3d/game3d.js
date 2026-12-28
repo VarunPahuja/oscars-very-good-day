@@ -183,9 +183,9 @@
     return document.createElementNS("http://www.w3.org/1999/xhtml", name);
   }
   function createCanvasElement() {
-    const canvas2 = createElementNS("canvas");
-    canvas2.style.display = "block";
-    return canvas2;
+    const canvas = createElementNS("canvas");
+    canvas.style.display = "block";
+    return canvas;
   }
   var _cache = {};
   var _setConsoleFunction = null;
@@ -973,11 +973,11 @@
      * @return {Vector2} A reference to this vector.
      */
     rotateAround(center, angle) {
-      const c2 = Math.cos(angle), s = Math.sin(angle);
+      const c = Math.cos(angle), s = Math.sin(angle);
       const x = this.x - center.x;
       const y = this.y - center.y;
-      this.x = x * c2 - y * s + center.x;
-      this.y = x * s + y * c2 + center.y;
+      this.x = x * c - y * s + center.x;
+      this.y = x * s + y * c + center.y;
       return this;
     }
     /**
@@ -1346,10 +1346,10 @@
      * @param {number} step - The angular step in radians.
      * @return {Quaternion} A reference to this quaternion.
      */
-    rotateTowards(q, step2) {
+    rotateTowards(q, step) {
       const angle = this.angleTo(q);
       if (angle === 0) return this;
-      const t = Math.min(1, step2 / angle);
+      const t = Math.min(1, step / angle);
       this.slerp(q, t);
       return this;
     }
@@ -1953,8 +1953,8 @@
      * @param {Camera} camera - The camera.
      * @return {Vector3} A reference to this vector.
      */
-    project(camera2) {
-      return this.applyMatrix4(camera2.matrixWorldInverse).applyMatrix4(camera2.projectionMatrix);
+    project(camera) {
+      return this.applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
     }
     /**
      * Unprojects this vector from the camera's normalized device coordinate (NDC)
@@ -1963,8 +1963,8 @@
      * @param {Camera} camera - The camera.
      * @return {Vector3} A reference to this vector.
      */
-    unproject(camera2) {
-      return this.applyMatrix4(camera2.projectionMatrixInverse).applyMatrix4(camera2.matrixWorld);
+    unproject(camera) {
+      return this.applyMatrix4(camera.projectionMatrixInverse).applyMatrix4(camera.matrixWorld);
     }
     /**
      * Transforms this vector by the upper left 3x3 sub-matrix of the given 4x4 matrix,
@@ -2345,8 +2345,8 @@
      * @param {Cylindrical} c - The cylindrical coordinates.
      * @return {Vector3} A reference to this vector.
      */
-    setFromCylindrical(c2) {
-      return this.setFromCylindricalCoords(c2.radius, c2.theta, c2.y);
+    setFromCylindrical(c) {
+      return this.setFromCylindricalCoords(c.radius, c.theta, c.y);
     }
     /**
      * Sets the vector components from the given cylindrical coordinates.
@@ -2431,10 +2431,10 @@
      * @param {Color} c - The color to set.
      * @return {Vector3} A reference to this vector.
      */
-    setFromColor(c2) {
-      this.x = c2.r;
-      this.y = c2.g;
-      this.z = c2.b;
+    setFromColor(c) {
+      this.x = c.r;
+      this.y = c.g;
+      this.z = c.b;
       return this;
     }
     /**
@@ -2507,10 +2507,10 @@
     randomDirection() {
       const theta = Math.random() * Math.PI * 2;
       const u = Math.random() * 2 - 1;
-      const c2 = Math.sqrt(1 - u * u);
-      this.x = c2 * Math.cos(theta);
+      const c = Math.sqrt(1 - u * u);
+      this.x = c * Math.cos(theta);
       this.y = u;
-      this.z = c2 * Math.sin(theta);
+      this.z = c * Math.sin(theta);
       return this;
     }
     *[Symbol.iterator]() {
@@ -2730,8 +2730,8 @@
      */
     determinant() {
       const te = this.elements;
-      const a = te[0], b = te[1], c2 = te[2], d = te[3], e = te[4], f = te[5], g = te[6], h = te[7], i = te[8];
-      return a * e * i - a * f * h - b * d * i + b * f * g + c2 * d * h - c2 * e * g;
+      const a = te[0], b = te[1], c = te[2], d = te[3], e = te[4], f = te[5], g = te[6], h = te[7], i = te[8];
+      return a * e * i - a * f * h - b * d * i + b * f * g + c * d * h - c * e * g;
     }
     /**
      * Inverts this matrix, using the [analytic method](https://en.wikipedia.org/wiki/Invertible_matrix#Analytic_solution).
@@ -2816,15 +2816,15 @@
      * @return {Matrix3} A reference to this matrix.
      */
     setUvTransform(tx, ty, sx, sy, rotation, cx, cy) {
-      const c2 = Math.cos(rotation);
+      const c = Math.cos(rotation);
       const s = Math.sin(rotation);
       this.set(
-        sx * c2,
+        sx * c,
         sx * s,
-        -sx * (c2 * cx + s * cy) + cx + tx,
+        -sx * (c * cx + s * cy) + cx + tx,
         -sy * s,
-        sy * c2,
-        -sy * (-s * cx + c2 * cy) + cy + ty,
+        sy * c,
+        -sy * (-s * cx + c * cy) + cy + ty,
         0,
         0,
         1
@@ -2912,14 +2912,14 @@
      * @return {Matrix3} A reference to this matrix.
      */
     makeRotation(theta) {
-      const c2 = Math.cos(theta);
+      const c = Math.cos(theta);
       const s = Math.sin(theta);
       this.set(
-        c2,
+        c,
         -s,
         0,
         s,
-        c2,
+        c,
         0,
         0,
         0,
@@ -3133,11 +3133,11 @@
     return ColorManagement2;
   }
   var ColorManagement = /* @__PURE__ */ createColorManagement();
-  function SRGBToLinear(c2) {
-    return c2 < 0.04045 ? c2 * 0.0773993808 : Math.pow(c2 * 0.9478672986 + 0.0521327014, 2.4);
+  function SRGBToLinear(c) {
+    return c < 0.04045 ? c * 0.0773993808 : Math.pow(c * 0.9478672986 + 0.0521327014, 2.4);
   }
-  function LinearToSRGB(c2) {
-    return c2 < 31308e-7 ? c2 * 12.92 : 1.055 * Math.pow(c2, 0.41666) - 0.055;
+  function LinearToSRGB(c) {
+    return c < 31308e-7 ? c * 12.92 : 1.055 * Math.pow(c, 0.41666) - 0.055;
   }
   var _canvas;
   var ImageUtils = class {
@@ -3155,9 +3155,9 @@
       if (typeof HTMLCanvasElement === "undefined") {
         return image.src;
       }
-      let canvas2;
+      let canvas;
       if (image instanceof HTMLCanvasElement) {
-        canvas2 = image;
+        canvas = image;
       } else {
         if (_canvas === void 0) _canvas = createElementNS("canvas");
         _canvas.width = image.width;
@@ -3168,9 +3168,9 @@
         } else {
           context.drawImage(image, 0, 0, image.width, image.height);
         }
-        canvas2 = _canvas;
+        canvas = _canvas;
       }
-      return canvas2.toDataURL(type);
+      return canvas.toDataURL(type);
     }
     /**
      * Converts the given sRGB image data to linear color space.
@@ -3180,10 +3180,10 @@
      */
     static sRGBToLinear(image) {
       if (typeof HTMLImageElement !== "undefined" && image instanceof HTMLImageElement || typeof HTMLCanvasElement !== "undefined" && image instanceof HTMLCanvasElement || typeof ImageBitmap !== "undefined" && image instanceof ImageBitmap) {
-        const canvas2 = createElementNS("canvas");
-        canvas2.width = image.width;
-        canvas2.height = image.height;
-        const context = canvas2.getContext("2d");
+        const canvas = createElementNS("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext("2d");
         context.drawImage(image, 0, 0, image.width, image.height);
         const imageData = context.getImageData(0, 0, image.width, image.height);
         const data = imageData.data;
@@ -3191,7 +3191,7 @@
           data[i] = SRGBToLinear(data[i] / 255) * 255;
         }
         context.putImageData(imageData, 0, 0);
-        return canvas2;
+        return canvas;
       } else if (image.data) {
         const data = image.data.slice(0);
         for (let i = 0; i < data.length; i++) {
@@ -5009,21 +5009,21 @@
       const te = this.elements;
       const x = euler.x, y = euler.y, z = euler.z;
       const a = Math.cos(x), b = Math.sin(x);
-      const c2 = Math.cos(y), d = Math.sin(y);
+      const c = Math.cos(y), d = Math.sin(y);
       const e = Math.cos(z), f = Math.sin(z);
       if (euler.order === "XYZ") {
         const ae = a * e, af = a * f, be = b * e, bf = b * f;
-        te[0] = c2 * e;
-        te[4] = -c2 * f;
+        te[0] = c * e;
+        te[4] = -c * f;
         te[8] = d;
         te[1] = af + be * d;
         te[5] = ae - bf * d;
-        te[9] = -b * c2;
+        te[9] = -b * c;
         te[2] = bf - ae * d;
         te[6] = be + af * d;
-        te[10] = a * c2;
+        te[10] = a * c;
       } else if (euler.order === "YXZ") {
-        const ce = c2 * e, cf = c2 * f, de = d * e, df = d * f;
+        const ce = c * e, cf = c * f, de = d * e, df = d * f;
         te[0] = ce + df * b;
         te[4] = de * b - cf;
         te[8] = a * d;
@@ -5032,9 +5032,9 @@
         te[9] = -b;
         te[2] = cf * b - de;
         te[6] = df + ce * b;
-        te[10] = a * c2;
+        te[10] = a * c;
       } else if (euler.order === "ZXY") {
-        const ce = c2 * e, cf = c2 * f, de = d * e, df = d * f;
+        const ce = c * e, cf = c * f, de = d * e, df = d * f;
         te[0] = ce - df * b;
         te[4] = -a * f;
         te[8] = de + cf * b;
@@ -5043,21 +5043,21 @@
         te[9] = df - ce * b;
         te[2] = -a * d;
         te[6] = b;
-        te[10] = a * c2;
+        te[10] = a * c;
       } else if (euler.order === "ZYX") {
         const ae = a * e, af = a * f, be = b * e, bf = b * f;
-        te[0] = c2 * e;
+        te[0] = c * e;
         te[4] = be * d - af;
         te[8] = ae * d + bf;
-        te[1] = c2 * f;
+        te[1] = c * f;
         te[5] = bf * d + ae;
         te[9] = af * d - be;
         te[2] = -d;
-        te[6] = b * c2;
-        te[10] = a * c2;
+        te[6] = b * c;
+        te[10] = a * c;
       } else if (euler.order === "YZX") {
-        const ac = a * c2, ad = a * d, bc = b * c2, bd = b * d;
-        te[0] = c2 * e;
+        const ac = a * c, ad = a * d, bc = b * c, bd = b * d;
+        te[0] = c * e;
         te[4] = bd - ac * f;
         te[8] = bc * f + ad;
         te[1] = f;
@@ -5067,8 +5067,8 @@
         te[6] = ad * f + bc;
         te[10] = ac - bd * f;
       } else if (euler.order === "XZY") {
-        const ac = a * c2, ad = a * d, bc = b * c2, bd = b * d;
-        te[0] = c2 * e;
+        const ac = a * c, ad = a * d, bc = b * c, bd = b * d;
+        te[0] = c * e;
         te[4] = -f;
         te[8] = d * e;
         te[1] = ac * f + bd;
@@ -5430,19 +5430,19 @@
      * @return {Matrix4} A reference to this matrix.
      */
     makeRotationX(theta) {
-      const c2 = Math.cos(theta), s = Math.sin(theta);
+      const c = Math.cos(theta), s = Math.sin(theta);
       this.set(
         1,
         0,
         0,
         0,
         0,
-        c2,
+        c,
         -s,
         0,
         0,
         s,
-        c2,
+        c,
         0,
         0,
         0,
@@ -5459,9 +5459,9 @@
      * @return {Matrix4} A reference to this matrix.
      */
     makeRotationY(theta) {
-      const c2 = Math.cos(theta), s = Math.sin(theta);
+      const c = Math.cos(theta), s = Math.sin(theta);
       this.set(
-        c2,
+        c,
         0,
         s,
         0,
@@ -5471,7 +5471,7 @@
         0,
         -s,
         0,
-        c2,
+        c,
         0,
         0,
         0,
@@ -5488,14 +5488,14 @@
      * @return {Matrix4} A reference to this matrix.
      */
     makeRotationZ(theta) {
-      const c2 = Math.cos(theta), s = Math.sin(theta);
+      const c = Math.cos(theta), s = Math.sin(theta);
       this.set(
-        c2,
+        c,
         -s,
         0,
         0,
         s,
-        c2,
+        c,
         0,
         0,
         0,
@@ -5518,23 +5518,23 @@
      * @return {Matrix4} A reference to this matrix.
      */
     makeRotationAxis(axis, angle) {
-      const c2 = Math.cos(angle);
+      const c = Math.cos(angle);
       const s = Math.sin(angle);
-      const t = 1 - c2;
+      const t = 1 - c;
       const x = axis.x, y = axis.y, z = axis.z;
       const tx = t * x, ty = t * y;
       this.set(
-        tx * x + c2,
+        tx * x + c,
         tx * y - s * z,
         tx * z + s * y,
         0,
         tx * y + s * z,
-        ty * y + c2,
+        ty * y + c,
         ty * z - s * x,
         0,
         tx * z - s * y,
         ty * z + s * x,
-        t * z * z + c2,
+        t * z * z + c,
         0,
         0,
         0,
@@ -5619,18 +5619,18 @@
       const x2 = x + x, y2 = y + y, z2 = z + z;
       const xx = x * x2, xy = x * y2, xz = x * z2;
       const yy = y * y2, yz = y * z2, zz = z * z2;
-      const wx2 = w * x2, wy = w * y2, wz2 = w * z2;
+      const wx = w * x2, wy = w * y2, wz = w * z2;
       const sx = scale.x, sy = scale.y, sz = scale.z;
       te[0] = (1 - (yy + zz)) * sx;
-      te[1] = (xy + wz2) * sx;
+      te[1] = (xy + wz) * sx;
       te[2] = (xz - wy) * sx;
       te[3] = 0;
-      te[4] = (xy - wz2) * sy;
+      te[4] = (xy - wz) * sy;
       te[5] = (1 - (xx + zz)) * sy;
-      te[6] = (yz + wx2) * sy;
+      te[6] = (yz + wx) * sy;
       te[7] = 0;
       te[8] = (xz + wy) * sz;
-      te[9] = (yz - wx2) * sz;
+      te[9] = (yz - wx) * sz;
       te[10] = (1 - (xx + yy)) * sz;
       te[11] = 0;
       te[12] = position.x;
@@ -5706,16 +5706,16 @@
       const y = 2 * near / (top - bottom);
       const a = (right + left) / (right - left);
       const b = (top + bottom) / (top - bottom);
-      let c2, d;
+      let c, d;
       if (reversedDepth) {
-        c2 = near / (far - near);
+        c = near / (far - near);
         d = far * near / (far - near);
       } else {
         if (coordinateSystem === WebGLCoordinateSystem) {
-          c2 = -(far + near) / (far - near);
+          c = -(far + near) / (far - near);
           d = -2 * far * near / (far - near);
         } else if (coordinateSystem === WebGPUCoordinateSystem) {
-          c2 = -far / (far - near);
+          c = -far / (far - near);
           d = -far * near / (far - near);
         } else {
           throw new Error("THREE.Matrix4.makePerspective(): Invalid coordinate system: " + coordinateSystem);
@@ -5731,7 +5731,7 @@
       te[13] = 0;
       te[2] = 0;
       te[6] = 0;
-      te[10] = c2;
+      te[10] = c;
       te[14] = d;
       te[3] = 0;
       te[7] = 0;
@@ -5759,16 +5759,16 @@
       const y = 2 / (top - bottom);
       const a = -(right + left) / (right - left);
       const b = -(top + bottom) / (top - bottom);
-      let c2, d;
+      let c, d;
       if (reversedDepth) {
-        c2 = 1 / (far - near);
+        c = 1 / (far - near);
         d = far / (far - near);
       } else {
         if (coordinateSystem === WebGLCoordinateSystem) {
-          c2 = -2 / (far - near);
+          c = -2 / (far - near);
           d = -(far + near) / (far - near);
         } else if (coordinateSystem === WebGPUCoordinateSystem) {
-          c2 = -1 / (far - near);
+          c = -1 / (far - near);
           d = -near / (far - near);
         } else {
           throw new Error("THREE.Matrix4.makeOrthographic(): Invalid coordinate system: " + coordinateSystem);
@@ -5784,7 +5784,7 @@
       te[13] = b;
       te[2] = 0;
       te[6] = 0;
-      te[10] = c2;
+      te[10] = c;
       te[14] = d;
       te[3] = 0;
       te[7] = 0;
@@ -8184,8 +8184,8 @@
      * @param {Color} c - The color to test for equality.
      * @return {boolean} Whether this bounding color is equal with the given one.
      */
-    equals(c2) {
-      return c2.r === this.r && c2.g === this.g && c2.b === this.b;
+    equals(c) {
+      return c.r === this.r && c.g === this.g && c.b === this.b;
     }
     /**
      * Sets this color's RGB components from the given array.
@@ -8350,10 +8350,10 @@
      * @param {Vector3} [b=(0,0,0)] - The second corner of the triangle.
      * @param {Vector3} [c=(0,0,0)] - The third corner of the triangle.
      */
-    constructor(a = new Vector3(), b = new Vector3(), c2 = new Vector3()) {
+    constructor(a = new Vector3(), b = new Vector3(), c = new Vector3()) {
       this.a = a;
       this.b = b;
-      this.c = c2;
+      this.c = c;
     }
     /**
      * Computes the normal vector of a triangle.
@@ -8364,8 +8364,8 @@
      * @param {Vector3} target - The target vector that is used to store the method's result.
      * @return {Vector3} The triangle's normal.
      */
-    static getNormal(a, b, c2, target) {
-      target.subVectors(c2, b);
+    static getNormal(a, b, c, target) {
+      target.subVectors(c, b);
       _v0$2.subVectors(a, b);
       target.cross(_v0$2);
       const targetLengthSq = target.lengthSq();
@@ -8385,8 +8385,8 @@
      * @param {Vector3} target - The target vector that is used to store the method's result.
      * @return {?Vector3} The barycentric coordinates for the given point
      */
-    static getBarycoord(point, a, b, c2, target) {
-      _v0$2.subVectors(c2, a);
+    static getBarycoord(point, a, b, c, target) {
+      _v0$2.subVectors(c, a);
       _v1$5.subVectors(b, a);
       _v2$4.subVectors(point, a);
       const dot00 = _v0$2.dot(_v0$2);
@@ -8415,8 +8415,8 @@
      * @return {boolean} Whether the given point, when projected onto the plane of the
      * triangle, lies within the triangle or not.
      */
-    static containsPoint(point, a, b, c2) {
-      if (this.getBarycoord(point, a, b, c2, _v3$2) === null) {
+    static containsPoint(point, a, b, c) {
+      if (this.getBarycoord(point, a, b, c, _v3$2) === null) {
         return false;
       }
       return _v3$2.x >= 0 && _v3$2.y >= 0 && _v3$2.x + _v3$2.y <= 1;
@@ -8483,8 +8483,8 @@
      * @param {Vector3} direction - The (normalized) direction vector.
      * @return {boolean} Whether the triangle is front facing when viewed along the given direction or not.
      */
-    static isFrontFacing(a, b, c2, direction) {
-      _v0$2.subVectors(c2, b);
+    static isFrontFacing(a, b, c, direction) {
+      _v0$2.subVectors(c, b);
       _v1$5.subVectors(a, b);
       return _v0$2.cross(_v1$5).dot(direction) < 0;
     }
@@ -8496,10 +8496,10 @@
      * @param {Vector3} c - The third corner of the triangle.
      * @return {Triangle} A reference to this triangle.
      */
-    set(a, b, c2) {
+    set(a, b, c) {
       this.a.copy(a);
       this.b.copy(b);
-      this.c.copy(c2);
+      this.c.copy(c);
       return this;
     }
     /**
@@ -8641,8 +8641,8 @@
      * @param {Box3} box - The box to intersect.
      * @return {boolean} Whether this triangle intersects with the given box or not.
      */
-    intersectsBox(box2) {
-      return box2.intersectsTriangle(this);
+    intersectsBox(box) {
+      return box.intersectsTriangle(this);
     }
     /**
      * Returns the closest point on the triangle to the given point.
@@ -8652,10 +8652,10 @@
      * @return {Vector3} The closest point on the triangle.
      */
     closestPointToPoint(p, target) {
-      const a = this.a, b = this.b, c2 = this.c;
+      const a = this.a, b = this.b, c = this.c;
       let v, w;
       _vab.subVectors(b, a);
-      _vac.subVectors(c2, a);
+      _vac.subVectors(c, a);
       _vap.subVectors(p, a);
       const d1 = _vab.dot(_vap);
       const d2 = _vac.dot(_vap);
@@ -8673,11 +8673,11 @@
         v = d1 / (d1 - d3);
         return target.copy(a).addScaledVector(_vab, v);
       }
-      _vcp.subVectors(p, c2);
+      _vcp.subVectors(p, c);
       const d5 = _vab.dot(_vcp);
       const d6 = _vac.dot(_vcp);
       if (d6 >= 0 && d5 <= d6) {
-        return target.copy(c2);
+        return target.copy(c);
       }
       const vb = d5 * d2 - d1 * d6;
       if (vb <= 0 && d2 >= 0 && d6 <= 0) {
@@ -8686,7 +8686,7 @@
       }
       const va = d3 * d6 - d5 * d4;
       if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
-        _vbc.subVectors(c2, b);
+        _vbc.subVectors(c, b);
         w = (d4 - d3) / (d4 - d3 + (d5 - d6));
         return target.copy(b).addScaledVector(_vbc, w);
       }
@@ -8819,9 +8819,9 @@
      * @param {Box3} box - The box to copy.
      * @return {Box3} A reference to this bounding box.
      */
-    copy(box2) {
-      this.min.copy(box2.min);
-      this.max.copy(box2.max);
+    copy(box) {
+      this.min.copy(box.min);
+      this.max.copy(box.max);
       return this;
     }
     /**
@@ -8964,8 +8964,8 @@
      * @param {Box3} box - The bounding box to test.
      * @return {boolean} Whether the bounding box contains the given bounding box or not.
      */
-    containsBox(box2) {
-      return this.min.x <= box2.min.x && box2.max.x <= this.max.x && this.min.y <= box2.min.y && box2.max.y <= this.max.y && this.min.z <= box2.min.z && box2.max.z <= this.max.z;
+    containsBox(box) {
+      return this.min.x <= box.min.x && box.max.x <= this.max.x && this.min.y <= box.min.y && box.max.y <= this.max.y && this.min.z <= box.min.z && box.max.z <= this.max.z;
     }
     /**
      * Returns a point as a proportion of this box's width, height and depth.
@@ -8987,8 +8987,8 @@
      * @param {Box3} box - The bounding box to test.
      * @return {boolean} Whether the given bounding box intersects with this bounding box.
      */
-    intersectsBox(box2) {
-      return box2.max.x >= this.min.x && box2.min.x <= this.max.x && box2.max.y >= this.min.y && box2.min.y <= this.max.y && box2.max.z >= this.min.z && box2.min.z <= this.max.z;
+    intersectsBox(box) {
+      return box.max.x >= this.min.x && box.min.x <= this.max.x && box.max.y >= this.min.y && box.min.y <= this.max.y && box.max.z >= this.min.z && box.min.z <= this.max.z;
     }
     /**
      * Returns `true` if the given bounding sphere intersects with this bounding box.
@@ -9133,9 +9133,9 @@
      * @param {Box3} box - The bounding box to intersect with.
      * @return {Box3} A reference to this bounding box.
      */
-    intersect(box2) {
-      this.min.max(box2.min);
-      this.max.min(box2.max);
+    intersect(box) {
+      this.min.max(box.min);
+      this.max.min(box.max);
       if (this.isEmpty()) this.makeEmpty();
       return this;
     }
@@ -9147,9 +9147,9 @@
      * @param {Box3} box - The bounding box that will be unioned with this instance.
      * @return {Box3} A reference to this bounding box.
      */
-    union(box2) {
-      this.min.min(box2.min);
-      this.max.max(box2.max);
+    union(box) {
+      this.min.min(box.min);
+      this.max.max(box.max);
       return this;
     }
     /**
@@ -9189,8 +9189,8 @@
      * @param {Box3} box - The box to test for equality.
      * @return {boolean} Whether this bounding box is equal with the given one.
      */
-    equals(box2) {
-      return box2.min.equals(this.min) && box2.max.equals(this.max);
+    equals(box) {
+      return box.min.equals(this.min) && box.max.equals(this.max);
     }
     /**
      * Returns a serialized structure of the bounding box.
@@ -9848,8 +9848,8 @@
      * @param {Box3} box - The box to test.
      * @return {boolean} Whether this sphere intersects with the given box or not.
      */
-    intersectsBox(box2) {
-      return box2.intersectsSphere(this);
+    intersectsBox(box) {
+      return box.intersectsSphere(this);
     }
     /**
      * Returns `true` if this sphere intersects with the given plane.
@@ -10448,14 +10448,14 @@
         tan2[i] = new Vector3();
       }
       const vA = new Vector3(), vB = new Vector3(), vC = new Vector3(), uvA = new Vector2(), uvB = new Vector2(), uvC = new Vector2(), sdir = new Vector3(), tdir = new Vector3();
-      function handleTriangle(a, b, c2) {
-        used[a] = used[b] = used[c2] = 1;
+      function handleTriangle(a, b, c) {
+        used[a] = used[b] = used[c] = 1;
         vA.fromBufferAttribute(positionAttribute, a);
         vB.fromBufferAttribute(positionAttribute, b);
-        vC.fromBufferAttribute(positionAttribute, c2);
+        vC.fromBufferAttribute(positionAttribute, c);
         uvA.fromBufferAttribute(uvAttribute, a);
         uvB.fromBufferAttribute(uvAttribute, b);
-        uvC.fromBufferAttribute(uvAttribute, c2);
+        uvC.fromBufferAttribute(uvAttribute, c);
         vB.sub(vA);
         vC.sub(vA);
         uvB.sub(uvA);
@@ -10466,10 +10466,10 @@
         tdir.copy(vC).multiplyScalar(uvB.x).addScaledVector(vB, -uvC.x).multiplyScalar(r);
         tan1[a].add(sdir);
         tan1[b].add(sdir);
-        tan1[c2].add(sdir);
+        tan1[c].add(sdir);
         tan2[a].add(tdir);
         tan2[b].add(tdir);
-        tan2[c2].add(tdir);
+        tan2[c].add(tdir);
       }
       let groups = this.groups;
       if (groups.length === 0) {
@@ -10845,8 +10845,8 @@
      * @param {Vector3} c - The third coplanar point.
      * @return {Plane} A reference to this plane.
      */
-    setFromCoplanarPoints(a, b, c2) {
-      const normal = _vector1.subVectors(c2, b).cross(_vector2.subVectors(a, b)).normalize();
+    setFromCoplanarPoints(a, b, c) {
+      const normal = _vector1.subVectors(c, b).cross(_vector2.subVectors(a, b)).normalize();
       this.setFromNormalAndCoplanarPoint(normal, a);
       return this;
     }
@@ -10953,8 +10953,8 @@
      * @param {Box3} box - The bounding box to test.
      * @return {boolean} Whether the given bounding box intersects with the plane or not.
      */
-    intersectsBox(box2) {
-      return box2.intersectsPlane(this);
+    intersectsBox(box) {
+      return box.intersectsPlane(this);
     }
     /**
      * Returns `true` if the given bounding sphere intersects with the plane.
@@ -11755,7 +11755,7 @@
       const a01 = -this.direction.dot(_segDir);
       const b0 = _diff.dot(this.direction);
       const b1 = -_diff.dot(_segDir);
-      const c2 = _diff.lengthSq();
+      const c = _diff.lengthSq();
       const det = Math.abs(1 - a01 * a01);
       let s0, s1, sqrDist, extDet;
       if (det > 0) {
@@ -11768,36 +11768,36 @@
               const invDet = 1 / det;
               s0 *= invDet;
               s1 *= invDet;
-              sqrDist = s0 * (s0 + a01 * s1 + 2 * b0) + s1 * (a01 * s0 + s1 + 2 * b1) + c2;
+              sqrDist = s0 * (s0 + a01 * s1 + 2 * b0) + s1 * (a01 * s0 + s1 + 2 * b1) + c;
             } else {
               s1 = segExtent;
               s0 = Math.max(0, -(a01 * s1 + b0));
-              sqrDist = -s0 * s0 + s1 * (s1 + 2 * b1) + c2;
+              sqrDist = -s0 * s0 + s1 * (s1 + 2 * b1) + c;
             }
           } else {
             s1 = -segExtent;
             s0 = Math.max(0, -(a01 * s1 + b0));
-            sqrDist = -s0 * s0 + s1 * (s1 + 2 * b1) + c2;
+            sqrDist = -s0 * s0 + s1 * (s1 + 2 * b1) + c;
           }
         } else {
           if (s1 <= -extDet) {
             s0 = Math.max(0, -(-a01 * segExtent + b0));
             s1 = s0 > 0 ? -segExtent : Math.min(Math.max(-segExtent, -b1), segExtent);
-            sqrDist = -s0 * s0 + s1 * (s1 + 2 * b1) + c2;
+            sqrDist = -s0 * s0 + s1 * (s1 + 2 * b1) + c;
           } else if (s1 <= extDet) {
             s0 = 0;
             s1 = Math.min(Math.max(-segExtent, -b1), segExtent);
-            sqrDist = s1 * (s1 + 2 * b1) + c2;
+            sqrDist = s1 * (s1 + 2 * b1) + c;
           } else {
             s0 = Math.max(0, -(a01 * segExtent + b0));
             s1 = s0 > 0 ? segExtent : Math.min(Math.max(-segExtent, -b1), segExtent);
-            sqrDist = -s0 * s0 + s1 * (s1 + 2 * b1) + c2;
+            sqrDist = -s0 * s0 + s1 * (s1 + 2 * b1) + c;
           }
         }
       } else {
         s1 = a01 > 0 ? -segExtent : segExtent;
         s0 = Math.max(0, -(a01 * s1 + b0));
-        sqrDist = -s0 * s0 + s1 * (s1 + 2 * b1) + c2;
+        sqrDist = -s0 * s0 + s1 * (s1 + 2 * b1) + c;
       }
       if (optionalPointOnRay) {
         optionalPointOnRay.copy(this.origin).addScaledVector(this.direction, s0);
@@ -11897,33 +11897,33 @@
      * @param {Vector3} target - The target vector that is used to store the method's result.
      * @return {?Vector3} The intersection point.
      */
-    intersectBox(box2, target) {
+    intersectBox(box, target) {
       let tmin, tmax, tymin, tymax, tzmin, tzmax;
       const invdirx = 1 / this.direction.x, invdiry = 1 / this.direction.y, invdirz = 1 / this.direction.z;
       const origin = this.origin;
       if (invdirx >= 0) {
-        tmin = (box2.min.x - origin.x) * invdirx;
-        tmax = (box2.max.x - origin.x) * invdirx;
+        tmin = (box.min.x - origin.x) * invdirx;
+        tmax = (box.max.x - origin.x) * invdirx;
       } else {
-        tmin = (box2.max.x - origin.x) * invdirx;
-        tmax = (box2.min.x - origin.x) * invdirx;
+        tmin = (box.max.x - origin.x) * invdirx;
+        tmax = (box.min.x - origin.x) * invdirx;
       }
       if (invdiry >= 0) {
-        tymin = (box2.min.y - origin.y) * invdiry;
-        tymax = (box2.max.y - origin.y) * invdiry;
+        tymin = (box.min.y - origin.y) * invdiry;
+        tymax = (box.max.y - origin.y) * invdiry;
       } else {
-        tymin = (box2.max.y - origin.y) * invdiry;
-        tymax = (box2.min.y - origin.y) * invdiry;
+        tymin = (box.max.y - origin.y) * invdiry;
+        tymax = (box.min.y - origin.y) * invdiry;
       }
       if (tmin > tymax || tymin > tmax) return null;
       if (tymin > tmin || isNaN(tmin)) tmin = tymin;
       if (tymax < tmax || isNaN(tmax)) tmax = tymax;
       if (invdirz >= 0) {
-        tzmin = (box2.min.z - origin.z) * invdirz;
-        tzmax = (box2.max.z - origin.z) * invdirz;
+        tzmin = (box.min.z - origin.z) * invdirz;
+        tzmax = (box.max.z - origin.z) * invdirz;
       } else {
-        tzmin = (box2.max.z - origin.z) * invdirz;
-        tzmax = (box2.min.z - origin.z) * invdirz;
+        tzmin = (box.max.z - origin.z) * invdirz;
+        tzmax = (box.min.z - origin.z) * invdirz;
       }
       if (tmin > tzmax || tzmin > tmax) return null;
       if (tzmin > tmin || tmin !== tmin) tmin = tzmin;
@@ -11937,8 +11937,8 @@
      * @param {Box3} box - The box to intersect.
      * @return {boolean} Whether this ray intersects with the given box or not.
      */
-    intersectsBox(box2) {
-      return this.intersectBox(box2, _vector$7) !== null;
+    intersectsBox(box) {
+      return this.intersectBox(box, _vector$7) !== null;
     }
     /**
      * Intersects this ray with the given triangle, returning the intersection
@@ -11951,22 +11951,22 @@
      * @param {Vector3} target - The target vector that is used to store the method's result.
      * @return {?Vector3} The intersection point.
      */
-    intersectTriangle(a, b, c2, backfaceCulling, target) {
+    intersectTriangle(a, b, c, backfaceCulling, target) {
       const origin = this.origin;
       const direction = this.direction;
       const dx = direction.x;
       const dy = direction.y;
       const dz = direction.z;
       const aox = a.x - origin.x, aoy = a.y - origin.y, aoz = a.z - origin.z;
-      const box2 = b.x - origin.x, boy = b.y - origin.y, boz = b.z - origin.z;
-      const cox = c2.x - origin.x, coy = c2.y - origin.y, coz = c2.z - origin.z;
+      const box = b.x - origin.x, boy = b.y - origin.y, boz = b.z - origin.z;
+      const cox = c.x - origin.x, coy = c.y - origin.y, coz = c.z - origin.z;
       const adx = Math.abs(dx), ady = Math.abs(dy), adz = Math.abs(dz);
       let dkx, dky, dkz;
       let akx, aky, akz, bkx, bky, bkz, ckx, cky, ckz;
       if (adx >= ady && adx >= adz) {
         dkz = dx;
         akz = aox;
-        bkz = box2;
+        bkz = box;
         ckz = cox;
         if (dx >= 0) {
           dkx = dy;
@@ -11998,7 +11998,7 @@
           akx = aoz;
           aky = aox;
           bkx = boz;
-          bky = box2;
+          bky = box;
           ckx = coz;
           cky = cox;
         } else {
@@ -12006,7 +12006,7 @@
           dky = dz;
           akx = aox;
           aky = aoz;
-          bkx = box2;
+          bkx = box;
           bky = boz;
           ckx = cox;
           cky = coz;
@@ -12021,7 +12021,7 @@
           dky = dy;
           akx = aox;
           aky = aoy;
-          bkx = box2;
+          bkx = box;
           bky = boy;
           ckx = cox;
           cky = coy;
@@ -12031,7 +12031,7 @@
           akx = aoy;
           aky = aox;
           bkx = boy;
-          bky = box2;
+          bky = box;
           ckx = coy;
           cky = cox;
         }
@@ -12200,9 +12200,9 @@
     updateMorphTargets() {
       const geometry = this.geometry;
       const morphAttributes = geometry.morphAttributes;
-      const keys2 = Object.keys(morphAttributes);
-      if (keys2.length > 0) {
-        const morphAttribute = morphAttributes[keys2[0]];
+      const keys = Object.keys(morphAttributes);
+      if (keys.length > 0) {
+        const morphAttribute = morphAttributes[keys[0]];
         if (morphAttribute !== void 0) {
           this.morphTargetInfluences = [];
           this.morphTargetDictionary = {};
@@ -12272,7 +12272,7 @@
      * @param {Raycaster} raycaster - The raycaster.
      * @param {Array<Object>} intersects - The target array that holds the intersection points.
      */
-    raycast(raycaster2, intersects) {
+    raycast(raycaster, intersects) {
       const geometry = this.geometry;
       const material = this.material;
       const matrixWorld = this.matrixWorld;
@@ -12280,19 +12280,19 @@
       if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
       _sphere$6.copy(geometry.boundingSphere);
       _sphere$6.applyMatrix4(matrixWorld);
-      _ray$3.copy(raycaster2.ray).recast(raycaster2.near);
+      _ray$3.copy(raycaster.ray).recast(raycaster.near);
       if (_sphere$6.containsPoint(_ray$3.origin) === false) {
         if (_ray$3.intersectSphere(_sphere$6, _sphereHitAt) === null) return;
-        if (_ray$3.origin.distanceToSquared(_sphereHitAt) > (raycaster2.far - raycaster2.near) ** 2) return;
+        if (_ray$3.origin.distanceToSquared(_sphereHitAt) > (raycaster.far - raycaster.near) ** 2) return;
       }
       _inverseMatrix$3.copy(matrixWorld).invert();
-      _ray$3.copy(raycaster2.ray).applyMatrix4(_inverseMatrix$3);
+      _ray$3.copy(raycaster.ray).applyMatrix4(_inverseMatrix$3);
       if (geometry.boundingBox !== null) {
         if (_ray$3.intersectsBox(geometry.boundingBox) === false) return;
       }
-      this._computeIntersections(raycaster2, intersects, _ray$3);
+      this._computeIntersections(raycaster, intersects, _ray$3);
     }
-    _computeIntersections(raycaster2, intersects, rayLocalSpace) {
+    _computeIntersections(raycaster, intersects, rayLocalSpace) {
       let intersection;
       const geometry = this.geometry;
       const material = this.material;
@@ -12313,8 +12313,8 @@
             for (let j = start, jl = end; j < jl; j += 3) {
               const a = index.getX(j);
               const b = index.getX(j + 1);
-              const c2 = index.getX(j + 2);
-              intersection = checkGeometryIntersection(this, groupMaterial, raycaster2, rayLocalSpace, uv, uv1, normal, a, b, c2);
+              const c = index.getX(j + 2);
+              intersection = checkGeometryIntersection(this, groupMaterial, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c);
               if (intersection) {
                 intersection.faceIndex = Math.floor(j / 3);
                 intersection.face.materialIndex = group.materialIndex;
@@ -12328,8 +12328,8 @@
           for (let i = start, il = end; i < il; i += 3) {
             const a = index.getX(i);
             const b = index.getX(i + 1);
-            const c2 = index.getX(i + 2);
-            intersection = checkGeometryIntersection(this, material, raycaster2, rayLocalSpace, uv, uv1, normal, a, b, c2);
+            const c = index.getX(i + 2);
+            intersection = checkGeometryIntersection(this, material, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c);
             if (intersection) {
               intersection.faceIndex = Math.floor(i / 3);
               intersects.push(intersection);
@@ -12346,8 +12346,8 @@
             for (let j = start, jl = end; j < jl; j += 3) {
               const a = j;
               const b = j + 1;
-              const c2 = j + 2;
-              intersection = checkGeometryIntersection(this, groupMaterial, raycaster2, rayLocalSpace, uv, uv1, normal, a, b, c2);
+              const c = j + 2;
+              intersection = checkGeometryIntersection(this, groupMaterial, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c);
               if (intersection) {
                 intersection.faceIndex = Math.floor(j / 3);
                 intersection.face.materialIndex = group.materialIndex;
@@ -12361,8 +12361,8 @@
           for (let i = start, il = end; i < il; i += 3) {
             const a = i;
             const b = i + 1;
-            const c2 = i + 2;
-            intersection = checkGeometryIntersection(this, material, raycaster2, rayLocalSpace, uv, uv1, normal, a, b, c2);
+            const c = i + 2;
+            intersection = checkGeometryIntersection(this, material, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c);
             if (intersection) {
               intersection.faceIndex = Math.floor(i / 3);
               intersects.push(intersection);
@@ -12372,7 +12372,7 @@
       }
     }
   };
-  function checkIntersection$1(object, material, raycaster2, ray, pA, pB, pC, point) {
+  function checkIntersection$1(object, material, raycaster, ray, pA, pB, pC, point) {
     let intersect2;
     if (material.side === BackSide) {
       intersect2 = ray.intersectTriangle(pC, pB, pA, true, point);
@@ -12382,38 +12382,38 @@
     if (intersect2 === null) return null;
     _intersectionPointWorld.copy(point);
     _intersectionPointWorld.applyMatrix4(object.matrixWorld);
-    const distance = raycaster2.ray.origin.distanceTo(_intersectionPointWorld);
-    if (distance < raycaster2.near || distance > raycaster2.far) return null;
+    const distance = raycaster.ray.origin.distanceTo(_intersectionPointWorld);
+    if (distance < raycaster.near || distance > raycaster.far) return null;
     return {
       distance,
       point: _intersectionPointWorld.clone(),
       object
     };
   }
-  function checkGeometryIntersection(object, material, raycaster2, ray, uv, uv1, normal, a, b, c2) {
+  function checkGeometryIntersection(object, material, raycaster, ray, uv, uv1, normal, a, b, c) {
     object.getVertexAttribute("position", a, _vA);
     object.getVertexAttribute("position", b, _vB);
-    object.getVertexAttribute("position", c2, _vC);
-    const intersection = checkIntersection$1(object, material, raycaster2, ray, _vA, _vB, _vC, _intersectionPoint);
+    object.getVertexAttribute("position", c, _vC);
+    const intersection = checkIntersection$1(object, material, raycaster, ray, _vA, _vB, _vC, _intersectionPoint);
     if (intersection) {
       const barycoord = new Vector3();
       Triangle.getBarycoord(_intersectionPoint, _vA, _vB, _vC, barycoord);
       if (uv) {
         object.getVertexAttribute("uv", a, _uvA);
         object.getVertexAttribute("uv", b, _uvB);
-        object.getVertexAttribute("uv", c2, _uvC);
+        object.getVertexAttribute("uv", c, _uvC);
         intersection.uv = new Vector2().addScaledVector(_uvA, barycoord.x).addScaledVector(_uvB, barycoord.y).addScaledVector(_uvC, barycoord.z);
       }
       if (uv1) {
         object.getVertexAttribute("uv1", a, _uvA);
         object.getVertexAttribute("uv1", b, _uvB);
-        object.getVertexAttribute("uv1", c2, _uvC);
+        object.getVertexAttribute("uv1", c, _uvC);
         intersection.uv1 = new Vector2().addScaledVector(_uvA, barycoord.x).addScaledVector(_uvB, barycoord.y).addScaledVector(_uvC, barycoord.z);
       }
       if (normal) {
         object.getVertexAttribute("normal", a, _nA);
         object.getVertexAttribute("normal", b, _nB);
-        object.getVertexAttribute("normal", c2, _nC);
+        object.getVertexAttribute("normal", c, _nC);
         intersection.normal = new Vector3().addScaledVector(_nA, barycoord.x).addScaledVector(_nB, barycoord.y).addScaledVector(_nC, barycoord.z);
         if (intersection.normal.dot(ray.direction) > 0) {
           intersection.normal.multiplyScalar(-1);
@@ -12422,7 +12422,7 @@
       const face = {
         a,
         b,
-        c: c2,
+        c,
         normal: new Vector3(),
         materialIndex: 0
       };
@@ -12604,7 +12604,7 @@
         objectInfluences[i] = array[dataIndex + i];
       }
     }
-    raycast(raycaster2, intersects) {
+    raycast(raycaster, intersects) {
       const matrixWorld = this.matrixWorld;
       const raycastTimes = this.count;
       _mesh$1.geometry = this.geometry;
@@ -12613,12 +12613,12 @@
       if (this.boundingSphere === null) this.computeBoundingSphere();
       _sphere$4.copy(this.boundingSphere);
       _sphere$4.applyMatrix4(matrixWorld);
-      if (raycaster2.ray.intersectsSphere(_sphere$4) === false) return;
+      if (raycaster.ray.intersectsSphere(_sphere$4) === false) return;
       for (let instanceId = 0; instanceId < raycastTimes; instanceId++) {
         this.getMatrixAt(instanceId, _instanceLocalMatrix);
         _instanceWorldMatrix.multiplyMatrices(matrixWorld, _instanceLocalMatrix);
         _mesh$1.matrixWorld = _instanceWorldMatrix;
-        _mesh$1.raycast(raycaster2, _instanceIntersects);
+        _mesh$1.raycast(raycaster, _instanceIntersects);
         for (let i = 0, l = _instanceIntersects.length; i < l; i++) {
           const intersect2 = _instanceIntersects[i];
           intersect2.instanceId = instanceId;
@@ -12855,13 +12855,13 @@
      * @param {Box3} box - The bounding box to test.
      * @return {boolean} Whether the bounding box is intersecting this frustum or not.
      */
-    intersectsBox(box2) {
+    intersectsBox(box) {
       const planes = this.planes;
       for (let i = 0; i < 6; i++) {
         const plane = planes[i];
-        _vector$6.x = plane.normal.x > 0 ? box2.max.x : box2.min.x;
-        _vector$6.y = plane.normal.y > 0 ? box2.max.y : box2.min.y;
-        _vector$6.z = plane.normal.z > 0 ? box2.max.z : box2.min.z;
+        _vector$6.x = plane.normal.x > 0 ? box.max.x : box.min.x;
+        _vector$6.y = plane.normal.y > 0 ? box.max.y : box.min.y;
+        _vector$6.z = plane.normal.z > 0 ? box.max.z : box.min.z;
         if (plane.distanceToPoint(_vector$6) < 0) {
           return false;
         }
@@ -12913,10 +12913,10 @@
       const cameras = cameraArray.cameras;
       const frustums = this._frustums;
       for (let i = 0; i < cameras.length; i++) {
-        const camera2 = cameras[i];
-        _projScreenMatrix$1.multiplyMatrices(camera2.projectionMatrix, camera2.matrixWorldInverse);
+        const camera = cameras[i];
+        _projScreenMatrix$1.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
         if (frustums[i] === void 0) frustums[i] = new Frustum();
-        frustums[i].setFromProjectionMatrix(_projScreenMatrix$1, camera2.coordinateSystem, camera2.reversedDepth);
+        frustums[i].setFromProjectionMatrix(_projScreenMatrix$1, camera.coordinateSystem, camera.reversedDepth);
       }
       this._count = cameras.length;
       return this;
@@ -12983,10 +12983,10 @@
      * @param {Box3} box - The bounding box to test.
      * @return {boolean} Whether the box is visible in any camera.
      */
-    intersectsBox(box2) {
+    intersectsBox(box) {
       const frustums = this._frustums;
       for (let i = 0; i < this._count; i++) {
-        if (frustums[i].intersectsBox(box2)) return true;
+        if (frustums[i].intersectsBox(box)) return true;
       }
       return false;
     }
@@ -13116,18 +13116,18 @@
      * @param {Raycaster} raycaster - The raycaster.
      * @param {Array<Object>} intersects - The target array that holds the intersection points.
      */
-    raycast(raycaster2, intersects) {
+    raycast(raycaster, intersects) {
       const geometry = this.geometry;
       const matrixWorld = this.matrixWorld;
-      const threshold = raycaster2.params.Points.threshold;
+      const threshold = raycaster.params.Points.threshold;
       const drawRange = geometry.drawRange;
       if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
       _sphere.copy(geometry.boundingSphere);
       _sphere.applyMatrix4(matrixWorld);
       _sphere.radius += threshold;
-      if (raycaster2.ray.intersectsSphere(_sphere) === false) return;
+      if (raycaster.ray.intersectsSphere(_sphere) === false) return;
       _inverseMatrix.copy(matrixWorld).invert();
-      _ray.copy(raycaster2.ray).applyMatrix4(_inverseMatrix);
+      _ray.copy(raycaster.ray).applyMatrix4(_inverseMatrix);
       const localThreshold = threshold / matrixWorld.getMaxScaleOnAxis();
       const localThresholdSq = localThreshold * localThreshold;
       const index = geometry.index;
@@ -13139,14 +13139,14 @@
         for (let i = start, il = end; i < il; i++) {
           const a = index.getX(i);
           _position$3.fromBufferAttribute(positionAttribute, a);
-          testPoint(_position$3, a, localThresholdSq, matrixWorld, raycaster2, intersects, this);
+          testPoint(_position$3, a, localThresholdSq, matrixWorld, raycaster, intersects, this);
         }
       } else {
         const start = Math.max(0, drawRange.start);
         const end = Math.min(positionAttribute.count, drawRange.start + drawRange.count);
         for (let i = start, l = end; i < l; i++) {
           _position$3.fromBufferAttribute(positionAttribute, i);
-          testPoint(_position$3, i, localThresholdSq, matrixWorld, raycaster2, intersects, this);
+          testPoint(_position$3, i, localThresholdSq, matrixWorld, raycaster, intersects, this);
         }
       }
     }
@@ -13157,9 +13157,9 @@
     updateMorphTargets() {
       const geometry = this.geometry;
       const morphAttributes = geometry.morphAttributes;
-      const keys2 = Object.keys(morphAttributes);
-      if (keys2.length > 0) {
-        const morphAttribute = morphAttributes[keys2[0]];
+      const keys = Object.keys(morphAttributes);
+      if (keys.length > 0) {
+        const morphAttribute = morphAttributes[keys[0]];
         if (morphAttribute !== void 0) {
           this.morphTargetInfluences = [];
           this.morphTargetDictionary = {};
@@ -13172,14 +13172,14 @@
       }
     }
   };
-  function testPoint(point, index, localThresholdSq, matrixWorld, raycaster2, intersects, object) {
+  function testPoint(point, index, localThresholdSq, matrixWorld, raycaster, intersects, object) {
     const rayPointDistanceSq = _ray.distanceSqToPoint(point);
     if (rayPointDistanceSq < localThresholdSq) {
       const intersectPoint = new Vector3();
       _ray.closestPointToPoint(point, intersectPoint);
       intersectPoint.applyMatrix4(matrixWorld);
-      const distance = raycaster2.ray.origin.distanceTo(intersectPoint);
-      if (distance < raycaster2.near || distance > raycaster2.far) return;
+      const distance = raycaster.ray.origin.distanceTo(intersectPoint);
+      if (distance < raycaster.near || distance > raycaster.far) return;
       intersects.push({
         distance,
         distanceToRay: Math.sqrt(rayPointDistanceSq),
@@ -13238,8 +13238,8 @@
      * @param {number} [type=UnsignedByteType] - The texture type.
      * @param {number} [anisotropy=Texture.DEFAULT_ANISOTROPY] - The anisotropy value.
      */
-    constructor(canvas2, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy) {
-      super(canvas2, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy);
+    constructor(canvas, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy) {
+      super(canvas, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy);
       this.isCanvasTexture = true;
       this.needsUpdate = true;
     }
@@ -13408,10 +13408,10 @@
           for (let ix = 0; ix < gridX; ix++) {
             const a = numberOfVertices + ix + gridX1 * iy;
             const b = numberOfVertices + ix + gridX1 * (iy + 1);
-            const c2 = numberOfVertices + (ix + 1) + gridX1 * (iy + 1);
+            const c = numberOfVertices + (ix + 1) + gridX1 * (iy + 1);
             const d = numberOfVertices + (ix + 1) + gridX1 * iy;
             indices.push(a, b, d);
-            indices.push(b, c2, d);
+            indices.push(b, c, d);
             groupCount += 6;
           }
         }
@@ -13543,10 +13543,10 @@
         for (let ix = 0; ix < gridX; ix++) {
           const a = ix + gridX1 * iy;
           const b = ix + gridX1 * (iy + 1);
-          const c2 = ix + 1 + gridX1 * (iy + 1);
+          const c = ix + 1 + gridX1 * (iy + 1);
           const d = ix + 1 + gridX1 * iy;
           indices.push(a, b, d);
-          indices.push(b, c2, d);
+          indices.push(b, c, d);
         }
       }
       this.setIndex(indices);
@@ -13635,10 +13635,10 @@
         for (let ix = 0; ix < widthSegments; ix++) {
           const a = grid[iy][ix + 1];
           const b = grid[iy][ix];
-          const c2 = grid[iy + 1][ix];
+          const c = grid[iy + 1][ix];
           const d = grid[iy + 1][ix + 1];
           if (iy !== 0 || thetaStart > 0) indices.push(a, b, d);
-          if (iy !== heightSegments - 1 || thetaEnd < Math.PI) indices.push(b, c2, d);
+          if (iy !== heightSegments - 1 || thetaEnd < Math.PI) indices.push(b, c, d);
         }
       }
       this.setIndex(indices);
@@ -13712,10 +13712,10 @@
     }
     return dst;
   }
-  function getUnlitUniformColorSpace(renderer2) {
-    const currentRenderTarget = renderer2.getRenderTarget();
+  function getUnlitUniformColorSpace(renderer) {
+    const currentRenderTarget = renderer.getRenderTarget();
     if (currentRenderTarget === null) {
-      return renderer2.outputColorSpace;
+      return renderer.outputColorSpace;
     }
     if (currentRenderTarget.isXRRenderTarget === true) {
       return currentRenderTarget.texture.colorSpace;
@@ -15192,8 +15192,8 @@
      *
      * @param {Camera} camera - The light's view of the world.
      */
-    constructor(camera2) {
-      this.camera = camera2;
+    constructor(camera) {
+      this.camera = camera;
       this.intensity = 1;
       this.bias = 0;
       this.biasNode = null;
@@ -15890,7 +15890,7 @@
       const coordinateSystem = this.coordinateSystem;
       const cameras = this.children.concat();
       const [cameraPX, cameraNX, cameraPY, cameraNY, cameraPZ, cameraNZ] = cameras;
-      for (const camera2 of cameras) this.remove(camera2);
+      for (const camera of cameras) this.remove(camera);
       if (coordinateSystem === WebGLCoordinateSystem) {
         cameraPX.up.set(0, 1, 0);
         cameraPX.lookAt(1, 0, 0);
@@ -15920,9 +15920,9 @@
       } else {
         throw new Error("THREE.CubeCamera.updateCoordinateSystem(): Invalid coordinate system: " + coordinateSystem);
       }
-      for (const camera2 of cameras) {
-        this.add(camera2);
-        camera2.updateMatrixWorld();
+      for (const camera of cameras) {
+        this.add(camera);
+        camera.updateMatrixWorld();
       }
     }
     /**
@@ -15932,48 +15932,48 @@
      * @param {(Renderer|WebGLRenderer)} renderer - The renderer.
      * @param {Scene} scene - The scene to render.
      */
-    update(renderer2, scene2) {
+    update(renderer, scene) {
       if (this.parent === null) this.updateMatrixWorld();
       const { renderTarget, activeMipmapLevel } = this;
-      if (this.coordinateSystem !== renderer2.coordinateSystem) {
-        this.coordinateSystem = renderer2.coordinateSystem;
+      if (this.coordinateSystem !== renderer.coordinateSystem) {
+        this.coordinateSystem = renderer.coordinateSystem;
         this.updateCoordinateSystem();
       }
       const [cameraPX, cameraNX, cameraPY, cameraNY, cameraPZ, cameraNZ] = this.children;
-      const currentRenderTarget = renderer2.getRenderTarget();
-      const currentActiveCubeFace = renderer2.getActiveCubeFace();
-      const currentActiveMipmapLevel = renderer2.getActiveMipmapLevel();
-      const currentXrEnabled = renderer2.xr.enabled;
-      renderer2.xr.enabled = false;
+      const currentRenderTarget = renderer.getRenderTarget();
+      const currentActiveCubeFace = renderer.getActiveCubeFace();
+      const currentActiveMipmapLevel = renderer.getActiveMipmapLevel();
+      const currentXrEnabled = renderer.xr.enabled;
+      renderer.xr.enabled = false;
       const mipmapsAutoUpdate = renderTarget.texture.mipmapsAutoUpdate;
       renderTarget.texture.mipmapsAutoUpdate = false;
       let reversedDepthBuffer = false;
-      if (renderer2.isWebGLRenderer === true) {
-        reversedDepthBuffer = renderer2.state.buffers.depth.getReversed();
+      if (renderer.isWebGLRenderer === true) {
+        reversedDepthBuffer = renderer.state.buffers.depth.getReversed();
       } else {
-        reversedDepthBuffer = renderer2.reversedDepthBuffer;
+        reversedDepthBuffer = renderer.reversedDepthBuffer;
       }
-      renderer2.setRenderTarget(renderTarget, 0, activeMipmapLevel);
-      if (reversedDepthBuffer && renderer2.autoClear === false) renderer2.clearDepth();
-      renderer2.render(scene2, cameraPX);
-      renderer2.setRenderTarget(renderTarget, 1, activeMipmapLevel);
-      if (reversedDepthBuffer && renderer2.autoClear === false) renderer2.clearDepth();
-      renderer2.render(scene2, cameraNX);
-      renderer2.setRenderTarget(renderTarget, 2, activeMipmapLevel);
-      if (reversedDepthBuffer && renderer2.autoClear === false) renderer2.clearDepth();
-      renderer2.render(scene2, cameraPY);
-      renderer2.setRenderTarget(renderTarget, 3, activeMipmapLevel);
-      if (reversedDepthBuffer && renderer2.autoClear === false) renderer2.clearDepth();
-      renderer2.render(scene2, cameraNY);
-      renderer2.setRenderTarget(renderTarget, 4, activeMipmapLevel);
-      if (reversedDepthBuffer && renderer2.autoClear === false) renderer2.clearDepth();
-      renderer2.render(scene2, cameraPZ);
+      renderer.setRenderTarget(renderTarget, 0, activeMipmapLevel);
+      if (reversedDepthBuffer && renderer.autoClear === false) renderer.clearDepth();
+      renderer.render(scene, cameraPX);
+      renderer.setRenderTarget(renderTarget, 1, activeMipmapLevel);
+      if (reversedDepthBuffer && renderer.autoClear === false) renderer.clearDepth();
+      renderer.render(scene, cameraNX);
+      renderer.setRenderTarget(renderTarget, 2, activeMipmapLevel);
+      if (reversedDepthBuffer && renderer.autoClear === false) renderer.clearDepth();
+      renderer.render(scene, cameraPY);
+      renderer.setRenderTarget(renderTarget, 3, activeMipmapLevel);
+      if (reversedDepthBuffer && renderer.autoClear === false) renderer.clearDepth();
+      renderer.render(scene, cameraNY);
+      renderer.setRenderTarget(renderTarget, 4, activeMipmapLevel);
+      if (reversedDepthBuffer && renderer.autoClear === false) renderer.clearDepth();
+      renderer.render(scene, cameraPZ);
       renderTarget.texture.mipmapsAutoUpdate = mipmapsAutoUpdate;
-      renderer2.setRenderTarget(renderTarget, 5, activeMipmapLevel);
-      if (reversedDepthBuffer && renderer2.autoClear === false) renderer2.clearDepth();
-      renderer2.render(scene2, cameraNZ);
-      renderer2.setRenderTarget(currentRenderTarget, currentActiveCubeFace, currentActiveMipmapLevel);
-      renderer2.xr.enabled = currentXrEnabled;
+      renderer.setRenderTarget(renderTarget, 5, activeMipmapLevel);
+      if (reversedDepthBuffer && renderer.autoClear === false) renderer.clearDepth();
+      renderer.render(scene, cameraNZ);
+      renderer.setRenderTarget(currentRenderTarget, currentActiveCubeFace, currentActiveMipmapLevel);
+      renderer.xr.enabled = currentXrEnabled;
       renderTarget.texture.needsPMREMUpdate = true;
     }
   };
@@ -16466,17 +16466,17 @@
      * X and Y components should be between `-1` and `1`.
      * @param {Camera} camera - The camera from which the ray should originate.
      */
-    setFromCamera(coords, camera2) {
-      if (camera2.isPerspectiveCamera) {
-        this.ray.origin.setFromMatrixPosition(camera2.matrixWorld);
-        this.ray.direction.set(coords.x, coords.y, 0.5).unproject(camera2).sub(this.ray.origin).normalize();
-        this.camera = camera2;
-      } else if (camera2.isOrthographicCamera) {
-        this.ray.origin.set(coords.x, coords.y, camera2.projectionMatrix.elements[14]).unproject(camera2);
-        this.ray.direction.set(0, 0, -1).transformDirection(camera2.matrixWorld);
-        this.camera = camera2;
+    setFromCamera(coords, camera) {
+      if (camera.isPerspectiveCamera) {
+        this.ray.origin.setFromMatrixPosition(camera.matrixWorld);
+        this.ray.direction.set(coords.x, coords.y, 0.5).unproject(camera).sub(this.ray.origin).normalize();
+        this.camera = camera;
+      } else if (camera.isOrthographicCamera) {
+        this.ray.origin.set(coords.x, coords.y, camera.projectionMatrix.elements[14]).unproject(camera);
+        this.ray.direction.set(0, 0, -1).transformDirection(camera.matrixWorld);
+        this.camera = camera;
       } else {
-        error("Raycaster: Unsupported camera type: " + camera2.type);
+        error("Raycaster: Unsupported camera type: " + camera.type);
       }
     }
     /**
@@ -16562,16 +16562,16 @@
   function ascSort(a, b) {
     return a.distance - b.distance;
   }
-  function intersect(object, raycaster2, intersects, recursive) {
+  function intersect(object, raycaster, intersects, recursive) {
     let propagate = true;
-    if (object.layers.test(raycaster2.layers)) {
-      const result = object.raycast(raycaster2, intersects);
+    if (object.layers.test(raycaster.layers)) {
+      const result = object.raycast(raycaster, intersects);
       if (result === false) propagate = false;
     }
     if (propagate === true && recursive === true) {
       const children = object.children;
       for (let i = 0, l = children.length; i < l; i++) {
-        intersect(children[i], raycaster2, intersects, true);
+        intersect(children[i], raycaster, intersects, true);
       }
     }
   }
@@ -17293,7 +17293,7 @@
      * @param {Texture} texture - The equirectangular texture.
      * @return {WebGLCubeRenderTarget} A reference to this cube render target.
      */
-    fromEquirectangularTexture(renderer2, texture) {
+    fromEquirectangularTexture(renderer, texture) {
       this.texture.type = texture.type;
       this.texture.colorSpace = texture.colorSpace;
       this.texture.generateMipmaps = texture.generateMipmaps;
@@ -17360,8 +17360,8 @@
       const mesh = new Mesh(geometry, material);
       const currentMinFilter = texture.minFilter;
       if (texture.minFilter === LinearMipmapLinearFilter) texture.minFilter = LinearFilter;
-      const camera2 = new CubeCamera(1, 10, this);
-      camera2.update(renderer2, mesh);
+      const camera = new CubeCamera(1, 10, this);
+      camera.update(renderer, mesh);
       texture.minFilter = currentMinFilter;
       mesh.geometry.dispose();
       mesh.material.dispose();
@@ -17375,13 +17375,13 @@
      * @param {boolean} [depth=true] - Whether the depth buffer should be cleared or not.
      * @param {boolean} [stencil=true] - Whether the stencil buffer should be cleared or not.
      */
-    clear(renderer2, color = true, depth = true, stencil = true) {
-      const currentRenderTarget = renderer2.getRenderTarget();
+    clear(renderer, color = true, depth = true, stencil = true) {
+      const currentRenderTarget = renderer.getRenderTarget();
       for (let i = 0; i < 6; i++) {
-        renderer2.setRenderTarget(this, i);
-        renderer2.clear(color, depth, stencil);
+        renderer.setRenderTarget(this, i);
+        renderer.clear(color, depth, stencil);
       }
-      renderer2.setRenderTarget(currentRenderTarget);
+      renderer.setRenderTarget(currentRenderTarget);
     }
   };
   var CubeMapGenerator = class {
@@ -17391,8 +17391,8 @@
      * @param {WebGLRenderer} renderer - The renderer.
      * @param {string} name - A prefix for the names of the two copy materials.
      */
-    constructor(renderer2, name) {
-      this._renderer = renderer2;
+    constructor(renderer, name) {
+      this._renderer = renderer;
       this._name = name;
       this._cubeCamera = new CubeCamera(1, 10, null);
       this._boxMesh = new Mesh(new BoxGeometry(5, 5, 5), null);
@@ -17558,8 +17558,8 @@
      *
      * @param {WebGLRenderer} renderer - The renderer.
      */
-    constructor(renderer2) {
-      this._cubeMapGenerator = new CubeMapGenerator(renderer2, "BackgroundBlur");
+    constructor(renderer) {
+      this._cubeMapGenerator = new CubeMapGenerator(renderer, "BackgroundBlur");
       this._sourceTarget = null;
       this._blurMaterial = null;
     }
@@ -18217,7 +18217,7 @@
   var _m1$12 = /* @__PURE__ */ new Matrix4();
   var _m$1 = /* @__PURE__ */ new Matrix3();
   _m$1.set(-1, 0, 0, 0, 1, 0, 0, 0, 1);
-  function WebGLBackground(renderer2, environments, state, objects, alpha, premultipliedAlpha) {
+  function WebGLBackground(renderer, environments, state, objects, alpha, premultipliedAlpha) {
     const clearColor = new Color(0);
     let clearAlpha = alpha === true ? 0 : 1;
     let planeMesh;
@@ -18227,22 +18227,22 @@
     let currentTonemapping = null;
     let blurredMaps = /* @__PURE__ */ new WeakMap();
     let blurGenerator = null;
-    function getBackground(scene2) {
-      let background = scene2.isScene === true ? scene2.background : null;
+    function getBackground(scene) {
+      let background = scene.isScene === true ? scene.background : null;
       if (background && background.isTexture) {
         const mapping = background.mapping;
         const isEnvironmentMap = mapping === CubeReflectionMapping || mapping === CubeRefractionMapping || mapping === EquirectangularReflectionMapping || mapping === EquirectangularRefractionMapping;
-        if (isEnvironmentMap && scene2.backgroundBlurriness > 0 && background.isPMREMTexture === false) {
-          background = getBlurred(scene2);
+        if (isEnvironmentMap && scene.backgroundBlurriness > 0 && background.isPMREMTexture === false) {
+          background = getBlurred(scene);
         } else {
           background = environments.get(background);
         }
       }
       return background;
     }
-    function getBlurred(scene2) {
-      const texture = scene2.background;
-      let entry = blurredMaps.get(scene2);
+    function getBlurred(scene) {
+      const texture = scene.background;
+      let entry = blurredMaps.get(scene);
       if (entry === void 0) {
         entry = {
           texture: null,
@@ -18256,14 +18256,14 @@
             entry.renderTarget = null;
           }
         };
-        blurredMaps.set(scene2, entry);
+        blurredMaps.set(scene, entry);
       }
-      const blurriness = scene2.backgroundBlurriness;
+      const blurriness = scene.backgroundBlurriness;
       if (entry.texture !== texture || entry.version !== texture.pmremVersion || entry.blurriness !== blurriness) {
         const image = texture.image;
         const isReady = image && (texture.isCubeTexture === true ? image.length === 6 && image.includes(void 0) === false : image.height > 0);
         if (!isReady) return null;
-        if (blurGenerator === null) blurGenerator = new BackgroundBlurGenerator(renderer2);
+        if (blurGenerator === null) blurGenerator = new BackgroundBlurGenerator(renderer);
         entry.renderTarget = blurGenerator.fromTexture(texture, blurriness, entry.renderTarget);
         if (entry.texture !== texture) {
           if (entry.texture !== null) entry.texture.removeEventListener("dispose", entry.onTextureDispose);
@@ -18275,30 +18275,30 @@
       }
       return entry.renderTarget.texture;
     }
-    function render(scene2) {
+    function render(scene) {
       let forceClear = false;
-      const background = getBackground(scene2);
+      const background = getBackground(scene);
       if (background === null) {
         setClear(clearColor, clearAlpha);
       } else if (background && background.isColor) {
         setClear(background, 1);
         forceClear = true;
       }
-      const environmentBlendMode = renderer2.xr.getEnvironmentBlendMode();
+      const environmentBlendMode = renderer.xr.getEnvironmentBlendMode();
       if (environmentBlendMode === "additive") {
         state.buffers.color.setClear(0, 0, 0, 1, premultipliedAlpha);
       } else if (environmentBlendMode === "alpha-blend") {
         state.buffers.color.setClear(0, 0, 0, 0, premultipliedAlpha);
       }
-      if (renderer2.autoClear || forceClear) {
+      if (renderer.autoClear || forceClear) {
         state.buffers.depth.setTest(true);
         state.buffers.depth.setMask(true);
         state.buffers.color.setMask(true);
-        renderer2.clear(renderer2.autoClearColor, renderer2.autoClearDepth, renderer2.autoClearStencil);
+        renderer.clear(renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil);
       }
     }
-    function addToRenderList(renderList, scene2) {
-      const background = getBackground(scene2);
+    function addToRenderList(renderList, scene) {
+      const background = getBackground(scene);
       if (background && background.isCubeTexture) {
         if (boxMesh === void 0) {
           boxMesh = new Mesh(
@@ -18317,8 +18317,8 @@
           );
           boxMesh.geometry.deleteAttribute("normal");
           boxMesh.geometry.deleteAttribute("uv");
-          boxMesh.onBeforeRender = function(renderer3, scene3, camera2) {
-            this.matrixWorld.copyPosition(camera2.matrixWorld);
+          boxMesh.onBeforeRender = function(renderer2, scene2, camera) {
+            this.matrixWorld.copyPosition(camera.matrixWorld);
           };
           Object.defineProperty(boxMesh.material, "envMap", {
             get: function() {
@@ -18328,18 +18328,18 @@
           objects.update(boxMesh);
         }
         boxMesh.material.uniforms.envMap.value = background;
-        boxMesh.material.uniforms.backgroundBlurriness.value = scene2.backgroundBlurriness;
-        boxMesh.material.uniforms.backgroundIntensity.value = scene2.backgroundIntensity;
-        boxMesh.material.uniforms.backgroundRotation.value.setFromMatrix4(_m1$12.makeRotationFromEuler(scene2.backgroundRotation)).transpose();
+        boxMesh.material.uniforms.backgroundBlurriness.value = scene.backgroundBlurriness;
+        boxMesh.material.uniforms.backgroundIntensity.value = scene.backgroundIntensity;
+        boxMesh.material.uniforms.backgroundRotation.value.setFromMatrix4(_m1$12.makeRotationFromEuler(scene.backgroundRotation)).transpose();
         if (background.isRenderTargetTexture === false) {
           boxMesh.material.uniforms.backgroundRotation.value.premultiply(_m$1);
         }
         boxMesh.material.toneMapped = ColorManagement.getTransfer(background.colorSpace) !== SRGBTransfer;
-        if (currentBackground !== background || currentBackgroundVersion !== background.version || currentTonemapping !== renderer2.toneMapping) {
+        if (currentBackground !== background || currentBackgroundVersion !== background.version || currentTonemapping !== renderer.toneMapping) {
           boxMesh.material.needsUpdate = true;
           currentBackground = background;
           currentBackgroundVersion = background.version;
-          currentTonemapping = renderer2.toneMapping;
+          currentTonemapping = renderer.toneMapping;
         }
         boxMesh.layers.enableAll();
         renderList.unshift(boxMesh, boxMesh.geometry, boxMesh.material, 0, 0, null);
@@ -18368,24 +18368,24 @@
           objects.update(planeMesh);
         }
         planeMesh.material.uniforms.t2D.value = background;
-        planeMesh.material.uniforms.backgroundIntensity.value = scene2.backgroundIntensity;
+        planeMesh.material.uniforms.backgroundIntensity.value = scene.backgroundIntensity;
         planeMesh.material.toneMapped = ColorManagement.getTransfer(background.colorSpace) !== SRGBTransfer;
         if (background.matrixAutoUpdate === true) {
           background.updateMatrix();
         }
         planeMesh.material.uniforms.uvTransform.value.copy(background.matrix);
-        if (currentBackground !== background || currentBackgroundVersion !== background.version || currentTonemapping !== renderer2.toneMapping) {
+        if (currentBackground !== background || currentBackgroundVersion !== background.version || currentTonemapping !== renderer.toneMapping) {
           planeMesh.material.needsUpdate = true;
           currentBackground = background;
           currentBackgroundVersion = background.version;
-          currentTonemapping = renderer2.toneMapping;
+          currentTonemapping = renderer.toneMapping;
         }
         planeMesh.layers.enableAll();
         renderList.unshift(planeMesh, planeMesh.geometry, planeMesh.material, 0, 0, null);
       }
     }
     function setClear(color, alpha2) {
-      color.getRGB(_rgb, getUnlitUniformColorSpace(renderer2));
+      color.getRGB(_rgb, getUnlitUniformColorSpace(renderer));
       state.buffers.color.setClear(_rgb.r, _rgb.g, _rgb.b, alpha2, premultipliedAlpha);
     }
     function dispose() {
@@ -18926,10 +18926,10 @@
     this.endShadows = function() {
       renderingShadows = false;
     };
-    this.setGlobalState = function(planes, camera2) {
-      globalState = projectPlanes(planes, camera2, 0);
+    this.setGlobalState = function(planes, camera) {
+      globalState = projectPlanes(planes, camera, 0);
     };
-    this.setState = function(material, camera2, useCache) {
+    this.setState = function(material, camera, useCache) {
       const planes = material.clippingPlanes, clipIntersection = material.clipIntersection, clipShadows = material.clipShadows;
       const materialProperties = properties.get(material);
       if (!localClippingEnabled || planes === null || planes.length === 0 || renderingShadows && !clipShadows) {
@@ -18942,7 +18942,7 @@
         const nGlobal = renderingShadows ? 0 : numGlobalPlanes, lGlobal = nGlobal * 4;
         let dstArray = materialProperties.clippingState || null;
         uniform.value = dstArray;
-        dstArray = projectPlanes(planes, camera2, lGlobal, useCache);
+        dstArray = projectPlanes(planes, camera, lGlobal, useCache);
         for (let i = 0; i !== lGlobal; ++i) {
           dstArray[i] = globalState[i];
         }
@@ -18959,13 +18959,13 @@
       scope.numPlanes = numGlobalPlanes;
       scope.numIntersection = 0;
     }
-    function projectPlanes(planes, camera2, dstOffset, skipTransform) {
+    function projectPlanes(planes, camera, dstOffset, skipTransform) {
       const nPlanes = planes !== null ? planes.length : 0;
       let dstArray = null;
       if (nPlanes !== 0) {
         dstArray = uniform.value;
         if (skipTransform !== true || dstArray === null) {
-          const flatSize = dstOffset + nPlanes * 4, viewMatrix = camera2.matrixWorldInverse;
+          const flatSize = dstOffset + nPlanes * 4, viewMatrix = camera.matrixWorldInverse;
           viewNormalMatrix.getNormalMatrix(viewMatrix);
           if (dstArray === null || dstArray.length < flatSize) {
             dstArray = new Float32Array(flatSize);
@@ -18998,11 +18998,11 @@
      *
      * @param {WebGLRenderer} renderer - The renderer.
      */
-    constructor(renderer2) {
-      this._renderer = renderer2;
+    constructor(renderer) {
+      this._renderer = renderer;
       this._cubeSize = 0;
       this._sourceTarget = null;
-      this._cubeMapGenerator = new CubeMapGenerator(renderer2, "PMREM");
+      this._cubeMapGenerator = new CubeMapGenerator(renderer, "PMREM");
       this._blurMaterial = null;
       this._ggxMaterial = null;
       this._integrationMaterial = null;
@@ -19020,36 +19020,36 @@
      * @param {Vector3} [options.position=origin] - The position of the internal cube camera that renders the scene.
      * @return {WebGLCubeRenderTarget} The resulting PMREM.
      */
-    fromScene(scene2, sigma = 0, near = 0.1, far = 100, options = {}) {
+    fromScene(scene, sigma = 0, near = 0.1, far = 100, options = {}) {
       const {
         size = 256,
         position = _origin
       } = options;
-      const renderer2 = this._renderer;
+      const renderer = this._renderer;
       this._setSize(size);
       const pmremTarget = this._allocateTarget();
       const sourceTarget = this._getSourceTarget(true);
       if (sigma > 0) {
         sourceTarget.texture.mipmapsAutoUpdate = false;
       }
-      const autoClear = renderer2.autoClear;
-      const autoClearColor = renderer2.autoClearColor;
-      const autoClearDepth = renderer2.autoClearDepth;
-      const autoClearStencil = renderer2.autoClearStencil;
-      const background = scene2.background;
-      renderer2.autoClear = true;
-      renderer2.autoClearColor = true;
-      renderer2.autoClearDepth = true;
-      renderer2.autoClearStencil = true;
-      if (background === null) scene2.background = renderer2.getClearColor(_clearColor);
+      const autoClear = renderer.autoClear;
+      const autoClearColor = renderer.autoClearColor;
+      const autoClearDepth = renderer.autoClearDepth;
+      const autoClearStencil = renderer.autoClearStencil;
+      const background = scene.background;
+      renderer.autoClear = true;
+      renderer.autoClearColor = true;
+      renderer.autoClearDepth = true;
+      renderer.autoClearStencil = true;
+      if (background === null) scene.background = renderer.getClearColor(_clearColor);
       const cubeCamera = new CubeCamera(near, far, sourceTarget);
       cubeCamera.position.copy(position);
-      cubeCamera.update(renderer2, scene2);
-      renderer2.autoClear = autoClear;
-      renderer2.autoClearColor = autoClearColor;
-      renderer2.autoClearDepth = autoClearDepth;
-      renderer2.autoClearStencil = autoClearStencil;
-      scene2.background = background;
+      cubeCamera.update(renderer, scene);
+      renderer.autoClear = autoClear;
+      renderer.autoClearColor = autoClearColor;
+      renderer.autoClearDepth = autoClearDepth;
+      renderer.autoClearStencil = autoClearStencil;
+      scene.background = background;
       if (sigma > 0) {
         sourceTarget.texture.mipmapsAutoUpdate = true;
         this._blur(pmremTarget, sigma);
@@ -19429,7 +19429,7 @@
 	`
     );
   }
-  function WebGLEnvironments(renderer2) {
+  function WebGLEnvironments(renderer) {
     let cubeMaps = /* @__PURE__ */ new WeakMap();
     let pmremMaps = /* @__PURE__ */ new WeakMap();
     let pmremGenerator = null;
@@ -19451,7 +19451,7 @@
             const image = texture.image;
             if (image && image.height > 0) {
               const renderTarget = new WebGLCubeRenderTarget(image.height);
-              renderTarget.fromEquirectangularTexture(renderer2, texture);
+              renderTarget.fromEquirectangularTexture(renderer, texture);
               cubeMaps.set(texture, renderTarget);
               texture.addEventListener("dispose", onCubemapDispose);
               return mapTextureMapping(renderTarget.texture, texture.mapping);
@@ -19472,7 +19472,7 @@
           let renderTarget = pmremMaps.get(texture);
           const currentPMREMVersion = renderTarget !== void 0 ? renderTarget.texture.pmremVersion : 0;
           if (texture.isRenderTargetTexture && texture.pmremVersion !== currentPMREMVersion) {
-            if (pmremGenerator === null) pmremGenerator = new PMREMGenerator(renderer2);
+            if (pmremGenerator === null) pmremGenerator = new PMREMGenerator(renderer);
             renderTarget = isEquirectMap ? pmremGenerator.fromEquirectangular(texture, renderTarget) : pmremGenerator.fromCubemap(texture, renderTarget);
             renderTarget.texture.pmremVersion = texture.pmremVersion;
             pmremMaps.set(texture, renderTarget);
@@ -19483,7 +19483,7 @@
             } else {
               const image = texture.image;
               if (isEquirectMap && image && image.height > 0 || isCubeMap && image && isCubeTextureComplete(image)) {
-                if (pmremGenerator === null) pmremGenerator = new PMREMGenerator(renderer2);
+                if (pmremGenerator === null) pmremGenerator = new PMREMGenerator(renderer);
                 renderTarget = isEquirectMap ? pmremGenerator.fromEquirectangular(texture) : pmremGenerator.fromCubemap(texture);
                 renderTarget.texture.pmremVersion = texture.pmremVersion;
                 pmremMaps.set(texture, renderTarget);
@@ -19635,12 +19635,12 @@
         for (let i = 0, j = 0; i < count; i += 3) {
           const a = array[i + 0];
           const b = array[i + 1];
-          const c2 = array[i + 2];
+          const c = array[i + 2];
           indices[j++] = a;
           indices[j++] = b;
           indices[j++] = b;
-          indices[j++] = c2;
-          indices[j++] = c2;
+          indices[j++] = c;
+          indices[j++] = c;
           indices[j++] = a;
         }
       } else {
@@ -19648,12 +19648,12 @@
         for (let i = 0, j = 0; i < count; i += 3) {
           const a = i + 0;
           const b = i + 1;
-          const c2 = i + 2;
+          const c = i + 2;
           indices[j++] = a;
           indices[j++] = b;
           indices[j++] = b;
-          indices[j++] = c2;
-          indices[j++] = c2;
+          indices[j++] = c;
+          indices[j++] = c;
           indices[j++] = a;
         }
       }
@@ -20000,7 +20000,7 @@
       depthWrite: false
     });
     const mesh = new Mesh(geometry, material);
-    const camera2 = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
     let _outputColorSpace = null;
     let _outputToneMapping = null;
     let _isCompositing = false;
@@ -20047,9 +20047,9 @@
         if (needsDepthTexture && effect.needsDepthTexture === true && effect.setDepthTexture) effect.setDepthTexture(depthTexture);
       }
     };
-    this.begin = function(renderer2, renderTarget) {
+    this.begin = function(renderer, renderTarget) {
       if (_isCompositing) return false;
-      if (renderer2.toneMapping === NoToneMapping && _effects.length === 0) return false;
+      if (renderer.toneMapping === NoToneMapping && _effects.length === 0) return false;
       _savedRenderTarget = renderTarget;
       if (renderTarget !== null) {
         const width2 = renderTarget.width;
@@ -20059,17 +20059,17 @@
         }
       }
       if (_hasRenderPass === false) {
-        renderer2.setRenderTarget(targetScene);
+        renderer.setRenderTarget(targetScene);
       }
-      _savedToneMapping = renderer2.toneMapping;
-      renderer2.toneMapping = NoToneMapping;
+      _savedToneMapping = renderer.toneMapping;
+      renderer.toneMapping = NoToneMapping;
       return true;
     };
     this.hasRenderPass = function() {
       return _hasRenderPass;
     };
-    this.end = function(renderer2) {
-      renderer2.toneMapping = _savedToneMapping;
+    this.end = function(renderer) {
+      renderer.toneMapping = _savedToneMapping;
       _isCompositing = true;
       const time = performance.now();
       const deltaTime = (time - _lastTime) / 1e3;
@@ -20079,15 +20079,15 @@
       for (let i = 0; i < _effects.length; i++) {
         const effect = _effects[i];
         if (effect.enabled === false) continue;
-        effect.render(renderer2, writeBuffer, readBuffer, deltaTime);
+        effect.render(renderer, writeBuffer, readBuffer, deltaTime);
         if (effect.needsSwap !== false) {
           readBuffer = writeBuffer;
           writeBuffer = writeBuffer === targetA ? targetB : targetA;
         }
       }
-      if (_outputColorSpace !== renderer2.outputColorSpace || _outputToneMapping !== renderer2.toneMapping) {
-        _outputColorSpace = renderer2.outputColorSpace;
-        _outputToneMapping = renderer2.toneMapping;
+      if (_outputColorSpace !== renderer.outputColorSpace || _outputToneMapping !== renderer.toneMapping) {
+        _outputColorSpace = renderer.outputColorSpace;
+        _outputToneMapping = renderer.toneMapping;
         material.defines = {};
         if (ColorManagement.getTransfer(_outputColorSpace) === SRGBTransfer) material.defines.SRGB_TRANSFER = "";
         const toneMapping = toneMappingMap[_outputToneMapping];
@@ -20095,8 +20095,8 @@
         material.needsUpdate = true;
       }
       material.uniforms.tDiffuse.value = readBuffer.texture;
-      renderer2.setRenderTarget(_savedRenderTarget);
-      renderer2.render(mesh, camera2);
+      renderer.setRenderTarget(_savedRenderTarget);
+      renderer.render(mesh, camera);
       _savedRenderTarget = null;
       _isCompositing = false;
     };
@@ -21011,8 +21011,8 @@
     if (parameters.envMap === false) return "ENVMAP_BLENDING_NONE";
     return envMapBlendingDefines[parameters.combine] || "ENVMAP_BLENDING_NONE";
   }
-  function WebGLProgram(renderer2, cacheKey, parameters, bindingStates) {
-    const gl = renderer2.getContext();
+  function WebGLProgram(renderer, cacheKey, parameters, bindingStates) {
+    const gl = renderer.getContext();
     const defines = parameters.defines;
     let vertexShader = parameters.vertexShader;
     let fragmentShader = parameters.fragmentShader;
@@ -21308,7 +21308,7 @@
     }
     gl.linkProgram(program);
     function onFirstUse(self2) {
-      if (renderer2.debug.checkShaderErrors) {
+      if (renderer.debug.checkShaderErrors) {
         const programInfoLog = gl.getProgramInfoLog(program) || "";
         const vertexShaderInfoLog = gl.getShaderInfoLog(glVertexShader) || "";
         const fragmentShaderInfoLog = gl.getShaderInfoLog(glFragmentShader) || "";
@@ -21319,8 +21319,8 @@
         let haveDiagnostics = true;
         if (gl.getProgramParameter(program, gl.LINK_STATUS) === false) {
           runnable = false;
-          if (typeof renderer2.debug.onShaderError === "function") {
-            renderer2.debug.onShaderError(gl, program, glVertexShader, glFragmentShader);
+          if (typeof renderer.debug.onShaderError === "function") {
+            renderer.debug.onShaderError(gl, program, glVertexShader, glFragmentShader);
           } else {
             const vertexErrors = getShaderErrors(gl, glVertexShader, "vertex");
             const fragmentErrors = getShaderErrors(gl, glFragmentShader, "fragment");
@@ -21455,7 +21455,7 @@
   function isPackedRGFormat(format) {
     return format === RGFormat || format === RG11_EAC_Format || format === RED_GREEN_RGTC2_Format;
   }
-  function WebGLPrograms(renderer2, environments, extensions, capabilities, bindingStates, clipping) {
+  function WebGLPrograms(renderer, environments, extensions, capabilities, bindingStates, clipping) {
     const _programLayers = new Layers();
     const _customShaders = new WebGLShaderCache();
     const _activeChannels = /* @__PURE__ */ new Set();
@@ -21484,10 +21484,10 @@
       if (value === 0) return "uv";
       return `uv${value}`;
     }
-    function getParameters(material, lights, shadows, scene2, object, lightProbeGrids) {
-      const fog = scene2.fog;
+    function getParameters(material, lights, shadows, scene, object, lightProbeGrids) {
+      const fog = scene.fog;
       const geometry = object.geometry;
-      const environment = material.isMeshStandardMaterial || material.isMeshLambertMaterial || material.isMeshPhongMaterial ? scene2.environment : null;
+      const environment = material.isMeshStandardMaterial || material.isMeshLambertMaterial || material.isMeshPhongMaterial ? scene.environment : null;
       const usePMREM = material.isMeshStandardMaterial || material.isMeshLambertMaterial && !material.envMap || material.isMeshPhongMaterial && !material.envMap;
       const envMap = environments.get(material.envMap || environment, usePMREM);
       const shaderID = shaderIDs[material.type];
@@ -21519,8 +21519,8 @@
         customVertexShaderID = vertexShaderStage.id;
         customFragmentShaderID = fragmentShaderStage.id;
       }
-      const currentRenderTarget = renderer2.getRenderTarget();
-      const reversedDepthBuffer = renderer2.state.buffers.depth.getReversed();
+      const currentRenderTarget = renderer.getRenderTarget();
+      const reversedDepthBuffer = renderer.state.buffers.depth.getReversed();
       const IS_INSTANCEDMESH = object.isInstancedMesh === true;
       const IS_BATCHEDMESH = object.isBatchedMesh === true;
       const HAS_MAP = !!material.map;
@@ -21565,7 +21565,7 @@
       let toneMapping = NoToneMapping;
       if (material.toneMapped) {
         if (currentRenderTarget === null || currentRenderTarget.isXRRenderTarget === true) {
-          toneMapping = renderer2.toneMapping;
+          toneMapping = renderer.toneMapping;
         }
       }
       const envMapMipmaps = HAS_PMREM ? envMap.isCompressedCubeTexture ? envMap.image[0].mipmaps : envMap.mipmaps : null;
@@ -21586,7 +21586,7 @@
         instancing: IS_INSTANCEDMESH,
         instancingColor: IS_INSTANCEDMESH && object.instanceColor !== null,
         instancingMorph: IS_INSTANCEDMESH && object.morphTexture !== null,
-        outputColorSpace: currentRenderTarget === null ? renderer2.outputColorSpace : currentRenderTarget.isXRRenderTarget === true ? currentRenderTarget.texture.colorSpace : ColorManagement.workingColorSpace,
+        outputColorSpace: currentRenderTarget === null ? renderer.outputColorSpace : currentRenderTarget.isXRRenderTarget === true ? currentRenderTarget.texture.colorSpace : ColorManagement.workingColorSpace,
         alphaToCoverage: !!material.alphaToCoverage,
         map: HAS_MAP,
         matcap: HAS_MATCAP,
@@ -21695,8 +21695,8 @@
         numClippingPlanes: clipping.numPlanes,
         numClipIntersection: clipping.numIntersection,
         dithering: material.dithering,
-        shadowMapEnabled: renderer2.shadowMap.enabled && shadows.length > 0,
-        shadowMapType: renderer2.shadowMap.type,
+        shadowMapEnabled: renderer.shadowMap.enabled && shadows.length > 0,
+        shadowMapType: renderer.shadowMap.type,
         toneMapping,
         decodeVideoTexture: HAS_MAP && material.map.isVideoTexture === true && ColorManagement.getTransfer(material.map.colorSpace) === SRGBTransfer,
         decodeVideoTextureEmissive: HAS_EMISSIVEMAP && material.emissiveMap.isVideoTexture === true && ColorManagement.getTransfer(material.emissiveMap.colorSpace) === SRGBTransfer,
@@ -21914,7 +21914,7 @@
       if (program !== void 0) {
         ++program.usedTimes;
       } else {
-        program = new WebGLProgram(renderer2, cacheKey, parameters, bindingStates);
+        program = new WebGLProgram(renderer, cacheKey, parameters, bindingStates);
         programs.push(program);
         programsMap.set(cacheKey, program);
       }
@@ -22050,8 +22050,8 @@
       renderItemsIndex++;
       return renderItem;
     }
-    function push(object, geometry, material, groupOrder, z, group, camera2) {
-      if (camera2.reversedDepth === true) z = -z;
+    function push(object, geometry, material, groupOrder, z, group, camera) {
+      if (camera.reversedDepth === true) z = -z;
       const renderItem = getNextRenderItem(object, geometry, material, groupOrder, z, group);
       if (material.transmission > 0) {
         transmissive.push(renderItem);
@@ -22100,12 +22100,12 @@
   }
   function WebGLRenderLists() {
     let lists = /* @__PURE__ */ new WeakMap();
-    function get(scene2, renderCallDepth) {
-      const listArray = lists.get(scene2);
+    function get(scene, renderCallDepth) {
+      const listArray = lists.get(scene);
       let list;
       if (listArray === void 0) {
         list = new WebGLRenderList();
-        lists.set(scene2, [list]);
+        lists.set(scene, [list]);
       } else {
         if (renderCallDepth >= listArray.length) {
           list = new WebGLRenderList();
@@ -22464,14 +22464,14 @@
         state.version = nextVersion++;
       }
     }
-    function setupView(lights, camera2) {
+    function setupView(lights, camera) {
       let sunLength = 0;
       let directionalLength = 0;
       let pointLength = 0;
       let spotLength = 0;
       let rectAreaLength = 0;
       let hemiLength = 0;
-      const viewMatrix = camera2.matrixWorldInverse;
+      const viewMatrix = camera.matrixWorldInverse;
       for (let i = 0, l = lights.length; i < l; i++) {
         const light = lights[i];
         if (light.isSunLight) {
@@ -22532,8 +22532,8 @@
     const lightsArray = [];
     const shadowsArray = [];
     const lightProbeGridArray = [];
-    function init(camera2) {
-      state.camera = camera2;
+    function init(camera) {
+      state.camera = camera;
       lightsArray.length = 0;
       shadowsArray.length = 0;
       lightProbeGridArray.length = 0;
@@ -22552,8 +22552,8 @@
       lights.setup(lightsArray);
       lightProbeGridArray.sort((a, b) => a.priority - b.priority || a.id - b.id);
     }
-    function setupLightsView(camera2) {
-      lights.setupView(lightsArray, camera2);
+    function setupLightsView(camera) {
+      lights.setupView(lightsArray, camera);
     }
     const state = {
       lightsArray,
@@ -22575,12 +22575,12 @@
   }
   function WebGLRenderStates(extensions) {
     let renderStates = /* @__PURE__ */ new WeakMap();
-    function get(scene2, renderCallDepth = 0) {
-      const renderStateArray = renderStates.get(scene2);
+    function get(scene, renderCallDepth = 0) {
+      const renderStateArray = renderStates.get(scene);
       let renderState;
       if (renderStateArray === void 0) {
         renderState = new WebGLRenderState(extensions);
-        renderStates.set(scene2, [renderState]);
+        renderStates.set(scene, [renderState]);
       } else {
         if (renderCallDepth >= renderStateArray.length) {
           renderState = new WebGLRenderState(extensions);
@@ -22620,7 +22620,7 @@
   var _projScreenMatrix2 = /* @__PURE__ */ new Matrix4();
   var _lightPositionWorld2 = /* @__PURE__ */ new Vector3();
   var _lookTarget2 = /* @__PURE__ */ new Vector3();
-  function WebGLShadowMap(renderer2, objects, capabilities) {
+  function WebGLShadowMap(renderer, objects, capabilities) {
     let _frustum = new Frustum();
     const _shadowMapSize = new Vector2(), _viewportSize = new Vector2(), _viewport = new Vector4(), _depthMaterial = new MeshDepthMaterial(), _distanceMaterial = new MeshDistanceMaterial(), _materialCache = {}, _maxTextureSize = capabilities.maxTextureSize;
     const shadowSide = { [FrontSide]: BackSide, [BackSide]: FrontSide, [DoubleSide]: DoubleSide };
@@ -22653,7 +22653,7 @@
     this.needsUpdate = false;
     this.type = PCFShadowMap;
     let _previousType = this.type;
-    this.render = function(lights, scene2, camera2) {
+    this.render = function(lights, scene, camera) {
       if (scope.enabled === false) return;
       if (scope.autoUpdate === false && scope.needsUpdate === false) return;
       if (lights.length === 0) return;
@@ -22661,10 +22661,10 @@
         warn("WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.");
         this.type = PCFShadowMap;
       }
-      const currentRenderTarget = renderer2.getRenderTarget();
-      const activeCubeFace = renderer2.getActiveCubeFace();
-      const activeMipmapLevel = renderer2.getActiveMipmapLevel();
-      const _state = renderer2.state;
+      const currentRenderTarget = renderer.getRenderTarget();
+      const activeCubeFace = renderer.getActiveCubeFace();
+      const activeMipmapLevel = renderer.getActiveMipmapLevel();
+      const _state = renderer.state;
       _state.setBlending(NoBlending);
       if (_state.buffers.depth.getReversed() === true) {
         _state.buffers.color.setClear(0, 0, 0, 0);
@@ -22675,10 +22675,10 @@
       _state.setScissorTest(false);
       const typeChanged = _previousType !== this.type;
       if (typeChanged) {
-        scene2.traverse(function(object) {
+        scene.traverse(function(object) {
           if (object.material) {
             if (Array.isArray(object.material)) {
-              object.material.forEach((mat3) => mat3.needsUpdate = true);
+              object.material.forEach((mat2) => mat2.needsUpdate = true);
             } else {
               object.material.needsUpdate = true;
             }
@@ -22709,7 +22709,7 @@
             shadow.mapSize.y = _viewportSize.y;
           }
         }
-        const reversedDepthBuffer = renderer2.state.buffers.depth.getReversed();
+        const reversedDepthBuffer = renderer.state.buffers.depth.getReversed();
         shadow.camera._reversedDepth = reversedDepthBuffer;
         if (shadow.map === null || typeChanged === true) {
           if (shadow.map !== null) {
@@ -22764,36 +22764,36 @@
           shadow.map.setSize(_shadowMapSize.x, _shadowMapSize.y);
         }
         const faceCount = shadow.map.isWebGLCubeRenderTarget ? 6 : shadow.getViewportCount();
-        if (light.isPointLight !== true) shadow.updateMatrices(light, camera2);
-        const layers = (shadow.camera.layers.mask & 4294967294) !== 0 ? shadow.camera.layers : camera2.layers;
+        if (light.isPointLight !== true) shadow.updateMatrices(light, camera);
+        const layers = (shadow.camera.layers.mask & 4294967294) !== 0 ? shadow.camera.layers : camera.layers;
         for (let face = 0; face < faceCount; face++) {
           const shadowCamera = shadow.getCamera(face);
           if (light.isPointLight) {
-            const camera3 = shadow.camera;
+            const camera2 = shadow.camera;
             const shadowMatrix = shadow.matrix;
-            const far = light.distance || camera3.far;
-            if (far !== camera3.far) {
-              camera3.far = far;
-              camera3.updateProjectionMatrix();
+            const far = light.distance || camera2.far;
+            if (far !== camera2.far) {
+              camera2.far = far;
+              camera2.updateProjectionMatrix();
             }
             _lightPositionWorld2.setFromMatrixPosition(light.matrixWorld);
-            camera3.position.copy(_lightPositionWorld2);
-            _lookTarget2.copy(camera3.position);
+            camera2.position.copy(_lightPositionWorld2);
+            _lookTarget2.copy(camera2.position);
             _lookTarget2.add(_cubeDirections[face]);
-            camera3.up.copy(_cubeUps[face]);
-            camera3.lookAt(_lookTarget2);
-            camera3.updateMatrixWorld();
+            camera2.up.copy(_cubeUps[face]);
+            camera2.lookAt(_lookTarget2);
+            camera2.updateMatrixWorld();
             shadowMatrix.makeTranslation(-_lightPositionWorld2.x, -_lightPositionWorld2.y, -_lightPositionWorld2.z);
-            _projScreenMatrix2.multiplyMatrices(camera3.projectionMatrix, camera3.matrixWorldInverse);
-            shadow._frustum.setFromProjectionMatrix(_projScreenMatrix2, camera3.coordinateSystem, camera3.reversedDepth);
+            _projScreenMatrix2.multiplyMatrices(camera2.projectionMatrix, camera2.matrixWorldInverse);
+            shadow._frustum.setFromProjectionMatrix(_projScreenMatrix2, camera2.coordinateSystem, camera2.reversedDepth);
           }
           if (shadow.map.isWebGLCubeRenderTarget) {
-            renderer2.setRenderTarget(shadow.map, face);
-            renderer2.clear();
+            renderer.setRenderTarget(shadow.map, face);
+            renderer.clear();
           } else {
             if (face === 0) {
-              renderer2.setRenderTarget(shadow.map);
-              renderer2.clear();
+              renderer.setRenderTarget(shadow.map);
+              renderer.clear();
             }
             const viewport = shadow.getViewport(face);
             _viewport.set(
@@ -22805,18 +22805,18 @@
             _state.viewport(_viewport);
           }
           _frustum = shadow.getFrustum(face);
-          renderObject(scene2, camera2, shadowCamera, light, layers, this.type);
+          renderObject(scene, camera, shadowCamera, light, layers, this.type);
         }
         if (shadow.isPointLightShadow !== true && this.type === VSMShadowMap) {
-          VSMPass(shadow, camera2);
+          VSMPass(shadow, camera);
         }
         shadow.needsUpdate = false;
       }
       _previousType = this.type;
       scope.needsUpdate = false;
-      renderer2.setRenderTarget(currentRenderTarget, activeCubeFace, activeMipmapLevel);
+      renderer.setRenderTarget(currentRenderTarget, activeCubeFace, activeMipmapLevel);
     };
-    function VSMPass(shadow, camera2) {
+    function VSMPass(shadow, camera) {
       const geometry = objects.update(fullScreenMesh);
       if (shadowMaterialVertical.defines.VSM_SAMPLES !== shadow.blurSamples) {
         shadowMaterialVertical.defines.VSM_SAMPLES = shadow.blurSamples;
@@ -22835,15 +22835,15 @@
       shadowMaterialVertical.uniforms.shadow_pass.value = shadow.map.depthTexture;
       shadowMaterialVertical.uniforms.resolution.value.set(shadow.map.width, shadow.map.height);
       shadowMaterialVertical.uniforms.radius.value = shadow.radius;
-      renderer2.setRenderTarget(shadow.mapPass);
-      renderer2.clear();
-      renderer2.renderBufferDirect(camera2, null, geometry, shadowMaterialVertical, fullScreenMesh, null);
+      renderer.setRenderTarget(shadow.mapPass);
+      renderer.clear();
+      renderer.renderBufferDirect(camera, null, geometry, shadowMaterialVertical, fullScreenMesh, null);
       shadowMaterialHorizontal.uniforms.shadow_pass.value = shadow.mapPass.texture;
       shadowMaterialHorizontal.uniforms.resolution.value.set(shadow.map.width, shadow.map.height);
       shadowMaterialHorizontal.uniforms.radius.value = shadow.radius;
-      renderer2.setRenderTarget(shadow.map);
-      renderer2.clear();
-      renderer2.renderBufferDirect(camera2, null, geometry, shadowMaterialHorizontal, fullScreenMesh, null);
+      renderer.setRenderTarget(shadow.map);
+      renderer.clear();
+      renderer.renderBufferDirect(camera, null, geometry, shadowMaterialHorizontal, fullScreenMesh, null);
     }
     function getDepthMaterial(object, material, light, type) {
       let result = null;
@@ -22852,7 +22852,7 @@
         result = customMaterial;
       } else {
         result = light.isPointLight === true ? _distanceMaterial : _depthMaterial;
-        if (renderer2.localClippingEnabled && material.clipShadows === true && Array.isArray(material.clippingPlanes) && material.clippingPlanes.length !== 0 || material.displacementMap && material.displacementScale !== 0 || material.alphaMap && material.alphaTest > 0 || material.map && material.alphaTest > 0 || material.alphaToCoverage === true) {
+        if (renderer.localClippingEnabled && material.clipShadows === true && Array.isArray(material.clippingPlanes) && material.clippingPlanes.length !== 0 || material.displacementMap && material.displacementScale !== 0 || material.alphaMap && material.alphaTest > 0 || material.map && material.alphaTest > 0 || material.alphaToCoverage === true) {
           const keyA = result.uuid, keyB = material.uuid;
           let materialsForVariant = _materialCache[keyA];
           if (materialsForVariant === void 0) {
@@ -22887,12 +22887,12 @@
       result.wireframeLinewidth = material.wireframeLinewidth;
       result.linewidth = material.linewidth;
       if (light.isPointLight === true && result.isMeshDistanceMaterial === true) {
-        const materialProperties = renderer2.properties.get(result);
+        const materialProperties = renderer.properties.get(result);
         materialProperties.light = light;
       }
       return result;
     }
-    function renderObject(object, camera2, shadowCamera, light, layers, type) {
+    function renderObject(object, camera, shadowCamera, light, layers, type) {
       if (object.visible === false) return;
       const visible = object.layers.test(layers);
       if (visible && (object.isMesh || object.isLine || object.isPoints)) {
@@ -22907,22 +22907,22 @@
               const groupMaterial = material[group.materialIndex];
               if (groupMaterial && groupMaterial.visible) {
                 const depthMaterial = getDepthMaterial(object, groupMaterial, light, type);
-                object.onBeforeShadow(renderer2, object, camera2, shadowCamera, geometry, depthMaterial, group);
-                renderer2.renderBufferDirect(shadowCamera, null, geometry, depthMaterial, object, group);
-                object.onAfterShadow(renderer2, object, camera2, shadowCamera, geometry, depthMaterial, group);
+                object.onBeforeShadow(renderer, object, camera, shadowCamera, geometry, depthMaterial, group);
+                renderer.renderBufferDirect(shadowCamera, null, geometry, depthMaterial, object, group);
+                object.onAfterShadow(renderer, object, camera, shadowCamera, geometry, depthMaterial, group);
               }
             }
           } else if (material.visible) {
             const depthMaterial = getDepthMaterial(object, material, light, type);
-            object.onBeforeShadow(renderer2, object, camera2, shadowCamera, geometry, depthMaterial, null);
-            renderer2.renderBufferDirect(shadowCamera, null, geometry, depthMaterial, object, null);
-            object.onAfterShadow(renderer2, object, camera2, shadowCamera, geometry, depthMaterial, null);
+            object.onBeforeShadow(renderer, object, camera, shadowCamera, geometry, depthMaterial, null);
+            renderer.renderBufferDirect(shadowCamera, null, geometry, depthMaterial, object, null);
+            object.onAfterShadow(renderer, object, camera, shadowCamera, geometry, depthMaterial, null);
           }
         }
       }
       const children = object.children;
       for (let i = 0, l = children.length; i < l; i++) {
-        renderObject(children[i], camera2, shadowCamera, light, layers, type);
+        renderObject(children[i], camera, shadowCamera, light, layers, type);
       }
     }
     function onMaterialDispose(event) {
@@ -23758,13 +23758,13 @@
           const width = Math.floor(scale * dimensions.width);
           const height = Math.floor(scale * dimensions.height);
           if (_canvas2 === void 0) _canvas2 = createCanvas(width, height);
-          const canvas2 = needsNewCanvas ? createCanvas(width, height) : _canvas2;
-          canvas2.width = width;
-          canvas2.height = height;
-          const context = canvas2.getContext("2d");
+          const canvas = needsNewCanvas ? createCanvas(width, height) : _canvas2;
+          canvas.width = width;
+          canvas.height = height;
+          const context = canvas.getContext("2d");
           context.drawImage(image, 0, 0, width, height);
           warn("WebGLRenderer: Texture has been resized from (" + dimensions.width + "x" + dimensions.height + ") to (" + width + "x" + height + ").");
-          return canvas2;
+          return canvas;
         } else {
           if ("data" in image) {
             warn("WebGLRenderer: Image in DataTexture is too big (" + dimensions.width + "x" + dimensions.height + ").");
@@ -24424,13 +24424,13 @@
           }
         } else if (texture.isHTMLTexture) {
           if (typeof _gl.texElementSubImage2D === "function") {
-            const canvas2 = _gl.canvas;
-            if (canvas2.getAttribute("content") !== "drawable") canvas2.setAttribute("content", "drawable");
+            const canvas = _gl.canvas;
+            if (canvas.getAttribute("content") !== "drawable") canvas.setAttribute("content", "drawable");
             if (!image.hasAttribute("drawable")) image.setAttribute("drawable", "");
-            if (image.parentNode !== canvas2) {
-              canvas2.appendChild(image);
+            if (image.parentNode !== canvas) {
+              canvas.appendChild(image);
               _htmlTextures.add(texture);
-              canvas2.onpaint = (event) => {
+              canvas.onpaint = (event) => {
                 const changed = event.changedElements;
                 for (const t of _htmlTextures) {
                   if (changed.includes(t.image)) {
@@ -24438,15 +24438,15 @@
                   }
                 }
               };
-              canvas2.requestPaint();
+              canvas.requestPaint();
               return;
             }
             let size;
             try {
-              size = canvas2.getElementImageDefaultSize(image);
+              size = canvas.getElementImageDefaultSize(image);
             } catch (e) {
               if (e.name !== "InvalidStateError") throw e;
-              canvas2.requestPaint();
+              canvas.requestPaint();
               return;
             }
             const width = Math.ceil(size.width);
@@ -25292,7 +25292,7 @@ void main() {
      * @param {WebGLRenderer} renderer - The renderer.
      * @param {WebGL2RenderingContext} gl - The rendering context.
      */
-    constructor(renderer2, gl) {
+    constructor(renderer, gl) {
       super();
       const scope = this;
       let session = null;
@@ -25384,7 +25384,7 @@ void main() {
         for (const key in cameraAccessTextures) {
           delete cameraAccessTextures[key];
         }
-        renderer2.setRenderTarget(initialRenderTarget);
+        renderer.setRenderTarget(initialRenderTarget);
         glBaseLayer = null;
         glProjLayer = null;
         glBinding = null;
@@ -25392,13 +25392,13 @@ void main() {
         newRenderTarget = null;
         animation.stop();
         scope.isPresenting = false;
-        renderer2.setPixelRatio(currentPixelRatio);
-        renderer2.setSize(currentSize.width, currentSize.height, false);
+        renderer.setPixelRatio(currentPixelRatio);
+        renderer.setSize(currentSize.width, currentSize.height, false);
         if (currentCameraSettings !== null) {
-          const camera2 = currentCameraSettings.camera;
-          camera2.fov = currentCameraSettings.fov;
-          camera2.zoom = currentCameraSettings.zoom;
-          camera2.updateProjectionMatrix();
+          const camera = currentCameraSettings.camera;
+          camera.fov = currentCameraSettings.fov;
+          camera.zoom = currentCameraSettings.zoom;
+          camera.updateProjectionMatrix();
           currentCameraSettings = null;
         }
         scope.dispatchEvent({ type: "sessionend" });
@@ -25439,7 +25439,7 @@ void main() {
       this.setSession = async function(value) {
         session = value;
         if (session !== null) {
-          initialRenderTarget = renderer2.getRenderTarget();
+          initialRenderTarget = renderer.getRenderTarget();
           session.addEventListener("select", onSessionEvent);
           session.addEventListener("selectstart", onSessionEvent);
           session.addEventListener("selectend", onSessionEvent);
@@ -25451,8 +25451,8 @@ void main() {
           if (attributes.xrCompatible !== true) {
             await gl.makeXRCompatible();
           }
-          currentPixelRatio = renderer2.getPixelRatio();
-          renderer2.getSize(currentSize);
+          currentPixelRatio = renderer.getPixelRatio();
+          renderer.getSize(currentSize);
           const supportsLayers = supportsGlBinding && "createProjectionLayer" in XRWebGLBinding.prototype;
           if (!supportsLayers) {
             const layerInit = {
@@ -25464,15 +25464,15 @@ void main() {
             };
             glBaseLayer = new XRWebGLLayer(session, gl, layerInit);
             session.updateRenderState({ baseLayer: glBaseLayer });
-            renderer2.setPixelRatio(1);
-            renderer2.setSize(glBaseLayer.framebufferWidth, glBaseLayer.framebufferHeight, false);
+            renderer.setPixelRatio(1);
+            renderer.setSize(glBaseLayer.framebufferWidth, glBaseLayer.framebufferHeight, false);
             newRenderTarget = new WebGLRenderTarget(
               glBaseLayer.framebufferWidth,
               glBaseLayer.framebufferHeight,
               {
                 format: RGBAFormat,
                 type: UnsignedByteType,
-                colorSpace: renderer2.outputColorSpace,
+                colorSpace: renderer.outputColorSpace,
                 stencilBuffer: attributes.stencil,
                 resolveDepthBuffer: glBaseLayer.ignoreDepthValues === false,
                 resolveStencilBuffer: glBaseLayer.ignoreDepthValues === false,
@@ -25497,8 +25497,8 @@ void main() {
             glBinding = this.getBinding();
             glProjLayer = glBinding.createProjectionLayer(projectionlayerInit);
             session.updateRenderState({ layers: [glProjLayer] });
-            renderer2.setPixelRatio(1);
-            renderer2.setSize(glProjLayer.textureWidth, glProjLayer.textureHeight, false);
+            renderer.setPixelRatio(1);
+            renderer.setSize(glProjLayer.textureWidth, glProjLayer.textureHeight, false);
             newRenderTarget = new WebGLRenderTarget(
               glProjLayer.textureWidth,
               glProjLayer.textureHeight,
@@ -25507,7 +25507,7 @@ void main() {
                 type: UnsignedByteType,
                 depthTexture: new DepthTexture(glProjLayer.textureWidth, glProjLayer.textureHeight, depthType, void 0, void 0, void 0, void 0, void 0, void 0, depthFormat),
                 stencilBuffer: attributes.stencil,
-                colorSpace: renderer2.outputColorSpace,
+                colorSpace: renderer.outputColorSpace,
                 samples: attributes.antialias ? 4 : 0,
                 resolveDepthBuffer: glProjLayer.ignoreDepthValues === false,
                 resolveStencilBuffer: glProjLayer.ignoreDepthValues === false,
@@ -25566,18 +25566,18 @@ void main() {
           }
         }
       }
-      function updateCamera2(camera2, parent) {
+      function updateCamera(camera, parent) {
         if (parent === null) {
-          camera2.matrixWorld.copy(camera2.matrix);
+          camera.matrixWorld.copy(camera.matrix);
         } else {
-          camera2.matrixWorld.multiplyMatrices(parent.matrixWorld, camera2.matrix);
+          camera.matrixWorld.multiplyMatrices(parent.matrixWorld, camera.matrix);
         }
-        camera2.matrixWorldInverse.copy(camera2.matrixWorld).invert();
+        camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
       }
-      this.updateCamera = function(camera2) {
+      this.updateCamera = function(camera) {
         if (session === null) return;
-        let depthNear = camera2.near;
-        let depthFar = camera2.far;
+        let depthNear = camera.near;
+        let depthFar = camera.far;
         if (depthSensing.texture !== null) {
           if (depthSensing.depthNear > 0) depthNear = depthSensing.depthNear;
           if (depthSensing.depthFar > 0) depthFar = depthSensing.depthFar;
@@ -25592,37 +25592,37 @@ void main() {
           _currentDepthNear = cameraXR.near;
           _currentDepthFar = cameraXR.far;
         }
-        cameraXR.layers.mask = camera2.layers.mask | 6;
+        cameraXR.layers.mask = camera.layers.mask | 6;
         cameraL.layers.mask = cameraXR.layers.mask & -5;
         cameraR.layers.mask = cameraXR.layers.mask & -3;
-        const parent = camera2.parent;
+        const parent = camera.parent;
         const cameras2 = cameraXR.cameras;
-        updateCamera2(cameraXR, parent);
+        updateCamera(cameraXR, parent);
         for (let i = 0; i < cameras2.length; i++) {
-          updateCamera2(cameras2[i], parent);
+          updateCamera(cameras2[i], parent);
         }
         cameraXR.projectionMatrix.copy(cameraL.projectionMatrix);
         cameraXR.projectionMatrixInverse.copy(cameraL.projectionMatrixInverse);
-        if (currentCameraSettings === null && camera2.isPerspectiveCamera) {
-          currentCameraSettings = { camera: camera2, fov: camera2.fov, zoom: camera2.zoom };
+        if (currentCameraSettings === null && camera.isPerspectiveCamera) {
+          currentCameraSettings = { camera, fov: camera.fov, zoom: camera.zoom };
         }
-        updateUserCamera(camera2, cameraXR, parent);
+        updateUserCamera(camera, cameraXR, parent);
       };
-      function updateUserCamera(camera2, cameraXR2, parent) {
+      function updateUserCamera(camera, cameraXR2, parent) {
         if (parent === null) {
-          camera2.matrix.copy(cameraXR2.matrixWorld);
+          camera.matrix.copy(cameraXR2.matrixWorld);
         } else {
-          camera2.matrix.copy(parent.matrixWorld);
-          camera2.matrix.invert();
-          camera2.matrix.multiply(cameraXR2.matrixWorld);
+          camera.matrix.copy(parent.matrixWorld);
+          camera.matrix.invert();
+          camera.matrix.multiply(cameraXR2.matrixWorld);
         }
-        camera2.matrix.decompose(camera2.position, camera2.quaternion, camera2.scale);
-        camera2.updateMatrixWorld(true);
-        camera2.projectionMatrix.copy(cameraXR2.projectionMatrix);
-        camera2.projectionMatrixInverse.copy(cameraXR2.projectionMatrixInverse);
-        if (camera2.isPerspectiveCamera) {
-          camera2.fov = RAD2DEG * 2 * Math.atan(1 / camera2.projectionMatrix.elements[5]);
-          camera2.zoom = 1;
+        camera.matrix.decompose(camera.position, camera.quaternion, camera.scale);
+        camera.updateMatrixWorld(true);
+        camera.projectionMatrix.copy(cameraXR2.projectionMatrix);
+        camera.projectionMatrixInverse.copy(cameraXR2.projectionMatrixInverse);
+        if (camera.isPerspectiveCamera) {
+          camera.fov = RAD2DEG * 2 * Math.atan(1 / camera.projectionMatrix.elements[5]);
+          camera.zoom = 1;
         }
       }
       this.getCamera = function() {
@@ -25659,8 +25659,8 @@ void main() {
         if (pose !== null) {
           const views = pose.views;
           if (glBaseLayer !== null) {
-            renderer2.setRenderTargetFramebuffer(newRenderTarget, glBaseLayer.framebuffer);
-            renderer2.setRenderTarget(newRenderTarget);
+            renderer.setRenderTargetFramebuffer(newRenderTarget, glBaseLayer.framebuffer);
+            renderer.setRenderTarget(newRenderTarget);
           }
           let cameraXRNeedsUpdate = false;
           if (views.length !== cameraXR.cameras.length) {
@@ -25676,32 +25676,32 @@ void main() {
               const glSubImage = glBinding.getViewSubImage(glProjLayer, view);
               viewport = glSubImage.viewport;
               if (i === 0) {
-                renderer2.setRenderTargetTextures(
+                renderer.setRenderTargetTextures(
                   newRenderTarget,
                   glSubImage.colorTexture,
                   glSubImage.depthStencilTexture
                 );
-                renderer2.setRenderTarget(newRenderTarget);
+                renderer.setRenderTarget(newRenderTarget);
               }
             }
-            let camera2 = cameras[i];
-            if (camera2 === void 0) {
-              camera2 = new PerspectiveCamera();
-              camera2.layers.enable(i);
-              camera2.viewport = new Vector4();
-              cameras[i] = camera2;
+            let camera = cameras[i];
+            if (camera === void 0) {
+              camera = new PerspectiveCamera();
+              camera.layers.enable(i);
+              camera.viewport = new Vector4();
+              cameras[i] = camera;
             }
-            camera2.matrix.fromArray(view.transform.matrix);
-            camera2.matrix.decompose(camera2.position, camera2.quaternion, camera2.scale);
-            camera2.projectionMatrix.fromArray(view.projectionMatrix);
-            camera2.projectionMatrixInverse.copy(camera2.projectionMatrix).invert();
-            camera2.viewport.set(viewport.x, viewport.y, viewport.width, viewport.height);
+            camera.matrix.fromArray(view.transform.matrix);
+            camera.matrix.decompose(camera.position, camera.quaternion, camera.scale);
+            camera.projectionMatrix.fromArray(view.projectionMatrix);
+            camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+            camera.viewport.set(viewport.x, viewport.y, viewport.width, viewport.height);
             if (i === 0) {
-              cameraXR.matrix.copy(camera2.matrix);
+              cameraXR.matrix.copy(camera.matrix);
               cameraXR.matrix.decompose(cameraXR.position, cameraXR.quaternion, cameraXR.scale);
             }
             if (cameraXRNeedsUpdate === true) {
-              cameraXR.cameras.push(camera2);
+              cameraXR.cameras.push(camera);
             }
           }
           const enabledFeatures = session.enabledFeatures;
@@ -25715,17 +25715,17 @@ void main() {
           }
           const cameraAccessEnabled = enabledFeatures && enabledFeatures.includes("camera-access");
           if (cameraAccessEnabled && supportsGlBinding) {
-            renderer2.state.unbindTexture();
+            renderer.state.unbindTexture();
             glBinding = scope.getBinding();
             for (let i = 0; i < views.length; i++) {
-              const camera2 = views[i].camera;
-              if (camera2) {
-                let cameraTex = cameraAccessTextures[camera2];
+              const camera = views[i].camera;
+              if (camera) {
+                let cameraTex = cameraAccessTextures[camera];
                 if (!cameraTex) {
                   cameraTex = new ExternalTexture();
-                  cameraAccessTextures[camera2] = cameraTex;
+                  cameraAccessTextures[camera] = cameraTex;
                 }
-                const glTexture = glBinding.getCameraImage(camera2);
+                const glTexture = glBinding.getCameraImage(camera);
                 cameraTex.sourceTexture = glTexture;
               }
             }
@@ -25756,7 +25756,7 @@ void main() {
   var _m12 = /* @__PURE__ */ new Matrix4();
   var _m = /* @__PURE__ */ new Matrix3();
   _m.set(-1, 0, 0, 0, 1, 0, 0, 0, 1);
-  function WebGLMaterials(renderer2, properties) {
+  function WebGLMaterials(renderer, properties) {
     function refreshTransformUniform(map, uniform) {
       if (map.matrixAutoUpdate === true) {
         map.updateMatrix();
@@ -25764,7 +25764,7 @@ void main() {
       uniform.value.copy(map.matrix);
     }
     function refreshFogUniforms(uniforms, fog) {
-      fog.color.getRGB(uniforms.fogColor.value, getUnlitUniformColorSpace(renderer2));
+      fog.color.getRGB(uniforms.fogColor.value, getUnlitUniformColorSpace(renderer));
       if (fog.isFog) {
         uniforms.fogNear.value = fog.near;
         uniforms.fogFar.value = fog.far;
@@ -26838,7 +26838,7 @@ void main() {
      */
     constructor(parameters = {}) {
       const {
-        canvas: canvas2 = createCanvasElement(),
+        canvas = createCanvasElement(),
         context = null,
         depth = true,
         stencil = false,
@@ -26883,7 +26883,7 @@ void main() {
       const renderListStack = [];
       const renderStateStack = [];
       let output = null;
-      this.domElement = canvas2;
+      this.domElement = canvas;
       this.debug = {
         /**
          * Enables error checking and reporting when shader programs are being compiled.
@@ -26931,8 +26931,8 @@ void main() {
       let _currentScissorTest = null;
       const _currentClearColor = new Color(0);
       let _currentClearAlpha = 0;
-      let _width = canvas2.width;
-      let _height = canvas2.height;
+      let _width = canvas.width;
+      let _height = canvas.height;
       let _pixelRatio = 1;
       let _opaqueSort = null;
       let _transparentSort = null;
@@ -26953,7 +26953,7 @@ void main() {
       }
       let _gl = context;
       function getContext(contextName, contextAttributes) {
-        return canvas2.getContext(contextName, contextAttributes);
+        return canvas.getContext(contextName, contextAttributes);
       }
       let extensions, capabilities, state, info;
       let properties, textures, environments, attributes, geometries, objects;
@@ -26971,10 +26971,10 @@ void main() {
           powerPreference,
           failIfMajorPerformanceCaveat
         };
-        if ("setAttribute" in canvas2) canvas2.setAttribute("data-engine", `three.js r${REVISION}`);
-        canvas2.addEventListener("webglcontextlost", onContextLost, false);
-        canvas2.addEventListener("webglcontextrestored", onContextRestore, false);
-        canvas2.addEventListener("webglcontextcreationerror", onContextCreationError, false);
+        if ("setAttribute" in canvas) canvas.setAttribute("data-engine", `three.js r${REVISION}`);
+        canvas.addEventListener("webglcontextlost", onContextLost, false);
+        canvas.addEventListener("webglcontextrestored", onContextRestore, false);
+        canvas.addEventListener("webglcontextcreationerror", onContextCreationError, false);
         if (_gl === null) {
           const contextName = "webgl2";
           _gl = getContext(contextName, contextAttributes);
@@ -26988,9 +26988,9 @@ void main() {
         }
         initGLContext();
       } catch (e) {
-        canvas2.removeEventListener("webglcontextlost", onContextLost, false);
-        canvas2.removeEventListener("webglcontextrestored", onContextRestore, false);
-        canvas2.removeEventListener("webglcontextcreationerror", onContextCreationError, false);
+        canvas.removeEventListener("webglcontextlost", onContextLost, false);
+        canvas.removeEventListener("webglcontextrestored", onContextRestore, false);
+        canvas.removeEventListener("webglcontextcreationerror", onContextCreationError, false);
         error("WebGLRenderer: " + e.message);
         throw e;
       }
@@ -27035,7 +27035,7 @@ void main() {
         _this.info = info;
       }
       if (_outputBufferType !== UnsignedByteType) {
-        output = new WebGLOutput(_outputBufferType, canvas2.width, canvas2.height, antialias, depth, stencil);
+        output = new WebGLOutput(_outputBufferType, canvas.width, canvas.height, antialias, depth, stencil);
       }
       const xr = new WebXRManager(_this, _gl);
       this.xr = xr;
@@ -27071,14 +27071,14 @@ void main() {
         }
         _width = width;
         _height = height;
-        canvas2.width = Math.floor(width * _pixelRatio);
-        canvas2.height = Math.floor(height * _pixelRatio);
+        canvas.width = Math.floor(width * _pixelRatio);
+        canvas.height = Math.floor(height * _pixelRatio);
         if (updateStyle === true) {
-          canvas2.style.width = width + "px";
-          canvas2.style.height = height + "px";
+          canvas.style.width = width + "px";
+          canvas.style.height = height + "px";
         }
         if (output !== null) {
-          output.setSize(canvas2.width, canvas2.height);
+          output.setSize(canvas.width, canvas.height);
         }
         this.setViewport(0, 0, width, height);
       };
@@ -27089,10 +27089,10 @@ void main() {
         _width = width;
         _height = height;
         _pixelRatio = pixelRatio;
-        canvas2.width = Math.floor(width * pixelRatio);
-        canvas2.height = Math.floor(height * pixelRatio);
+        canvas.width = Math.floor(width * pixelRatio);
+        canvas.height = Math.floor(height * pixelRatio);
         if (output !== null) {
-          output.setSize(canvas2.width, canvas2.height);
+          output.setSize(canvas.width, canvas.height);
         }
         this.setViewport(0, 0, width, height);
       };
@@ -27219,9 +27219,9 @@ void main() {
         _nodesHandler = nodesHandler;
       };
       this.dispose = function() {
-        canvas2.removeEventListener("webglcontextlost", onContextLost, false);
-        canvas2.removeEventListener("webglcontextrestored", onContextRestore, false);
-        canvas2.removeEventListener("webglcontextcreationerror", onContextCreationError, false);
+        canvas.removeEventListener("webglcontextlost", onContextLost, false);
+        canvas.removeEventListener("webglcontextrestored", onContextRestore, false);
+        canvas.removeEventListener("webglcontextcreationerror", onContextCreationError, false);
         if (output !== null) output.dispose();
         background.dispose();
         renderLists.dispose();
@@ -27282,10 +27282,10 @@ void main() {
           }
         }
       }
-      this.renderBufferDirect = function(camera2, scene2, geometry, material, object, group) {
-        if (scene2 === null) scene2 = _emptyScene;
+      this.renderBufferDirect = function(camera, scene, geometry, material, object, group) {
+        if (scene === null) scene = _emptyScene;
         const frontFaceCW = object.isMesh && object.matrixWorld.determinantAffine() < 0;
-        const program = setProgram(camera2, scene2, geometry, material, object);
+        const program = setProgram(camera, scene, geometry, material, object);
         state.setMaterial(material, frontFaceCW);
         let index = geometry.index;
         let rangeFactor = 1;
@@ -27313,34 +27313,34 @@ void main() {
         if (drawCount < 0 || drawCount === Infinity) return;
         bindingStates.setup(object, material, program, geometry, index);
         let attribute;
-        let renderer2 = bufferRenderer;
+        let renderer = bufferRenderer;
         if (index !== null) {
           attribute = attributes.get(index);
-          renderer2 = indexedBufferRenderer;
-          renderer2.setIndex(attribute);
+          renderer = indexedBufferRenderer;
+          renderer.setIndex(attribute);
         }
         if (object.isMesh) {
           if (material.wireframe === true) {
             state.setLineWidth(material.wireframeLinewidth * getTargetPixelRatio());
-            renderer2.setMode(_gl.LINES);
+            renderer.setMode(_gl.LINES);
           } else {
-            renderer2.setMode(_gl.TRIANGLES);
+            renderer.setMode(_gl.TRIANGLES);
           }
         } else if (object.isLine) {
           let lineWidth = material.linewidth;
           if (lineWidth === void 0) lineWidth = 1;
           state.setLineWidth(lineWidth * getTargetPixelRatio());
           if (object.isLineSegments) {
-            renderer2.setMode(_gl.LINES);
+            renderer.setMode(_gl.LINES);
           } else if (object.isLineLoop) {
-            renderer2.setMode(_gl.LINE_LOOP);
+            renderer.setMode(_gl.LINE_LOOP);
           } else {
-            renderer2.setMode(_gl.LINE_STRIP);
+            renderer.setMode(_gl.LINE_STRIP);
           }
         } else if (object.isPoints) {
-          renderer2.setMode(_gl.POINTS);
+          renderer.setMode(_gl.POINTS);
         } else if (object.isSprite) {
-          renderer2.setMode(_gl.TRIANGLES);
+          renderer.setMode(_gl.TRIANGLES);
         }
         if (object.isBatchedMesh) {
           if (!extensions.get("WEBGL_multi_draw")) {
@@ -27351,53 +27351,53 @@ void main() {
             const uniforms = properties.get(material).currentProgram.getUniforms();
             for (let i = 0; i < drawCount2; i++) {
               uniforms.setValue(_gl, "_gl_DrawID", i);
-              renderer2.render(starts[i] / bytesPerElement, counts[i]);
+              renderer.render(starts[i] / bytesPerElement, counts[i]);
             }
           } else {
-            renderer2.renderMultiDraw(object._multiDrawStarts, object._multiDrawCounts, object._multiDrawCount);
+            renderer.renderMultiDraw(object._multiDrawStarts, object._multiDrawCounts, object._multiDrawCount);
           }
         } else if (object.isInstancedMesh) {
-          renderer2.renderInstances(drawStart, drawCount, object.count);
+          renderer.renderInstances(drawStart, drawCount, object.count);
         } else if (geometry.isInstancedBufferGeometry) {
           const maxInstanceCount = geometry._maxInstanceCount !== void 0 ? geometry._maxInstanceCount : Infinity;
           const instanceCount = Math.min(geometry.instanceCount, maxInstanceCount);
-          renderer2.renderInstances(drawStart, drawCount, instanceCount);
+          renderer.renderInstances(drawStart, drawCount, instanceCount);
         } else {
-          renderer2.render(drawStart, drawCount);
+          renderer.render(drawStart, drawCount);
         }
       };
-      function prepareMaterial(material, scene2, camera2, object) {
+      function prepareMaterial(material, scene, camera, object) {
         if (_nodesHandler !== null && material.isNodeMaterial) _nodesHandler.setObject(object, material);
-        if (_clippingEnabled === true) clipping.setState(material, camera2, false);
+        if (_clippingEnabled === true) clipping.setState(material, camera, false);
         if (material.transparent === true && material.side === DoubleSide && material.forceSinglePass === false) {
           material.side = BackSide;
           material.needsUpdate = true;
-          getProgram(material, scene2, object);
+          getProgram(material, scene, object);
           material.side = FrontSide;
           material.needsUpdate = true;
-          getProgram(material, scene2, object);
+          getProgram(material, scene, object);
           material.side = DoubleSide;
         } else {
-          getProgram(material, scene2, object);
+          getProgram(material, scene, object);
         }
       }
-      this.compile = function(scene2, camera2, targetScene = null) {
-        if (targetScene === null) targetScene = scene2;
-        if (_nodesHandler !== null) _nodesHandler.renderStart(scene2, camera2, targetScene);
+      this.compile = function(scene, camera, targetScene = null) {
+        if (targetScene === null) targetScene = scene;
+        if (_nodesHandler !== null) _nodesHandler.renderStart(scene, camera, targetScene);
         currentRenderState = renderStates.get(targetScene);
-        currentRenderState.init(camera2);
+        currentRenderState.init(camera);
         renderStateStack.push(currentRenderState);
         targetScene.traverseVisible(function(object) {
-          if (object.isLight && object.layers.test(camera2.layers)) {
+          if (object.isLight && object.layers.test(camera.layers)) {
             currentRenderState.pushLight(object);
             if (object.castShadow) {
               currentRenderState.pushShadow(object);
             }
           }
         });
-        if (scene2 !== targetScene) {
-          scene2.traverseVisible(function(object) {
-            if (object.isLight && object.layers.test(camera2.layers)) {
+        if (scene !== targetScene) {
+          scene.traverseVisible(function(object) {
+            if (object.isLight && object.layers.test(camera.layers)) {
               currentRenderState.pushLight(object);
               if (object.castShadow) {
                 currentRenderState.pushShadow(object);
@@ -27409,10 +27409,10 @@ void main() {
         if (_nodesHandler !== null) _nodesHandler.updateLights(currentRenderState.state.lightsArray);
         _localClippingEnabled = this.localClippingEnabled;
         _clippingEnabled = clipping.init(this.clippingPlanes, _localClippingEnabled);
-        if (_clippingEnabled === true) clipping.setGlobalState(this.clippingPlanes, camera2);
-        if (_nodesHandler !== null) shadowMap.render(currentRenderState.state.shadowsArray, targetScene, camera2);
+        if (_clippingEnabled === true) clipping.setGlobalState(this.clippingPlanes, camera);
+        if (_nodesHandler !== null) shadowMap.render(currentRenderState.state.shadowsArray, targetScene, camera);
         const materials2 = /* @__PURE__ */ new Set();
-        scene2.traverse(function(object) {
+        scene.traverse(function(object) {
           if (!(object.isMesh || object.isPoints || object.isLine || object.isSprite)) {
             return;
           }
@@ -27421,11 +27421,11 @@ void main() {
             if (Array.isArray(material)) {
               for (let i = 0; i < material.length; i++) {
                 const material2 = material[i];
-                prepareMaterial(material2, targetScene, camera2, object);
+                prepareMaterial(material2, targetScene, camera, object);
                 materials2.add(material2);
               }
             } else {
-              prepareMaterial(material, targetScene, camera2, object);
+              prepareMaterial(material, targetScene, camera, object);
               materials2.add(material);
             }
           }
@@ -27434,8 +27434,8 @@ void main() {
         if (_nodesHandler !== null) _nodesHandler.renderEnd();
         return materials2;
       };
-      this.compileAsync = function(scene2, camera2, targetScene = null) {
-        const materials2 = this.compile(scene2, camera2, targetScene);
+      this.compileAsync = function(scene, camera, targetScene = null) {
+        const materials2 = this.compile(scene, camera, targetScene);
         return new Promise((resolve) => {
           function checkMaterialsReady() {
             materials2.forEach(function(material) {
@@ -27446,7 +27446,7 @@ void main() {
               }
             });
             if (materials2.size === 0) {
-              resolve(scene2);
+              resolve(scene);
               return;
             }
             setTimeout(checkMaterialsReady, 10);
@@ -27478,47 +27478,47 @@ void main() {
       };
       xr.addEventListener("sessionstart", onXRSessionStart);
       xr.addEventListener("sessionend", onXRSessionEnd);
-      this.render = function(scene2, camera2) {
-        if (camera2 !== void 0 && camera2.isCamera !== true) {
+      this.render = function(scene, camera) {
+        if (camera !== void 0 && camera.isCamera !== true) {
           error("WebGLRenderer.render: camera is not an instance of THREE.Camera.");
           return;
         }
         if (_isContextLost === true) return;
         if (_nodesHandler !== null) {
-          _nodesHandler.renderStart(scene2, camera2);
+          _nodesHandler.renderStart(scene, camera);
         }
         const isXRPresenting = xr.enabled === true && xr.isPresenting === true;
         const useOutput = output !== null && (_currentRenderTarget === null || isXRPresenting) && output.begin(_this, _currentRenderTarget);
-        if (scene2.matrixWorldAutoUpdate === true) scene2.updateMatrixWorld();
-        if (camera2.parent === null && camera2.matrixWorldAutoUpdate === true) camera2.updateMatrixWorld();
+        if (scene.matrixWorldAutoUpdate === true) scene.updateMatrixWorld();
+        if (camera.parent === null && camera.matrixWorldAutoUpdate === true) camera.updateMatrixWorld();
         if (xr.enabled === true && xr.isPresenting === true && (output === null || output.isCompositing() === false)) {
-          if (xr.cameraAutoUpdate === true) xr.updateCamera(camera2);
-          camera2 = xr.getCamera();
+          if (xr.cameraAutoUpdate === true) xr.updateCamera(camera);
+          camera = xr.getCamera();
         }
-        if (scene2.isScene === true) scene2.onBeforeRender(_this, scene2, camera2, _currentRenderTarget);
-        currentRenderState = renderStates.get(scene2, renderStateStack.length);
-        currentRenderState.init(camera2);
+        if (scene.isScene === true) scene.onBeforeRender(_this, scene, camera, _currentRenderTarget);
+        currentRenderState = renderStates.get(scene, renderStateStack.length);
+        currentRenderState.init(camera);
         currentRenderState.state.textureUnits = textures.getTextureUnits();
         renderStateStack.push(currentRenderState);
-        _projScreenMatrix3.multiplyMatrices(camera2.projectionMatrix, camera2.matrixWorldInverse);
-        if (camera2.isArrayCamera) {
-          _frustumArray.setFromArrayCamera(camera2);
+        _projScreenMatrix3.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+        if (camera.isArrayCamera) {
+          _frustumArray.setFromArrayCamera(camera);
         } else {
-          _frustum.setFromProjectionMatrix(_projScreenMatrix3, WebGLCoordinateSystem, camera2.reversedDepth);
+          _frustum.setFromProjectionMatrix(_projScreenMatrix3, WebGLCoordinateSystem, camera.reversedDepth);
         }
         _localClippingEnabled = this.localClippingEnabled;
         _clippingEnabled = clipping.init(this.clippingPlanes, _localClippingEnabled);
-        currentRenderList = renderLists.get(scene2, renderListStack.length);
+        currentRenderList = renderLists.get(scene, renderListStack.length);
         currentRenderList.init();
         renderListStack.push(currentRenderList);
         this.info.render.frame++;
         if (xr.enabled === true && xr.isPresenting === true) {
           const depthSensingMesh = _this.xr.getDepthSensingMesh();
           if (depthSensingMesh !== null) {
-            projectObject(depthSensingMesh, camera2, -Infinity, _this.sortObjects);
+            projectObject(depthSensingMesh, camera, -Infinity, _this.sortObjects);
           }
         }
-        projectObject(scene2, camera2, 0, _this.sortObjects);
+        projectObject(scene, camera, 0, _this.sortObjects);
         currentRenderList.finish();
         if (_nodesHandler !== null) _nodesHandler.updateLights(currentRenderState.state.lightsArray);
         if (_this.sortObjects === true) {
@@ -27526,35 +27526,35 @@ void main() {
         }
         _renderBackground = xr.enabled === false || xr.isPresenting === false || xr.hasDepthSensing() === false;
         if (_renderBackground) {
-          background.addToRenderList(currentRenderList, scene2);
+          background.addToRenderList(currentRenderList, scene);
         }
         if (this.info.autoReset === true) this.info.reset();
         if (_clippingEnabled === true) clipping.beginShadows();
         const shadowsArray = currentRenderState.state.shadowsArray;
-        shadowMap.render(shadowsArray, scene2, camera2);
+        shadowMap.render(shadowsArray, scene, camera);
         if (_clippingEnabled === true) clipping.endShadows();
         const skipSceneRender = useOutput && output.hasRenderPass();
         if (skipSceneRender === false) {
           const opaqueObjects = currentRenderList.opaque;
           const transmissiveObjects = currentRenderList.transmissive;
           currentRenderState.setupLights();
-          if (camera2.isArrayCamera) {
-            const cameras = camera2.cameras;
+          if (camera.isArrayCamera) {
+            const cameras = camera.cameras;
             if (transmissiveObjects.length > 0) {
               for (let i = 0, l = cameras.length; i < l; i++) {
-                const camera22 = cameras[i];
-                renderTransmissionPass(opaqueObjects, transmissiveObjects, scene2, camera22);
+                const camera2 = cameras[i];
+                renderTransmissionPass(opaqueObjects, transmissiveObjects, scene, camera2);
               }
             }
-            if (_renderBackground) background.render(scene2);
+            if (_renderBackground) background.render(scene);
             for (let i = 0, l = cameras.length; i < l; i++) {
-              const camera22 = cameras[i];
-              renderScene(currentRenderList, scene2, camera22, camera22.viewport);
+              const camera2 = cameras[i];
+              renderScene(currentRenderList, scene, camera2, camera2.viewport);
             }
           } else {
-            if (transmissiveObjects.length > 0) renderTransmissionPass(opaqueObjects, transmissiveObjects, scene2, camera2);
-            if (_renderBackground) background.render(scene2);
-            renderScene(currentRenderList, scene2, camera2);
+            if (transmissiveObjects.length > 0) renderTransmissionPass(opaqueObjects, transmissiveObjects, scene, camera);
+            if (_renderBackground) background.render(scene);
+            renderScene(currentRenderList, scene, camera);
           }
         }
         if (_currentRenderTarget !== null && _currentActiveMipmapLevel === 0) {
@@ -27564,7 +27564,7 @@ void main() {
         if (useOutput) {
           output.end(_this);
         }
-        if (scene2.isScene === true) scene2.onAfterRender(_this, scene2, camera2);
+        if (scene.isScene === true) scene.onAfterRender(_this, scene, camera);
         bindingStates.resetDefaultState();
         _currentMaterialId = -1;
         _currentCamera = null;
@@ -27586,21 +27586,21 @@ void main() {
           _nodesHandler.renderEnd();
         }
       };
-      function projectObject(object, camera2, groupOrder, sortObjects) {
+      function projectObject(object, camera, groupOrder, sortObjects) {
         if (object.visible === false) return;
-        const visible = object.layers.test(camera2.layers);
+        const visible = object.layers.test(camera.layers);
         if (visible) {
           if (object.isGroup) {
             groupOrder = object.renderOrder;
           } else if (object.isLOD) {
-            if (object.autoUpdate === true) object.update(camera2);
+            if (object.autoUpdate === true) object.update(camera);
           } else if (object.isLight) {
             currentRenderState.pushLight(object);
             if (object.castShadow) {
               currentRenderState.pushShadow(object);
             }
           } else if (object.isSprite) {
-            const frustum = camera2.isArrayCamera ? _frustumArray : _frustum;
+            const frustum = camera.isArrayCamera ? _frustumArray : _frustum;
             if (!object.frustumCulled || object.intersectsFrustum(frustum)) {
               if (sortObjects) {
                 _vector4.setFromMatrixPosition(object.matrixWorld).applyMatrix4(_projScreenMatrix3);
@@ -27608,11 +27608,11 @@ void main() {
               const geometry = objects.update(object);
               const material = object.material;
               if (material.visible) {
-                currentRenderList.push(object, geometry, material, groupOrder, _vector4.z, null, camera2);
+                currentRenderList.push(object, geometry, material, groupOrder, _vector4.z, null, camera);
               }
             }
           } else if (object.isMesh || object.isLine || object.isPoints) {
-            const frustum = camera2.isArrayCamera ? _frustumArray : _frustum;
+            const frustum = camera.isArrayCamera ? _frustumArray : _frustum;
             if (!object.frustumCulled || object.intersectsFrustum(frustum)) {
               const geometry = objects.update(object);
               const material = object.material;
@@ -27632,41 +27632,41 @@ void main() {
                   const group = groups[i];
                   const groupMaterial = material[group.materialIndex];
                   if (groupMaterial && groupMaterial.visible) {
-                    currentRenderList.push(object, geometry, groupMaterial, groupOrder, _vector4.z, group, camera2);
+                    currentRenderList.push(object, geometry, groupMaterial, groupOrder, _vector4.z, group, camera);
                   }
                 }
               } else if (material.visible) {
-                currentRenderList.push(object, geometry, material, groupOrder, _vector4.z, null, camera2);
+                currentRenderList.push(object, geometry, material, groupOrder, _vector4.z, null, camera);
               }
             }
           }
         }
         const children = object.children;
         for (let i = 0, l = children.length; i < l; i++) {
-          projectObject(children[i], camera2, groupOrder, sortObjects);
+          projectObject(children[i], camera, groupOrder, sortObjects);
         }
       }
-      function renderScene(currentRenderList2, scene2, camera2, viewport) {
+      function renderScene(currentRenderList2, scene, camera, viewport) {
         const { opaque: opaqueObjects, transmissive: transmissiveObjects, transparent: transparentObjects } = currentRenderList2;
-        currentRenderState.setupLightsView(camera2);
-        if (_clippingEnabled === true) clipping.setGlobalState(_this.clippingPlanes, camera2);
+        currentRenderState.setupLightsView(camera);
+        if (_clippingEnabled === true) clipping.setGlobalState(_this.clippingPlanes, camera);
         if (viewport) state.viewport(_currentViewport.copy(viewport));
-        if (opaqueObjects.length > 0) renderObjects(opaqueObjects, scene2, camera2);
-        if (transmissiveObjects.length > 0) renderObjects(transmissiveObjects, scene2, camera2);
-        if (transparentObjects.length > 0) renderObjects(transparentObjects, scene2, camera2);
+        if (opaqueObjects.length > 0) renderObjects(opaqueObjects, scene, camera);
+        if (transmissiveObjects.length > 0) renderObjects(transmissiveObjects, scene, camera);
+        if (transparentObjects.length > 0) renderObjects(transparentObjects, scene, camera);
         state.buffers.depth.setTest(true);
         state.buffers.depth.setMask(true);
         state.buffers.color.setMask(true);
         state.setPolygonOffset(false);
       }
-      function renderTransmissionPass(opaqueObjects, transmissiveObjects, scene2, camera2) {
-        const overrideMaterial = scene2.isScene === true ? scene2.overrideMaterial : null;
+      function renderTransmissionPass(opaqueObjects, transmissiveObjects, scene, camera) {
+        const overrideMaterial = scene.isScene === true ? scene.overrideMaterial : null;
         if (overrideMaterial !== null) {
           return;
         }
-        if (currentRenderState.state.transmissionRenderTarget[camera2.id] === void 0) {
+        if (currentRenderState.state.transmissionRenderTarget[camera.id] === void 0) {
           const hasHalfFloatSupport = extensions.has("EXT_color_buffer_half_float") || extensions.has("EXT_color_buffer_float");
-          currentRenderState.state.transmissionRenderTarget[camera2.id] = new WebGLRenderTarget(1, 1, {
+          currentRenderState.state.transmissionRenderTarget[camera.id] = new WebGLRenderTarget(1, 1, {
             generateMipmaps: true,
             type: hasHalfFloatSupport ? HalfFloatType : UnsignedByteType,
             minFilter: LinearMipmapLinearFilter,
@@ -27680,8 +27680,8 @@ void main() {
             colorSpace: ColorManagement.workingColorSpace
           });
         }
-        const transmissionRenderTarget = currentRenderState.state.transmissionRenderTarget[camera2.id];
-        const activeViewport = camera2.viewport || _currentViewport;
+        const transmissionRenderTarget = currentRenderState.state.transmissionRenderTarget[camera.id];
+        const activeViewport = camera.viewport || _currentViewport;
         transmissionRenderTarget.setSize(activeViewport.z * _this.transmissionResolutionScale, activeViewport.w * _this.transmissionResolutionScale);
         const currentRenderTarget = _this.getRenderTarget();
         const currentActiveCubeFace = _this.getActiveCubeFace();
@@ -27691,14 +27691,14 @@ void main() {
         _currentClearAlpha = _this.getClearAlpha();
         if (_currentClearAlpha < 1) _this.setClearColor(16777215, 0.5);
         _this.clear();
-        if (_renderBackground) background.render(scene2);
+        if (_renderBackground) background.render(scene);
         const currentToneMapping = _this.toneMapping;
         _this.toneMapping = NoToneMapping;
-        const currentCameraViewport = camera2.viewport;
-        if (camera2.viewport !== void 0) camera2.viewport = void 0;
-        currentRenderState.setupLightsView(camera2);
-        if (_clippingEnabled === true) clipping.setGlobalState(_this.clippingPlanes, camera2);
-        renderObjects(opaqueObjects, scene2, camera2);
+        const currentCameraViewport = camera.viewport;
+        if (camera.viewport !== void 0) camera.viewport = void 0;
+        currentRenderState.setupLightsView(camera);
+        if (_clippingEnabled === true) clipping.setGlobalState(_this.clippingPlanes, camera);
+        renderObjects(opaqueObjects, scene, camera);
         textures.updateMultisampleRenderTarget(transmissionRenderTarget);
         textures.updateRenderTargetMipmap(transmissionRenderTarget);
         if (extensions.has("WEBGL_multisampled_render_to_texture") === false) {
@@ -27706,11 +27706,11 @@ void main() {
           for (let i = 0, l = transmissiveObjects.length; i < l; i++) {
             const renderItem = transmissiveObjects[i];
             const { object, geometry, material, group } = renderItem;
-            if (material.side === DoubleSide && object.layers.test(camera2.layers)) {
+            if (material.side === DoubleSide && object.layers.test(camera.layers)) {
               const currentSide = material.side;
               material.side = BackSide;
               material.needsUpdate = true;
-              renderObject(object, scene2, camera2, geometry, material, group);
+              renderObject(object, scene, camera, geometry, material, group);
               material.side = currentSide;
               material.needsUpdate = true;
               renderTargetNeedsUpdate = true;
@@ -27723,11 +27723,11 @@ void main() {
         }
         _this.setRenderTarget(currentRenderTarget, currentActiveCubeFace, currentActiveMipmapLevel);
         _this.setClearColor(_currentClearColor, _currentClearAlpha);
-        if (currentCameraViewport !== void 0) camera2.viewport = currentCameraViewport;
+        if (currentCameraViewport !== void 0) camera.viewport = currentCameraViewport;
         _this.toneMapping = currentToneMapping;
       }
-      function renderObjects(renderList, scene2, camera2) {
-        const overrideMaterial = scene2.isScene === true ? scene2.overrideMaterial : null;
+      function renderObjects(renderList, scene, camera) {
+        const overrideMaterial = scene.isScene === true ? scene.overrideMaterial : null;
         for (let i = 0, l = renderList.length; i < l; i++) {
           const renderItem = renderList[i];
           const { object, geometry, group } = renderItem;
@@ -27735,49 +27735,49 @@ void main() {
           if (material.allowOverride === true && overrideMaterial !== null) {
             material = overrideMaterial;
           }
-          if (object.layers.test(camera2.layers)) {
-            renderObject(object, scene2, camera2, geometry, material, group);
+          if (object.layers.test(camera.layers)) {
+            renderObject(object, scene, camera, geometry, material, group);
           }
         }
       }
-      function renderObject(object, scene2, camera2, geometry, material, group) {
+      function renderObject(object, scene, camera, geometry, material, group) {
         if (_nodesHandler !== null && material.isNodeMaterial) _nodesHandler.setObject(object, material);
-        object.onBeforeRender(_this, scene2, camera2, geometry, material, group);
-        object.modelViewMatrix.multiplyMatrices(camera2.matrixWorldInverse, object.matrixWorld);
+        object.onBeforeRender(_this, scene, camera, geometry, material, group);
+        object.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, object.matrixWorld);
         object.normalMatrix.getNormalMatrix(object.modelViewMatrix);
-        material.onBeforeRender(_this, scene2, camera2, geometry, object, group);
+        material.onBeforeRender(_this, scene, camera, geometry, object, group);
         if (material.transparent === true && material.side === DoubleSide && material.forceSinglePass === false) {
           material.side = BackSide;
           material.needsUpdate = true;
-          _this.renderBufferDirect(camera2, scene2, geometry, material, object, group);
+          _this.renderBufferDirect(camera, scene, geometry, material, object, group);
           material.side = FrontSide;
           material.needsUpdate = true;
-          _this.renderBufferDirect(camera2, scene2, geometry, material, object, group);
+          _this.renderBufferDirect(camera, scene, geometry, material, object, group);
           material.side = DoubleSide;
         } else {
-          _this.renderBufferDirect(camera2, scene2, geometry, material, object, group);
+          _this.renderBufferDirect(camera, scene, geometry, material, object, group);
         }
-        object.onAfterRender(_this, scene2, camera2, geometry, material, group);
+        object.onAfterRender(_this, scene, camera, geometry, material, group);
       }
       function countLightProbeGrids(grids) {
         let count = 0;
         for (const grid of grids) if (grid.texture !== null) count++;
         return count;
       }
-      function getProgram(material, scene2, object) {
-        if (scene2.isScene !== true) scene2 = _emptyScene;
+      function getProgram(material, scene, object) {
+        if (scene.isScene !== true) scene = _emptyScene;
         const materialProperties = properties.get(material);
         const lights = currentRenderState.state.lights;
         const shadowsArray = currentRenderState.state.shadowsArray;
         const lightsStateVersion = lights.state.version;
-        const parameters2 = programCache.getParameters(material, lights.state, shadowsArray, scene2, object, currentRenderState.state.lightProbeGridArray);
+        const parameters2 = programCache.getParameters(material, lights.state, shadowsArray, scene, object, currentRenderState.state.lightProbeGridArray);
         const programCacheKey = programCache.getProgramCacheKey(parameters2);
         let programs = materialProperties.programs;
-        materialProperties.environment = material.isMeshStandardMaterial || material.isMeshLambertMaterial || material.isMeshPhongMaterial ? scene2.environment : null;
-        materialProperties.fog = scene2.fog;
+        materialProperties.environment = material.isMeshStandardMaterial || material.isMeshLambertMaterial || material.isMeshPhongMaterial ? scene.environment : null;
+        materialProperties.fog = scene.fog;
         const usePMREM = material.isMeshStandardMaterial || material.isMeshLambertMaterial && !material.envMap || material.isMeshPhongMaterial && !material.envMap;
         materialProperties.envMap = environments.get(material.envMap || materialProperties.environment, usePMREM);
-        materialProperties.envMapRotation = materialProperties.environment !== null && material.envMap === null ? scene2.environmentRotation : material.envMapRotation;
+        materialProperties.envMapRotation = materialProperties.environment !== null && material.envMap === null ? scene.environmentRotation : material.envMapRotation;
         if (programs === void 0) {
           material.addEventListener("dispose", onMaterialDispose);
           programs = /* @__PURE__ */ new Map();
@@ -27833,12 +27833,12 @@ void main() {
         materialProperties.uniformsList = null;
         return program;
       }
-      function getProgramVariant(material, scene2, object, colorSpace, toneMapping) {
+      function getProgramVariant(material, scene, object, colorSpace, toneMapping) {
         const materialProperties = properties.get(material);
         const programVariantKey = materialProperties.currentProgram.id + "," + colorSpace + "," + toneMapping;
         let program = materialProperties.programVariants.get(programVariantKey);
         if (program === void 0) {
-          program = getProgram(material, scene2, object);
+          program = getProgram(material, scene, object);
           materialProperties.programVariants.set(programVariantKey, program);
         } else {
           materialProperties.currentProgram = program;
@@ -27874,11 +27874,11 @@ void main() {
         materialProperties.vertexTangents = parameters2.vertexTangents;
         materialProperties.toneMapping = parameters2.toneMapping;
       }
-      function setProgram(camera2, scene2, geometry, material, object) {
-        if (scene2.isScene !== true) scene2 = _emptyScene;
+      function setProgram(camera, scene, geometry, material, object) {
+        if (scene.isScene !== true) scene = _emptyScene;
         textures.resetTextureUnits();
-        const fog = scene2.fog;
-        const environment = material.isMeshStandardMaterial || material.isMeshLambertMaterial || material.isMeshPhongMaterial ? scene2.environment : null;
+        const fog = scene.fog;
+        const environment = material.isMeshStandardMaterial || material.isMeshLambertMaterial || material.isMeshPhongMaterial ? scene.environment : null;
         const colorSpace = _currentRenderTarget === null ? _this.outputColorSpace : _currentRenderTarget.isXRRenderTarget === true ? _currentRenderTarget.texture.colorSpace : ColorManagement.workingColorSpace;
         const usePMREM = material.isMeshStandardMaterial || material.isMeshLambertMaterial && !material.envMap || material.isMeshPhongMaterial && !material.envMap;
         const envMap = environments.get(material.envMap || environment, usePMREM);
@@ -27898,9 +27898,9 @@ void main() {
         const materialProperties = properties.get(material);
         const lights = currentRenderState.state.lights;
         if (_clippingEnabled === true) {
-          if (_localClippingEnabled === true || camera2 !== _currentCamera) {
-            const useCache = camera2 === _currentCamera && material.id === _currentMaterialId;
-            clipping.setState(material, camera2, useCache);
+          if (_localClippingEnabled === true || camera !== _currentCamera) {
+            const useCache = camera === _currentCamera && material.id === _currentMaterialId;
+            clipping.setState(material, camera, useCache);
           }
         }
         let needsProgramChange = false;
@@ -27961,7 +27961,7 @@ void main() {
         }
         let program = materialProperties.currentProgram;
         if (needsProgramChange === true || needsProgramVariant === true) {
-          program = needsProgramVariant === true ? getProgramVariant(material, scene2, object, colorSpace, toneMapping) : getProgram(material, scene2, object);
+          program = needsProgramVariant === true ? getProgramVariant(material, scene, object, colorSpace, toneMapping) : getProgram(material, scene, object);
           if (_nodesHandler && material.isNodeMaterial) {
             _nodesHandler.onUpdateProgram(material, program, materialProperties);
           }
@@ -27979,30 +27979,30 @@ void main() {
           _currentMaterialId = material.id;
           refreshMaterial = true;
         }
-        if (refreshProgram || _currentCamera !== camera2) {
+        if (refreshProgram || _currentCamera !== camera) {
           const reversedDepthBuffer2 = state.buffers.depth.getReversed();
-          if (reversedDepthBuffer2 && camera2.reversedDepth !== true) {
-            camera2._reversedDepth = true;
-            camera2.updateProjectionMatrix();
+          if (reversedDepthBuffer2 && camera.reversedDepth !== true) {
+            camera._reversedDepth = true;
+            camera.updateProjectionMatrix();
           }
-          p_uniforms.setValue(_gl, "projectionMatrix", camera2.projectionMatrix);
-          p_uniforms.setValue(_gl, "viewMatrix", camera2.matrixWorldInverse);
+          p_uniforms.setValue(_gl, "projectionMatrix", camera.projectionMatrix);
+          p_uniforms.setValue(_gl, "viewMatrix", camera.matrixWorldInverse);
           const uCamPos = p_uniforms.map.cameraPosition;
           if (uCamPos !== void 0) {
-            uCamPos.setValue(_gl, _vector3.setFromMatrixPosition(camera2.matrixWorld));
+            uCamPos.setValue(_gl, _vector3.setFromMatrixPosition(camera.matrixWorld));
           }
           if (capabilities.logarithmicDepthBuffer) {
             p_uniforms.setValue(
               _gl,
               "logDepthBufFC",
-              2 / (Math.log(camera2.far + 1) / Math.LN2)
+              2 / (Math.log(camera.far + 1) / Math.LN2)
             );
           }
           if (material.isMeshPhongMaterial || material.isMeshToonMaterial || material.isMeshLambertMaterial || material.isMeshBasicMaterial || material.isMeshStandardMaterial || material.isShaderMaterial) {
-            p_uniforms.setValue(_gl, "isOrthographic", camera2.isOrthographicCamera === true);
+            p_uniforms.setValue(_gl, "isOrthographic", camera.isOrthographicCamera === true);
           }
-          if (_currentCamera !== camera2) {
-            _currentCamera = camera2;
+          if (_currentCamera !== camera) {
+            _currentCamera = camera;
             refreshMaterial = true;
             refreshLights = true;
           }
@@ -28048,8 +28048,8 @@ void main() {
           materialProperties.receiveShadow = object.receiveShadow;
           p_uniforms.setValue(_gl, "receiveShadow", object.receiveShadow);
         }
-        if ((material.isMeshStandardMaterial || material.isMeshLambertMaterial || material.isMeshPhongMaterial) && material.envMap === null && scene2.environment !== null) {
-          m_uniforms.envMapIntensity.value = scene2.environmentIntensity;
+        if ((material.isMeshStandardMaterial || material.isMeshLambertMaterial || material.isMeshPhongMaterial) && material.envMap === null && scene.environment !== null) {
+          m_uniforms.envMapIntensity.value = scene.environmentIntensity;
         }
         if (m_uniforms.dfgLUT !== void 0) {
           m_uniforms.dfgLUT.value = getDFGLUT();
@@ -28062,7 +28062,7 @@ void main() {
           if (fog && material.fog === true) {
             materials.refreshFogUniforms(m_uniforms, fog);
           }
-          materials.refreshMaterialUniforms(m_uniforms, material, _pixelRatio, _height, currentRenderState.state.transmissionRenderTarget[camera2.id]);
+          materials.refreshMaterialUniforms(m_uniforms, material, _pixelRatio, _height, currentRenderState.state.transmissionRenderTarget[camera.id]);
           if (materialProperties.needsLights && materialProperties.numLightProbeGrids > 0) {
             const grids = lightProbeGridUniforms;
             let count = 0;
@@ -28671,9 +28671,9 @@ void main() {
       if (attribute.isInterleavedBufferAttribute) {
         const tupleOffset = offset / itemSize;
         for (let j = 0, l = attribute.count; j < l; j++) {
-          for (let c2 = 0; c2 < itemSize; c2++) {
-            const value = attribute.getComponent(j, c2);
-            result.setComponent(j + tupleOffset, c2, value);
+          for (let c = 0; c < itemSize; c++) {
+            const value = attribute.getComponent(j, c);
+            result.setComponent(j + tupleOffset, c, value);
           }
         }
       } else {
@@ -29292,11 +29292,11 @@ void main() {
       for (let r = 0; r < rows.length; r++) {
         const row = rows[r];
         let run = 0;
-        for (let c2 = 0; c2 <= row.length; c2++) {
-          if (c2 < row.length && row[c2] === "1") {
+        for (let c = 0; c <= row.length; c++) {
+          if (c < row.length && row[c] === "1") {
             run++;
           } else if (run > 0) {
-            ctx.fillRect(cx + (c2 - run) * s, y + r * s, run * s, s);
+            ctx.fillRect(cx + (c - run) * s, y + r * s, run * s, s);
             run = 0;
           }
         }
@@ -29390,11 +29390,11 @@ void main() {
         return null;
     }
   }
-  function buildProps(wx2, wz2, skip) {
+  function buildProps(wx, wz, skip) {
     const all = new Group();
     for (const p of PROPS) {
       if (skip && skip(p)) continue;
-      const g = buildProp(p.kind, wx2(p.x), wz2(p.y));
+      const g = buildProp(p.kind, wx(p.x), wz(p.y));
       if (g) all.add(g);
     }
     return all;
@@ -29451,8 +29451,8 @@ void main() {
       g.add(bx(w * 0.72, torsoH * 0.8, w * 0.66, look.apron, 0, torsoY - torsoH * 0.1, 0.01));
     }
     const headY = torsoY + torsoH / 2 + headH / 2;
-    const head2 = bx(w * 0.74, headH, w * 0.68, look.skin, 0, headY, 0);
-    g.add(head2);
+    const head = bx(w * 0.74, headH, w * 0.68, look.skin, 0, headY, 0);
+    g.add(head);
     if (look.hairStyle === "cap") {
       g.add(bx(w * 0.78, headH * 0.34, w * 0.7, look.hair, 0, headY + headH * 0.4, -0.02));
     } else if (look.hairStyle === "bun") {
@@ -29741,1222 +29741,1263 @@ void main() {
   ];
 
   // src3d/main.ts
-  var INTERNAL_LINES = 216;
-  var DAY_SECONDS = 12 * 60;
-  var MINUTES_PER_SECOND = 1440 / DAY_SECONDS;
-  var DAY_START = 8 * 60;
-  var c = (hex) => new Color(hex);
-  var TOUCH2 = "ontouchstart" in window || (navigator.maxTouchPoints || 0) > 0;
-  var canvas = document.getElementById("view");
-  var renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
-  renderer.setPixelRatio(1);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = BasicShadowMap;
-  renderer.outputColorSpace = SRGBColorSpace;
-  var scene = new Scene();
-  var skyUniforms = {
-    top: { value: new Color("#8fc4e8") },
-    bottom: { value: new Color("#e9d9b4") }
-  };
-  var skyDome = new Mesh(
-    new SphereGeometry(90, 16, 12),
-    new ShaderMaterial({
-      uniforms: skyUniforms,
-      side: BackSide,
-      depthWrite: false,
-      vertexShader: `
-            varying float vY;
-            void main() {
-                vY = normalize(position).y;
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-            }
-        `,
-      fragmentShader: `
-            uniform vec3 top;
-            uniform vec3 bottom;
-            varying float vY;
-            void main() {
-                float k = clamp(vY * 1.6 + 0.25, 0.0, 1.0);
-                gl_FragColor = vec4(mix(bottom, top, k), 1.0);
-            }
-        `
-    })
-  );
-  scene.add(skyDome);
-  var starCount = 90;
-  var starGeo = new BufferGeometry();
-  {
-    const pos = new Float32Array(starCount * 3);
-    for (let i = 0; i < starCount; i++) {
-      const a = i * 2.399963 % (Math.PI * 2);
-      const h = 0.15 + i * 37 % 70 / 100;
-      const r = 78;
-      const rad = Math.sqrt(Math.max(0, 1 - h * h));
-      pos[i * 3] = Math.cos(a) * r * rad;
-      pos[i * 3 + 1] = h * r;
-      pos[i * 3 + 2] = Math.sin(a) * r * rad;
-    }
-    starGeo.setAttribute("position", new BufferAttribute(pos, 3));
-  }
-  var starMat = new PointsMaterial({
-    color: "#fff6d8",
-    size: 2,
-    sizeAttenuation: false,
-    transparent: true,
-    opacity: 0
-  });
-  var stars = new Points(starGeo, starMat);
-  stars.frustumCulled = false;
-  scene.add(stars);
-  scene.background = c(P.grass2);
-  scene.fog = new Fog(c(P.grass2).getHex(), 30, 64);
-  var camera = new PerspectiveCamera(55, 1, 0.2, 140);
-  var hud = document.createElement("canvas");
-  hud.style.position = "fixed";
-  hud.style.left = "0";
-  hud.style.top = "0";
-  hud.style.imageRendering = "pixelated";
-  hud.style.pointerEvents = "none";
-  document.body.appendChild(hud);
-  var hctx = hud.getContext("2d");
-  var internalW = 384;
-  var internalH = INTERNAL_LINES;
-  function resize() {
-    const w = Math.max(240, window.innerWidth);
-    const h = Math.max(180, window.innerHeight);
-    internalH = INTERNAL_LINES;
-    internalW = Math.max(96, Math.round(internalH * (w / h)));
-    renderer.setSize(internalW, internalH, false);
-    canvas.style.width = w + "px";
-    canvas.style.height = h + "px";
-    camera.aspect = internalW / internalH;
-    camera.updateProjectionMatrix();
-    hud.width = internalW;
-    hud.height = internalH;
-    hud.style.width = w + "px";
-    hud.style.height = h + "px";
-  }
-  window.addEventListener("resize", resize);
-  var hemi = new HemisphereLight(c("#ffe6bd"), c("#5b6b4a"), 1.15);
-  scene.add(hemi);
-  var sun = new DirectionalLight(c("#ffd9a0"), 1.45);
-  sun.position.set(-24, 22, 14);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 90;
-  sun.shadow.camera.left = -22;
-  sun.shadow.camera.right = 22;
-  sun.shadow.camera.top = 22;
-  sun.shadow.camera.bottom = -22;
-  sun.shadow.bias = -15e-4;
-  scene.add(sun);
-  scene.add(sun.target);
-  var wx = (tx) => tx - MAP_W / 2;
-  var wz = (ty) => ty - MAP_H / 2;
-  var flat = (color) => new MeshLambertMaterial({ color: c(color) });
-  var mat2 = flat;
-  function groundTexture() {
-    const cv = document.createElement("canvas");
-    const S = 4;
-    cv.width = MAP_W * S;
-    cv.height = MAP_H * S;
-    const g = cv.getContext("2d");
-    for (let ty = 0; ty < MAP_H * S; ty++) {
-      for (let tx = 0; tx < MAP_W * S; tx++) {
-        const n = (tx * 374761393 ^ ty * 668265263) >>> 0;
-        const t = (n >>> 7) % 17;
-        g.fillStyle = t === 0 ? P.grassTuft : t < 3 ? P.grass1 : t < 11 ? P.grass2 : P.grass3;
-        g.fillRect(tx, ty, 1, 1);
+  function mount3d(host) {
+    const INTERNAL_LINES = 216;
+    const DAY_SECONDS = 12 * 60;
+    const MINUTES_PER_SECOND = 1440 / DAY_SECONDS;
+    const DAY_START = 8 * 60;
+    const c = (hex) => new Color(hex);
+    const TOUCH2 = "ontouchstart" in window || (navigator.maxTouchPoints || 0) > 0;
+    const canvas = document.createElement("canvas");
+    canvas.id = "view";
+    canvas.setAttribute("aria-label", "Oscar's Very Good Day, in three dimensions");
+    host.appendChild(canvas);
+    const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+    renderer.setPixelRatio(1);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = BasicShadowMap;
+    renderer.outputColorSpace = SRGBColorSpace;
+    const scene = new Scene();
+    const skyUniforms = {
+      top: { value: new Color("#8fc4e8") },
+      bottom: { value: new Color("#e9d9b4") }
+    };
+    const skyDome = new Mesh(
+      new SphereGeometry(90, 16, 12),
+      new ShaderMaterial({
+        uniforms: skyUniforms,
+        side: BackSide,
+        depthWrite: false,
+        vertexShader: `
+                varying float vY;
+                void main() {
+                    vY = normalize(position).y;
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                }
+            `,
+        fragmentShader: `
+                uniform vec3 top;
+                uniform vec3 bottom;
+                varying float vY;
+                void main() {
+                    float k = clamp(vY * 1.6 + 0.25, 0.0, 1.0);
+                    gl_FragColor = vec4(mix(bottom, top, k), 1.0);
+                }
+            `
+      })
+    );
+    scene.add(skyDome);
+    const starCount = 90;
+    const starGeo = new BufferGeometry();
+    {
+      const pos = new Float32Array(starCount * 3);
+      for (let i = 0; i < starCount; i++) {
+        const a = i * 2.399963 % (Math.PI * 2);
+        const h = 0.15 + i * 37 % 70 / 100;
+        const r = 78;
+        const rad = Math.sqrt(Math.max(0, 1 - h * h));
+        pos[i * 3] = Math.cos(a) * r * rad;
+        pos[i * 3 + 1] = h * r;
+        pos[i * 3 + 2] = Math.sin(a) * r * rad;
       }
+      starGeo.setAttribute("position", new BufferAttribute(pos, 3));
     }
-    g.fillStyle = P.path;
-    for (const path of PATHS) {
-      for (let i = 0; i < path.length - 1; i++) {
-        const [x0, y0] = path[i];
-        const [x1, y1] = path[i + 1];
-        const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2 + 1;
-        for (let s = 0; s <= steps; s++) {
-          const k = s / steps;
-          const px = Math.round(x0 + (x1 - x0) * k);
-          const py = Math.round(y0 + (y1 - y0) * k);
-          g.fillRect((px - 1) * S, (py - 1) * S, 3 * S, 3 * S);
+    const starMat = new PointsMaterial({
+      color: "#fff6d8",
+      size: 2,
+      sizeAttenuation: false,
+      transparent: true,
+      opacity: 0
+    });
+    const stars = new Points(starGeo, starMat);
+    stars.frustumCulled = false;
+    scene.add(stars);
+    scene.background = c(P.grass2);
+    scene.fog = new Fog(c(P.grass2).getHex(), 30, 64);
+    const camera = new PerspectiveCamera(55, 1, 0.2, 140);
+    const hud = document.createElement("canvas");
+    hud.style.position = "absolute";
+    hud.style.left = "0";
+    hud.style.top = "0";
+    hud.style.imageRendering = "pixelated";
+    hud.style.pointerEvents = "none";
+    host.appendChild(hud);
+    const hctx = hud.getContext("2d");
+    let internalW = 384;
+    let internalH = INTERNAL_LINES;
+    function resize() {
+      const w = Math.max(240, host.clientWidth || window.innerWidth);
+      const h = Math.max(180, host.clientHeight || window.innerHeight);
+      internalH = INTERNAL_LINES;
+      internalW = Math.max(96, Math.round(internalH * (w / h)));
+      renderer.setSize(internalW, internalH, false);
+      canvas.style.width = w + "px";
+      canvas.style.height = h + "px";
+      camera.aspect = internalW / internalH;
+      camera.updateProjectionMatrix();
+      hud.width = internalW;
+      hud.height = internalH;
+      hud.style.width = w + "px";
+      hud.style.height = h + "px";
+    }
+    const onResize = () => resize();
+    const hemi = new HemisphereLight(c("#ffe6bd"), c("#5b6b4a"), 1.15);
+    scene.add(hemi);
+    const sun = new DirectionalLight(c("#ffd9a0"), 1.45);
+    sun.position.set(-24, 22, 14);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 90;
+    sun.shadow.camera.left = -22;
+    sun.shadow.camera.right = 22;
+    sun.shadow.camera.top = 22;
+    sun.shadow.camera.bottom = -22;
+    sun.shadow.bias = -15e-4;
+    scene.add(sun);
+    scene.add(sun.target);
+    const wx = (tx) => tx - MAP_W / 2;
+    const wz = (ty) => ty - MAP_H / 2;
+    const flat = (color) => new MeshLambertMaterial({ color: c(color) });
+    const mat2 = flat;
+    function groundTexture() {
+      const cv = document.createElement("canvas");
+      const S = 4;
+      cv.width = MAP_W * S;
+      cv.height = MAP_H * S;
+      const g = cv.getContext("2d");
+      for (let ty = 0; ty < MAP_H * S; ty++) {
+        for (let tx = 0; tx < MAP_W * S; tx++) {
+          const n = (tx * 374761393 ^ ty * 668265263) >>> 0;
+          const t = (n >>> 7) % 17;
+          g.fillStyle = t === 0 ? P.grassTuft : t < 3 ? P.grass1 : t < 11 ? P.grass2 : P.grass3;
+          g.fillRect(tx, ty, 1, 1);
         }
       }
+      g.fillStyle = P.path;
+      for (const path of PATHS) {
+        for (let i = 0; i < path.length - 1; i++) {
+          const [x0, y0] = path[i];
+          const [x1, y1] = path[i + 1];
+          const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2 + 1;
+          for (let s = 0; s <= steps; s++) {
+            const k = s / steps;
+            const px = Math.round(x0 + (x1 - x0) * k);
+            const py = Math.round(y0 + (y1 - y0) * k);
+            g.fillRect((px - 1) * S, (py - 1) * S, 3 * S, 3 * S);
+          }
+        }
+      }
+      g.fillStyle = P.water;
+      for (let y = 0; y < MAP_H; y++) {
+        for (let x = 0; x < MAP_W; x++) {
+          const dx = (x - POND.tx) / POND.rx;
+          const dy = (y - POND.ty) / POND.ry;
+          if (dx * dx + dy * dy <= 1) g.fillRect(x * S, y * S, S, S);
+        }
+      }
+      const floorOf = {
+        wood: P.floor,
+        oak: P.floor2,
+        tile: P.tileA,
+        carpet: P.carpet,
+        dark: P.floor3
+      };
+      for (const r of ROOMS) {
+        g.fillStyle = floorOf[r.floor] || P.floor;
+        g.fillRect(r.x0 * S, r.y0 * S, (r.x1 - r.x0) * S, (r.y1 - r.y0) * S);
+      }
+      const tex = new CanvasTexture(cv);
+      tex.magFilter = NearestFilter;
+      tex.minFilter = NearestFilter;
+      tex.generateMipmaps = false;
+      tex.colorSpace = SRGBColorSpace;
+      return tex;
     }
-    g.fillStyle = P.water;
+    const ground = new Mesh(
+      new PlaneGeometry(MAP_W, MAP_H),
+      new MeshLambertMaterial({ map: groundTexture() })
+    );
+    const apron = new Mesh(
+      new PlaneGeometry(420, 420),
+      new MeshLambertMaterial({ color: c(P.grass3) })
+    );
+    apron.rotation.x = -Math.PI / 2;
+    apron.position.y = -0.02;
+    apron.receiveShadow = false;
+    scene.add(apron);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+    const solid = new Uint8Array(MAP_W * MAP_H);
+    const mark = (tx, ty) => {
+      if (tx >= 0 && ty >= 0 && tx < MAP_W && ty < MAP_H) solid[ty * MAP_W + tx] = 1;
+    };
+    const isSolid = (tx, ty) => tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H || solid[ty * MAP_W + tx] === 1;
+    const doorSet = /* @__PURE__ */ new Set();
+    for (const [x, y] of ROOM_DOORS) doorSet.add(x + "," + y);
+    for (const [x, y] of HOUSE.door) doorSet.add(x + "," + y);
+    const WALL_H = 2.7;
+    const WALL_T = 0.55;
+    const wallGeos = [];
+    function wallBox(tx, ty, w, d) {
+      const g = new BoxGeometry(w, WALL_H, d);
+      g.translate(wx(tx) + w / 2, WALL_H / 2, wz(ty) + d / 2);
+      wallGeos.push(g);
+    }
+    function wallRect(x0, y0, x1, y1, doorGaps) {
+      const gaps = new Set(doorGaps.map(([x, y]) => x + "," + y));
+      const runs = (from, to, fixed, horizontal) => {
+        let start = -1;
+        for (let i = from; i <= to; i++) {
+          const tx = horizontal ? i : fixed;
+          const ty = horizontal ? fixed : i;
+          const open = gaps.has(tx + "," + ty);
+          if (!open && start < 0) start = i;
+          if ((open || i === to) && start >= 0) {
+            const end = open ? i - 1 : i;
+            if (end >= start) {
+              const len = end - start + 1;
+              if (horizontal) wallBox(start, fixed, len, WALL_T);
+              else wallBox(fixed, start, WALL_T, len);
+              for (let k = start; k <= end; k++) {
+                if (horizontal) mark(k, fixed);
+                else mark(fixed, k);
+              }
+            }
+            start = -1;
+          }
+        }
+      };
+      runs(x0, x1, y0, true);
+      runs(x0, x1, y1, true);
+      runs(y0, y1, x0, false);
+      runs(y0, y1, x1, false);
+    }
+    wallRect(HOUSE.x0, HOUSE.y0, HOUSE.x1, HOUSE.y1, HOUSE.door);
+    for (const r of ROOMS) wallRect(r.x0, r.y0, r.x1, r.y1, ROOM_DOORS);
+    const wallMesh = new Mesh(
+      mergeGeometries(wallGeos),
+      new MeshLambertMaterial({ color: c(P.wall) })
+    );
+    wallMesh.castShadow = true;
+    wallMesh.receiveShadow = true;
+    scene.add(wallMesh);
+    for (const g of wallGeos) g.dispose();
+    const pond = new Mesh(
+      new CircleGeometry(1, 24),
+      new MeshLambertMaterial({ color: c(P.water), transparent: true, opacity: 0.92 })
+    );
+    pond.rotation.x = -Math.PI / 2;
+    pond.scale.set(POND.rx, POND.ry, 1);
+    pond.position.set(wx(POND.tx), 0.02, wz(POND.ty));
+    scene.add(pond);
     for (let y = 0; y < MAP_H; y++) {
       for (let x = 0; x < MAP_W; x++) {
         const dx = (x - POND.tx) / POND.rx;
         const dy = (y - POND.ty) / POND.ry;
-        if (dx * dx + dy * dy <= 1) g.fillRect(x * S, y * S, S, S);
+        if (dx * dx + dy * dy <= 1) mark(x, y);
       }
     }
-    const floorOf = {
-      wood: P.floor,
-      oak: P.floor2,
-      tile: P.tileA,
-      carpet: P.carpet,
-      dark: P.floor3
-    };
-    for (const r of ROOMS) {
-      g.fillStyle = floorOf[r.floor] || P.floor;
-      g.fillRect(r.x0 * S, r.y0 * S, (r.x1 - r.x0) * S, (r.y1 - r.y0) * S);
-    }
-    const tex = new CanvasTexture(cv);
-    tex.magFilter = NearestFilter;
-    tex.minFilter = NearestFilter;
-    tex.generateMipmaps = false;
-    tex.colorSpace = SRGBColorSpace;
-    return tex;
-  }
-  var ground = new Mesh(
-    new PlaneGeometry(MAP_W, MAP_H),
-    new MeshLambertMaterial({ map: groundTexture() })
-  );
-  var apron = new Mesh(
-    new PlaneGeometry(420, 420),
-    new MeshLambertMaterial({ color: c(P.grass3) })
-  );
-  apron.rotation.x = -Math.PI / 2;
-  apron.position.y = -0.02;
-  apron.receiveShadow = false;
-  scene.add(apron);
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
-  var solid = new Uint8Array(MAP_W * MAP_H);
-  var mark = (tx, ty) => {
-    if (tx >= 0 && ty >= 0 && tx < MAP_W && ty < MAP_H) solid[ty * MAP_W + tx] = 1;
-  };
-  var isSolid = (tx, ty) => tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H || solid[ty * MAP_W + tx] === 1;
-  var doorSet = /* @__PURE__ */ new Set();
-  for (const [x, y] of ROOM_DOORS) doorSet.add(x + "," + y);
-  for (const [x, y] of HOUSE.door) doorSet.add(x + "," + y);
-  var WALL_H = 2.7;
-  var WALL_T = 0.55;
-  var wallGeos = [];
-  function wallBox(tx, ty, w, d) {
-    const g = new BoxGeometry(w, WALL_H, d);
-    g.translate(wx(tx) + w / 2, WALL_H / 2, wz(ty) + d / 2);
-    wallGeos.push(g);
-  }
-  function wallRect(x0, y0, x1, y1, doorGaps) {
-    const gaps = new Set(doorGaps.map(([x, y]) => x + "," + y));
-    const runs = (from, to, fixed, horizontal) => {
-      let start = -1;
-      for (let i = from; i <= to; i++) {
-        const tx = horizontal ? i : fixed;
-        const ty = horizontal ? fixed : i;
-        const open = gaps.has(tx + "," + ty);
-        if (!open && start < 0) start = i;
-        if ((open || i === to) && start >= 0) {
-          const end = open ? i - 1 : i;
-          if (end >= start) {
-            const len = end - start + 1;
-            if (horizontal) wallBox(start, fixed, len, WALL_T);
-            else wallBox(fixed, start, WALL_T, len);
-            for (let k = start; k <= end; k++) {
-              if (horizontal) mark(k, fixed);
-              else mark(fixed, k);
-            }
-          }
-          start = -1;
-        }
-      }
-    };
-    runs(x0, x1, y0, true);
-    runs(x0, x1, y1, true);
-    runs(y0, y1, x0, false);
-    runs(y0, y1, x1, false);
-  }
-  wallRect(HOUSE.x0, HOUSE.y0, HOUSE.x1, HOUSE.y1, HOUSE.door);
-  for (const r of ROOMS) wallRect(r.x0, r.y0, r.x1, r.y1, ROOM_DOORS);
-  var wallMesh = new Mesh(
-    mergeGeometries(wallGeos),
-    new MeshLambertMaterial({ color: c(P.wall) })
-  );
-  wallMesh.castShadow = true;
-  wallMesh.receiveShadow = true;
-  scene.add(wallMesh);
-  for (const g of wallGeos) g.dispose();
-  var pond = new Mesh(
-    new CircleGeometry(1, 24),
-    new MeshLambertMaterial({ color: c(P.water), transparent: true, opacity: 0.92 })
-  );
-  pond.rotation.x = -Math.PI / 2;
-  pond.scale.set(POND.rx, POND.ry, 1);
-  pond.position.set(wx(POND.tx), 0.02, wz(POND.ty));
-  scene.add(pond);
-  for (let y = 0; y < MAP_H; y++) {
-    for (let x = 0; x < MAP_W; x++) {
-      const dx = (x - POND.tx) / POND.rx;
-      const dy = (y - POND.ty) / POND.ry;
-      if (dx * dx + dy * dy <= 1) mark(x, y);
-    }
-  }
-  var trunkGeo = new BoxGeometry(0.34, 1.1, 0.34);
-  trunkGeo.translate(0, 0.55, 0);
-  var canopyGeo = mergeGeometries([
-    (() => {
-      const g = new BoxGeometry(1.5, 1.1, 1.5);
-      g.translate(0, 1.6, 0);
-      return g;
-    })(),
-    (() => {
-      const g = new BoxGeometry(1.1, 0.8, 1.1);
-      g.translate(0, 2.35, 0);
-      return g;
-    })()
-  ]);
-  var trunks = new InstancedMesh(trunkGeo, flat("#6b4a30"), TREES.length);
-  var canopies = new InstancedMesh(canopyGeo, flat(P.grassDark), TREES.length);
-  trunks.castShadow = canopies.castShadow = true;
-  canopies.receiveShadow = true;
-  {
-    const m = new Matrix4();
-    const q = new Quaternion();
-    const s = new Vector3();
-    const v = new Vector3();
-    TREES.forEach(([tx, ty], i) => {
-      const h = 0.85 + i * 37 % 30 / 100;
-      v.set(wx(tx + 0.5), 0, wz(ty + 0.5));
-      q.setFromAxisAngle(new Vector3(0, 1, 0), i * 53 % 8 * 0.785);
-      s.set(h, h, h);
-      m.compose(v, q, s);
-      trunks.setMatrixAt(i, m);
-      canopies.setMatrixAt(i, m);
-      mark(tx, ty);
-    });
-  }
-  scene.add(trunks, canopies);
-  var bushGeo = new BoxGeometry(0.9, 0.6, 0.9);
-  var bushes = new InstancedMesh(bushGeo, flat(P.grass3), BUSHES.length);
-  bushes.castShadow = true;
-  {
-    const m = new Matrix4();
-    const q = new Quaternion();
-    const s = new Vector3();
-    const v = new Vector3();
-    BUSHES.forEach(([tx, ty], i) => {
-      const h = 0.8 + i * 29 % 40 / 100;
-      v.set(wx(tx + 0.5), 0.3 * h, wz(ty + 0.5));
-      q.setFromAxisAngle(new Vector3(0, 1, 0), i * 71 % 8 * 0.785);
-      s.set(h, h, h);
-      m.compose(v, q, s);
-      bushes.setMatrixAt(i, m);
-      mark(tx, ty);
-    });
-  }
-  scene.add(bushes);
-  var roof = new Mesh(
-    new BoxGeometry(HOUSE.x1 - HOUSE.x0 + 1.6, 0.5, HOUSE.y1 - HOUSE.y0 + 1.6),
-    flat(P.roof)
-  );
-  roof.position.set(
-    wx((HOUSE.x0 + HOUSE.x1) / 2 + 0.5),
-    WALL_H + 0.25,
-    wz((HOUSE.y0 + HOUSE.y1) / 2 + 0.5)
-  );
-  roof.castShadow = true;
-  scene.add(roof);
-  var ceiling = new Mesh(
-    new BoxGeometry(HOUSE.x1 - HOUSE.x0, 0.2, HOUSE.y1 - HOUSE.y0),
-    flat("#e6d6b8")
-  );
-  ceiling.position.set(
-    wx((HOUSE.x0 + HOUSE.x1) / 2),
-    WALL_H - 0.1,
-    wz((HOUSE.y0 + HOUSE.y1) / 2)
-  );
-  scene.add(ceiling);
-  var windowPanes = [];
-  {
-    const face = wz(HOUSE.y1) + WALL_T;
-    const doorX = wx((HOUSE.door[0][0] + HOUSE.door[1][0]) / 2 + 1);
-    const step2 = new Mesh(new BoxGeometry(2.8, 0.22, 1), mat2(P.stone));
-    step2.position.set(doorX, 0.11, face + 0.5);
-    step2.receiveShadow = true;
-    scene.add(step2);
-    const door = new Mesh(new BoxGeometry(2, 2.25, 0.14), mat2("#8a5a3c"));
-    door.position.set(doorX, 1.18, face + 0.07);
-    scene.add(door);
-    for (const dx of [-1.06, 1.06]) {
-      const jamb = new Mesh(new BoxGeometry(0.18, 2.5, 0.24), mat2(P.paper));
-      jamb.position.set(doorX + dx, 1.25, face + 0.1);
-      scene.add(jamb);
-    }
-    const lintel = new Mesh(new BoxGeometry(2.5, 0.26, 0.26), mat2(P.paper));
-    lintel.position.set(doorX, 2.55, face + 0.1);
-    scene.add(lintel);
-    const handle = new Mesh(new BoxGeometry(0.1, 0.1, 0.1), mat2("#e8c46a"));
-    handle.position.set(doorX + 0.72, 1.15, face + 0.17);
-    scene.add(handle);
-    for (const [dy, dh] of [[1.65, 0.7], [0.75, 0.7]]) {
-      const panel = new Mesh(new BoxGeometry(1.5, dh, 0.04), mat2("#7a4d33"));
-      panel.position.set(doorX, dy, face + 0.15);
-      scene.add(panel);
-    }
-    const glass = new MeshBasicMaterial({ color: c("#8fb6c9") });
-    for (const tx of [HOUSE.x0 + 3.5, HOUSE.x0 + 7.5, HOUSE.x0 + 16.5, HOUSE.x0 + 20.5]) {
-      const frame = new Mesh(new BoxGeometry(1.9, 1.4, 0.14), mat2(P.paper));
-      frame.position.set(wx(tx), 1.65, face + 0.07);
-      scene.add(frame);
-      const pane = new Mesh(new BoxGeometry(1.55, 1.05, 0.08), glass.clone());
-      pane.position.set(wx(tx), 1.65, face + 0.14);
-      scene.add(pane);
-      windowPanes.push(pane);
-      const barV = new Mesh(new BoxGeometry(0.07, 1.05, 0.1), mat2(P.paper));
-      barV.position.set(wx(tx), 1.65, face + 0.17);
-      scene.add(barV);
-      const barH = new Mesh(new BoxGeometry(1.55, 0.07, 0.1), mat2(P.paper));
-      barH.position.set(wx(tx), 1.65, face + 0.17);
-      scene.add(barH);
-      const sill = new Mesh(new BoxGeometry(2.1, 0.14, 0.34), mat2(P.stone));
-      sill.position.set(wx(tx), 0.94, face + 0.14);
-      scene.add(sill);
-    }
-    const hedgeMat = mat2(P.grassDark);
-    for (let tx = HOUSE.x0 + 1; tx <= HOUSE.x1 - 1; tx++) {
-      if (Math.abs(tx - (doorX + MAP_W / 2)) < 2.2) continue;
-      const leaf = new Mesh(new BoxGeometry(0.95, 0.85, 0.7), hedgeMat);
-      leaf.position.set(wx(tx), 0.42, face + 1.7);
-      leaf.castShadow = true;
-      scene.add(leaf);
-    }
-  }
-  scene.add(buildProps(wx, wz, (p) => p.kind === "tv" && p.y > 13 && p.y < 24));
-  {
-    const tv = oneProp("tv", wx(20.3), wz(19.6), Math.PI / 2);
-    if (tv) scene.add(tv);
-  }
-  {
-    const skirtMat = mat2(P.wallShade);
-    const pictureMat = mat2("#8a6a4a");
-    const canvasMat = mat2("#7fa7b8");
-    for (const r of ROOMS) {
-      const x0 = wx(r.x0) + WALL_T / 2;
-      const x1 = wx(r.x1) - WALL_T / 2;
-      const z0 = wz(r.y0) + WALL_T / 2;
-      const z1 = wz(r.y1) - WALL_T / 2;
-      for (const [sx, sz, sw, sd] of [
-        [x0, z0, x1 - x0, 0.12],
-        [x0, z1 - 0.12, x1 - x0, 0.12]
-      ]) {
-        const sk = new Mesh(new BoxGeometry(sw, 0.3, sd), skirtMat);
-        sk.position.set(sx + sw / 2, 0.15, sz + sd / 2);
-        scene.add(sk);
-      }
-      for (const sx of [x0, x1 - 0.12]) {
-        const sk = new Mesh(new BoxGeometry(0.12, 0.3, z1 - z0), skirtMat);
-        sk.position.set(sx + 0.06, 0.15, (z0 + z1) / 2);
-        scene.add(sk);
-      }
-    }
-    const rugColour = {
-      blue: "#8aa2c4",
-      red: "#b8767a",
-      green: "#93ab7a",
-      plum: "#a07c9c",
-      sand: "#d8c39a"
-    };
-    for (const r of ROOMS) {
-      if (!r.rug) continue;
-      const rug = new Mesh(
-        new BoxGeometry(r.x1 - r.x0 - 2.4, 0.04, r.y1 - r.y0 - 2.4),
-        mat2(rugColour[r.rug] || "#d8c39a")
-      );
-      rug.position.set(wx((r.x0 + r.x1) / 2), 0.03, wz((r.y0 + r.y1) / 2));
-      rug.receiveShadow = true;
-      scene.add(rug);
-    }
-    const stool = new Mesh(new BoxGeometry(0.7, 0.44, 0.7), mat2(P.floor2));
-    stool.position.set(wx(15.6), 0.22, wz(20.2));
-    scene.add(stool);
-    const lampBase = new Mesh(new BoxGeometry(0.18, 0.5, 0.18), mat2(P.stoneDark));
-    lampBase.position.set(wx(16.4), 0.95, wz(20.4));
-    scene.add(lampBase);
-    const lampShade = new Mesh(new BoxGeometry(0.5, 0.34, 0.5), mat2("#f2d79a"));
-    lampShade.position.set(wx(16.4), 1.35, wz(20.4));
-    scene.add(lampShade);
-    const doormat = new Mesh(new BoxGeometry(1.9, 0.05, 1), mat2("#9a7f5e"));
-    doormat.position.set(wx(17.5), 0.03, wz(22.4));
-    scene.add(doormat);
-    for (const [tx, ty] of [[17.4, 14.1], [24.4, 14.1]]) {
-      const frame = new Mesh(new BoxGeometry(1.1, 0.8, 0.1), pictureMat);
-      frame.position.set(wx(tx), 1.7, wz(ty) + 0.3);
-      scene.add(frame);
-      const art = new Mesh(new BoxGeometry(0.86, 0.58, 0.06), canvasMat);
-      art.position.set(wx(tx), 1.7, wz(ty) + 0.37);
-      scene.add(art);
-    }
-  }
-  var DADU = {
-    build: "stocky",
-    shirt: "#7c6a4f",
-    shirtDark: "#5f5140",
-    skin: "#b98459",
-    hair: "#c9c4bb",
-    hairStyle: "cap"
-  };
-  var dadu = buildHuman(DADU, "sit");
-  {
-    const seatX = 18.3;
-    const seatZ = 19.6;
-    const turn = Math.PI / 2;
-    dadu.position.set(wx(seatX), 0, wz(seatZ));
-    dadu.rotation.y = turn;
-    scene.add(dadu);
-    const chair = buildChair();
-    chair.position.set(wx(seatX), 0, wz(seatZ) - 0.05);
-    chair.rotation.y = turn;
-    scene.add(chair);
-    const remote = new Mesh(new BoxGeometry(0.14, 0.2, 0.1), mat2("#2f2620"));
-    remote.position.set(0.42, 0.95, 0.34);
-    dadu.add(remote);
-  }
-  var gold = c("#e8a63c");
-  var goldDark = c("#c9852b");
-  var cream = c("#f6e3bd");
-  var ink = c("#2f2620");
-  function box(w, h, d, color) {
-    const m = new Mesh(new BoxGeometry(w, h, d), new MeshLambertMaterial({ color }));
-    m.castShadow = true;
-    return m;
-  }
-  var oscar = new Group();
-  var coatDark = "#c9852b";
-  var feather = "#f2d29a";
-  var body = box(0.6, 0.42, 1.02, gold);
-  body.position.set(0, 0.64, 0);
-  var haunch = box(0.66, 0.4, 0.5, gold);
-  haunch.position.set(0, 0.6, 0.34);
-  var chest = box(0.46, 0.36, 0.3, cream);
-  chest.position.set(0, 0.62, -0.5);
-  var featherL = box(0.14, 0.3, 0.36, c(feather));
-  featherL.position.set(-0.32, 0.48, 0.34);
-  var featherR = featherL.clone();
-  featherR.position.x = 0.32;
-  var neck = box(0.34, 0.3, 0.3, gold);
-  neck.position.set(0, 0.86, -0.52);
-  var head = box(0.5, 0.44, 0.46, gold);
-  head.position.set(0, 1.02, -0.7);
-  var skull = box(0.42, 0.16, 0.4, gold);
-  skull.position.set(0, 1.22, -0.72);
-  var muzzle = box(0.28, 0.2, 0.3, cream);
-  muzzle.position.set(0, 0.96, -0.95);
-  var nose = box(0.14, 0.1, 0.08, ink);
-  nose.position.set(0, 1, -1.09);
-  var eyeL = box(0.06, 0.07, 0.05, ink);
-  eyeL.position.set(-0.14, 1.08, -0.93);
-  var eyeR = eyeL.clone();
-  eyeR.position.x = 0.14;
-  var earL = box(0.15, 0.34, 0.2, c(coatDark));
-  earL.position.set(-0.3, 0.94, -0.62);
-  earL.rotation.z = 0.12;
-  var earR = box(0.15, 0.34, 0.2, c(coatDark));
-  earR.position.set(0.3, 0.94, -0.62);
-  earR.rotation.z = -0.12;
-  var tailRoot = new Group();
-  tailRoot.position.set(0, 0.86, 0.5);
-  var tail = box(0.15, 0.15, 0.56, gold);
-  tail.position.set(0, 0.1, 0.24);
-  var tailTip = box(0.13, 0.13, 0.2, c(feather));
-  tailTip.position.set(0, 0.14, 0.5);
-  tailRoot.add(tail, tailTip);
-  tailRoot.rotation.x = -0.75;
-  var legs = [];
-  for (const [lx, lz] of [[-0.22, -0.34], [0.22, -0.34], [-0.22, 0.34], [0.22, 0.34]]) {
-    const leg = box(0.16, 0.46, 0.16, gold);
-    leg.position.set(lx, 0.23, lz);
-    const paw = box(0.17, 0.09, 0.22, c(feather));
-    paw.position.set(lx, 0.045, lz - 0.02);
-    legs.push(leg);
-    oscar.add(leg, paw);
-  }
-  oscar.add(body, haunch, chest, featherL, featherR, neck, head, skull, muzzle, nose, eyeL, eyeR, earL, earR, tailRoot);
-  oscar.position.set(wx(LANDMARKS.houseDoor.x), 0, wz(LANDMARKS.houseDoor.y + 4));
-  scene.add(oscar);
-  function lookFor(l) {
-    const build = l.build === "slim" ? "thin" : l.build === "stocky" || l.build === "round" ? "stocky" : "regular";
-    const hairStyle = l.hairStyle === "bald" ? "bald" : l.bun || l.hairStyle === "tied" ? "bun" : l.hairStyle === "curly" || l.hairStyle === "long" ? "crop" : "cap";
-    return {
-      build,
-      shirt: l.shirt,
-      shirtDark: l.shirtDark,
-      skin: l.skin,
-      hair: l.hair,
-      hairStyle,
-      glasses: l.glasses,
-      saree: l.saree,
-      apron: l.apron
-    };
-  }
-  var family = CAST.map((c2) => {
-    const g = buildHuman(lookFor(c2.look), "stand");
-    g.position.set(wx(c2.at.x), 0, wz(c2.at.y));
-    g.rotation.y = Math.PI;
-    scene.add(g);
-    const lines = [];
-    for (const b of c2.beats) {
-      const l = b.line;
-      if (Array.isArray(l)) lines.push(...l);
-      else if (l) lines.push(l);
-    }
-    return {
-      id: c2.id,
-      name: c2.name,
-      x: wx(c2.at.x),
-      z: wz(c2.at.y),
-      group: g,
-      lines,
-      shirt: c2.look.shirt,
-      hours: c2.hours
-    };
-  });
-  function present(m) {
-    if (!m.hours) return true;
-    const h = dayMinutes / 60;
-    return h >= m.hours[0] && h < m.hours[1];
-  }
-  var spots = DIG_SPOTS.map((d) => {
-    const mound = new Mesh(new BoxGeometry(0.6, 0.12, 0.6), mat2(P.soil2));
-    mound.position.set(wx(d.x), 0.06, wz(d.y));
-    mound.receiveShadow = true;
-    scene.add(mound);
-    return { item: d.item, x: wx(d.x), z: wz(d.y), mound, found: false };
-  });
-  function foundCount() {
-    return spots.filter((s) => s.found).length;
-  }
-  var ended = false;
-  var bedX = wx(16.4);
-  var bedZ = wz(9.4);
-  function makePile() {
-    const colours = ["#f2d29a", "#d8d2c4", "#a9855c", "#8a6a4a", "#e0b46a", "#c96a5c"];
-    spots.forEach((sp, i) => {
-      const bit = new Mesh(new BoxGeometry(0.26, 0.26, 0.26), mat2(colours[i % colours.length]));
-      bit.position.set(bedX + (i % 3 - 1) * 0.3, 0.95 + Math.floor(i / 3) * 0.26, bedZ + 0.1);
-      bit.castShadow = true;
-      scene.add(bit);
-    });
-  }
-  var plate = null;
-  var mapOpen = false;
-  function dwellFor(text) {
-    return Math.max(1.2, Math.min(4, 0.6 + text.length * 0.048));
-  }
-  function say(who, text) {
-    plate = { who, text, life: dwellFor(text) };
-  }
-  function tryTalk() {
-    for (const sp of spots) {
-      if (sp.found) continue;
-      if (Math.hypot(sp.x - player.x, sp.z - player.z) < 1.8) {
-        sp.found = true;
-        sp.mound.visible = false;
-        say("OSCAR", "GOT ONE.");
-        return;
-      }
-    }
-    if (foundCount() === spots.length && !ended) {
-      if (Math.hypot(bedX - player.x, bedZ - player.z) < 2.4) {
-        ended = true;
-        makePile();
-        say("OSCAR", "ALL SIX. ON THE BED.");
-        return;
-      }
-    }
-    let best = null;
-    let bestD = 3.2;
-    for (const m of family) {
-      if (!present(m)) continue;
-      const d = Math.hypot(m.x - player.x, m.z - player.z);
-      if (d < bestD) {
-        bestD = d;
-        best = m;
-      }
-    }
-    if (best && best.lines.length > 0) {
-      say(best.name, best.lines[Math.floor(Math.random() * best.lines.length)]);
-    }
-  }
-  var keys = /* @__PURE__ */ new Set();
-  window.addEventListener("keydown", (e) => {
-    keys.add(e.key.toLowerCase());
-    if (e.key.toLowerCase() === "m") {
-      mapOpen = !mapOpen;
-      e.preventDefault();
-      return;
-    }
-    if (e.key === "Escape" && mapOpen) {
-      mapOpen = false;
-      return;
-    }
-    if (mapOpen) return;
-    if (e.key === " " || e.key === "Enter") tryTalk();
-    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(e.key.toLowerCase())) e.preventDefault();
-  });
-  window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
-  var yaw = 0;
-  var dragging = false;
-  var lastX = 0;
-  var mapButton = null;
-  canvas.addEventListener("pointerdown", (e) => {
-    const ix = e.clientX / Math.max(1, window.innerWidth) * internalW;
-    const iy = e.clientY / Math.max(1, window.innerHeight) * internalH;
-    if (mapOpen) {
-      mapOpen = false;
-      return;
-    }
-    if (mapButton && ix > mapButton.x - 3 && ix < mapButton.x + mapButton.w + 3 && iy > mapButton.y - 3 && iy < mapButton.y + mapButton.h + 3) {
-      mapOpen = true;
-      return;
-    }
-    dragging = true;
-    lastX = e.clientX;
-  });
-  canvas.addEventListener("pointerup", () => {
-    dragging = false;
-  });
-  canvas.addEventListener("pointermove", (e) => {
-    if (!dragging) return;
-    yaw -= (e.clientX - lastX) * 6e-3;
-    lastX = e.clientX;
-  });
-  var player = {
-    x: oscar.position.x,
-    z: oscar.position.z,
-    speed: 3.4,
-    face: 0
-  };
-  function blockedAt(x, z) {
-    const r = 0.28;
-    for (const [ox, oz] of [[-r, -r], [r, -r], [-r, r], [r, r]]) {
-      if (isSolid(Math.floor(x + ox + MAP_W / 2), Math.floor(z + oz + MAP_H / 2))) return true;
-    }
-    return false;
-  }
-  var camPos = new Vector3();
-  var camTarget = new Vector3();
-  var desired = new Vector3();
-  var raycaster = new Raycaster();
-  function updateCamera(dt, first) {
-    const pt = { x: player.x + MAP_W / 2, y: player.z + MAP_H / 2 };
-    const room = ROOMS.find((r) => pt.x > r.x0 && pt.x < r.x1 && pt.y > r.y0 && pt.y < r.y1) || null;
-    const indoors = room !== null;
-    const back = indoors ? 3 : 5.1;
-    const up = indoors ? 1.25 : 1.55;
-    camTarget.set(player.x, 0.75, player.z);
-    desired.set(
-      player.x + Math.sin(yaw) * back,
-      0.75 + up,
-      player.z + Math.cos(yaw) * back
-    );
-    raycaster.set(camTarget, desired.clone().sub(camTarget).normalize());
-    raycaster.far = back * 1.6;
-    if (room) {
-      desired.x = Math.max(wx(room.x0) + 0.55, Math.min(wx(room.x1) - 0.55, desired.x));
-      desired.z = Math.max(wz(room.y0) + 0.55, Math.min(wz(room.y1) - 0.55, desired.z));
-      desired.y = Math.max(1, Math.min(WALL_H - 0.35, desired.y));
-      if (first) camPos.copy(desired);
-      camPos.lerp(desired, 1 - Math.exp(-9 * dt));
-      camera.position.copy(camPos);
-      camera.lookAt(camTarget);
-      return;
-    }
-    if (indoors) {
-      if (first) camPos.copy(desired);
-      camPos.lerp(desired, 1 - Math.exp(-9 * dt));
-      camera.position.copy(camPos);
-      camera.lookAt(camTarget);
-      return;
-    }
-    const hits = raycaster.intersectObject(wallMesh, false);
-    if (hits.length > 0) {
-      const d = Math.max(1.7, hits[0].distance - 0.4);
-      desired.copy(camTarget).addScaledVector(raycaster.ray.direction, d);
-    }
-    if (first) camPos.copy(desired);
-    camPos.lerp(desired, 1 - Math.exp(-9 * dt));
-    camera.position.copy(camPos);
-    camera.lookAt(camTarget);
-  }
-  var dayMinutes = DAY_START;
-  function clockText() {
-    const m = Math.floor(dayMinutes) % 1440;
-    const h24 = Math.floor(m / 60);
-    const mm = m % 60;
-    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-    return h12 + ":" + (mm < 10 ? "0" : "") + mm + (h24 < 12 ? " AM" : " PM");
-  }
-  var SUN_LOW = c("#ffb877");
-  var SUN_MID = c("#fff3d6");
-  var NIGHT = c("#4a5878");
-  function updateLight() {
-    const t = dayMinutes / 1440;
-    const angle = (t - 0.25) * Math.PI * 2;
-    const height = Math.sin(angle);
-    const daylight = Math.max(0, Math.min(1, height * 2.2));
-    sun.position.set(
-      player.x + Math.cos(angle) * 26,
-      Math.max(1.5, height * 30),
-      player.z + 14
-    );
-    sun.intensity = 0.38 + daylight * 1.2;
-    sun.color.copy(SUN_LOW).lerp(SUN_MID, Math.max(0, Math.min(1, height * 3)));
-    hemi.intensity = 1.35 + daylight * 0.35;
-    hemi.color.copy(NIGHT).lerp(c("#ffe6bd"), daylight);
-    const skyDay = c(P.grass2);
-    for (const pane of windowPanes) {
-      const warm = 1 - daylight;
-      pane.material.color.copy(c("#8fb6c9")).lerp(c("#ffd79a"), warm);
-    }
-    const morning = c("#f6d7ae");
-    const noon = c("#9ecbe8");
-    const evening = c("#e8b083");
-    const nightTop = c("#16203a");
-    const nightLow = c("#2b3550");
-    const hour = dayMinutes / 60;
-    let top = noon.clone();
-    let low = c("#dceaf2");
-    if (hour < 10) {
-      const k = Math.max(0, Math.min(1, (hour - 5.5) / 4.5));
-      top = nightTop.clone().lerp(noon, k).lerp(morning, (1 - k) * 0.5);
-      low = nightLow.clone().lerp(morning, k);
-    } else if (hour < 16) {
-      top = noon.clone();
-      low = c("#dceaf2");
-    } else if (hour < 19.5) {
-      const k = Math.max(0, Math.min(1, (hour - 16) / 3.5));
-      top = noon.clone().lerp(evening, k);
-      low = c("#dceaf2").clone().lerp(evening, k);
-    } else {
-      const k = Math.max(0, Math.min(1, (hour - 19.5) / 3));
-      top = evening.clone().lerp(nightTop, k);
-      low = evening.clone().lerp(nightLow, k);
-    }
-    skyUniforms.top.value.copy(top);
-    skyUniforms.bottom.value.copy(low);
-    starMat.opacity = Math.max(0, Math.min(1, (hour - 19) / 2.5)) * 0.9;
-    stars.rotation.y = hour * 0.05;
-    const sky = NIGHT.clone().lerp(skyDay, daylight);
-    scene.background.copy(sky);
-    scene.fog.color.copy(low);
-  }
-  function wrap(text, maxW) {
-    const words = text.toUpperCase().split(" ");
-    const rows = [];
-    let row = "";
-    for (const w of words) {
-      const next = row ? row + " " + w : w;
-      if (textWidth(next, 1) > maxW && row) {
-        rows.push(row);
-        row = w;
-      } else {
-        row = next;
-      }
-    }
-    if (row) rows.push(row);
-    return rows;
-  }
-  function drawTightTitle(text, y, color, shadow) {
-    const full = textWidth(text, 1);
-    if (full <= internalW - 6) {
-      drawText(hctx, text, Math.round((internalW - full) / 2), y, color, 1, shadow);
-      return;
-    }
-    const pitch = 5;
-    const tw = text.length * pitch - 1;
-    let x = Math.round((internalW - tw) / 2);
-    for (const ch of text.toUpperCase()) {
-      drawText(hctx, ch, x, y, color, 1, shadow);
-      x += pitch;
-    }
-  }
-  function drawMap() {
-    const w = internalW;
-    const h = internalH;
-    hctx.clearRect(0, 0, w, h);
-    hctx.fillStyle = P.ink;
-    hctx.fillRect(0, 0, w, h);
-    const narrow = w < 170;
-    const dot = Math.max(2, Math.round(w / 90));
-    const pad = narrow ? 2 : 6;
-    const slot = narrow ? 9 : 10;
-    const stripH = 14;
-    const titleH = 9;
-    const legendH = 11;
-    const gap = narrow ? 6 : 8;
-    const underRows = narrow ? 2 : 1;
-    const availW = w - pad * 2;
-    const availH = h - titleH - stripH - underRows * 10 - gap * 2 - 16;
-    const k = Math.min(availW / MAP_W, availH / MAP_H);
-    const mw = Math.max(8, Math.round(MAP_W * k));
-    const mh = Math.max(6, Math.round(MAP_H * k));
-    const blockH = titleH + gap + stripH + gap + mh + gap + underRows * 10;
-    const ox = Math.round((w - mw) / 2);
-    let oy = Math.round((h - blockH) / 2) + titleH + gap + stripH + gap;
-    const detailed = mw >= 120;
-    drawTightTitle(TEXT.map.title, Math.round((h - blockH) / 2), P.paper, "rgba(47,38,32,0.6)");
+    const trunkGeo = new BoxGeometry(0.34, 1.1, 0.34);
+    trunkGeo.translate(0, 0.55, 0);
+    const canopyGeo = mergeGeometries([
+      (() => {
+        const g = new BoxGeometry(1.5, 1.1, 1.5);
+        g.translate(0, 1.6, 0);
+        return g;
+      })(),
+      (() => {
+        const g = new BoxGeometry(1.1, 0.8, 1.1);
+        g.translate(0, 2.35, 0);
+        return g;
+      })()
+    ]);
+    const trunks = new InstancedMesh(trunkGeo, flat("#6b4a30"), TREES.length);
+    const canopies = new InstancedMesh(canopyGeo, flat(P.grassDark), TREES.length);
+    trunks.castShadow = canopies.castShadow = true;
+    canopies.receiveShadow = true;
     {
-      const stripW = spots.length * slot + 4;
-      const sx = Math.round((w - stripW) / 2);
-      const sy = Math.round((h - blockH) / 2) + titleH + gap;
-      hctx.fillStyle = "rgba(251,241,220,0.12)";
-      hctx.fillRect(sx, sy, stripW, stripH);
-      spots.forEach((sp, i) => {
-        const bx2 = sx + 2 + i * slot;
-        const by = sy + 3;
-        if (sp.found) {
-          hctx.fillStyle = P.paper;
-          hctx.fillRect(bx2, by, slot - 3, 8);
-        } else {
-          hctx.fillStyle = "rgba(251,241,220,0.32)";
-          hctx.fillRect(bx2, by, slot - 3, 8);
-          hctx.fillStyle = P.paper;
-          hctx.fillRect(bx2 + 1, by + 3, slot - 5, 2);
-        }
+      const m = new Matrix4();
+      const q = new Quaternion();
+      const s = new Vector3();
+      const v = new Vector3();
+      TREES.forEach(([tx, ty], i) => {
+        const h = 0.85 + i * 37 % 30 / 100;
+        v.set(wx(tx + 0.5), 0, wz(ty + 0.5));
+        q.setFromAxisAngle(new Vector3(0, 1, 0), i * 53 % 8 * 0.785);
+        s.set(h, h, h);
+        m.compose(v, q, s);
+        trunks.setMatrixAt(i, m);
+        canopies.setMatrixAt(i, m);
+        mark(tx, ty);
       });
     }
-    hctx.fillStyle = P.paperEdge;
-    hctx.fillRect(ox - 2, oy - 2, mw + 4, mh + 4);
-    hctx.fillStyle = P.grass1;
-    hctx.fillRect(ox, oy, mw, mh);
-    const X = (tx) => Math.round(ox + tx * k);
-    const Y = (ty) => Math.round(oy + ty * k);
-    const box2 = (x0, y0, x1, y1, col) => {
-      hctx.fillStyle = col;
-      hctx.fillRect(X(x0), Y(y0), Math.max(1, X(x1) - X(x0)), Math.max(1, Y(y1) - Y(y0)));
-    };
-    for (const t of TREES) {
-      const r = Math.max(1, Math.round(k * 0.9));
-      hctx.fillStyle = P.leaf2;
-      hctx.fillRect(X(t[0] + 0.5) - r, Y(t[1] + 0.5) - r, r * 2 + 1, r * 2 + 1);
-    }
-    hctx.strokeStyle = P.path;
-    hctx.lineWidth = Math.max(1, Math.round(k * 1.6));
-    hctx.lineCap = "round";
-    for (const seg of PATHS) {
-      hctx.beginPath();
-      seg.forEach((pt, i) => {
-        if (i === 0) hctx.moveTo(X(pt[0]), Y(pt[1]));
-        else hctx.lineTo(X(pt[0]), Y(pt[1]));
+    scene.add(trunks, canopies);
+    const bushGeo = new BoxGeometry(0.9, 0.6, 0.9);
+    const bushes = new InstancedMesh(bushGeo, flat(P.grass3), BUSHES.length);
+    bushes.castShadow = true;
+    {
+      const m = new Matrix4();
+      const q = new Quaternion();
+      const s = new Vector3();
+      const v = new Vector3();
+      BUSHES.forEach(([tx, ty], i) => {
+        const h = 0.8 + i * 29 % 40 / 100;
+        v.set(wx(tx + 0.5), 0.3 * h, wz(ty + 0.5));
+        q.setFromAxisAngle(new Vector3(0, 1, 0), i * 71 % 8 * 0.785);
+        s.set(h, h, h);
+        m.compose(v, q, s);
+        bushes.setMatrixAt(i, m);
+        mark(tx, ty);
       });
-      hctx.stroke();
     }
-    hctx.lineWidth = 1;
-    hctx.fillStyle = P.water;
-    hctx.beginPath();
-    hctx.ellipse(X(POND.tx), Y(POND.ty), Math.max(2, POND.rx * k), Math.max(1, POND.ry * k), 0, 0, Math.PI * 2);
-    hctx.fill();
-    box2(GARDEN.x0, GARDEN.y0, GARDEN.x1 + 1, GARDEN.y1 + 1, P.leaf3);
-    box2(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.wall);
-    if (detailed) {
-      for (const room of ROOMS) box2(room.x0, room.y0, room.x1, room.y1, P.floor2);
-      for (const room of ROOMS) {
-        hctx.fillStyle = P.wallShade;
-        const x0 = X(room.x0);
-        const y0 = Y(room.y0);
-        const x1 = X(room.x1);
-        const y1 = Y(room.y1);
-        hctx.fillRect(x0, y0, Math.max(1, x1 - x0), 1);
-        hctx.fillRect(x0, y1 - 1, Math.max(1, x1 - x0), 1);
-        hctx.fillRect(x0, y0, 1, Math.max(1, y1 - y0));
-        hctx.fillRect(x1 - 1, y0, 1, Math.max(1, y1 - y0));
+    scene.add(bushes);
+    const roof = new Mesh(
+      new BoxGeometry(HOUSE.x1 - HOUSE.x0 + 1.6, 0.5, HOUSE.y1 - HOUSE.y0 + 1.6),
+      flat(P.roof)
+    );
+    roof.position.set(
+      wx((HOUSE.x0 + HOUSE.x1) / 2 + 0.5),
+      WALL_H + 0.25,
+      wz((HOUSE.y0 + HOUSE.y1) / 2 + 0.5)
+    );
+    roof.castShadow = true;
+    scene.add(roof);
+    const ceiling = new Mesh(
+      new BoxGeometry(HOUSE.x1 - HOUSE.x0, 0.2, HOUSE.y1 - HOUSE.y0),
+      flat("#e6d6b8")
+    );
+    ceiling.position.set(
+      wx((HOUSE.x0 + HOUSE.x1) / 2),
+      WALL_H - 0.1,
+      wz((HOUSE.y0 + HOUSE.y1) / 2)
+    );
+    scene.add(ceiling);
+    const windowPanes = [];
+    {
+      const face = wz(HOUSE.y1) + WALL_T;
+      const doorX = wx((HOUSE.door[0][0] + HOUSE.door[1][0]) / 2 + 1);
+      const step2 = new Mesh(new BoxGeometry(2.8, 0.22, 1), mat2(P.stone));
+      step2.position.set(doorX, 0.11, face + 0.5);
+      step2.receiveShadow = true;
+      scene.add(step2);
+      const door = new Mesh(new BoxGeometry(2, 2.25, 0.14), mat2("#8a5a3c"));
+      door.position.set(doorX, 1.18, face + 0.07);
+      scene.add(door);
+      for (const dx of [-1.06, 1.06]) {
+        const jamb = new Mesh(new BoxGeometry(0.18, 2.5, 0.24), mat2(P.paper));
+        jamb.position.set(doorX + dx, 1.25, face + 0.1);
+        scene.add(jamb);
       }
-    } else {
-      box2(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.floor2);
-      box2(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y0 + 1, P.roof);
+      const lintel = new Mesh(new BoxGeometry(2.5, 0.26, 0.26), mat2(P.paper));
+      lintel.position.set(doorX, 2.55, face + 0.1);
+      scene.add(lintel);
+      const handle = new Mesh(new BoxGeometry(0.1, 0.1, 0.1), mat2("#e8c46a"));
+      handle.position.set(doorX + 0.72, 1.15, face + 0.17);
+      scene.add(handle);
+      for (const [dy, dh] of [[1.65, 0.7], [0.75, 0.7]]) {
+        const panel = new Mesh(new BoxGeometry(1.5, dh, 0.04), mat2("#7a4d33"));
+        panel.position.set(doorX, dy, face + 0.15);
+        scene.add(panel);
+      }
+      const glass = new MeshBasicMaterial({ color: c("#8fb6c9") });
+      for (const tx of [HOUSE.x0 + 3.5, HOUSE.x0 + 7.5, HOUSE.x0 + 16.5, HOUSE.x0 + 20.5]) {
+        const frame = new Mesh(new BoxGeometry(1.9, 1.4, 0.14), mat2(P.paper));
+        frame.position.set(wx(tx), 1.65, face + 0.07);
+        scene.add(frame);
+        const pane = new Mesh(new BoxGeometry(1.55, 1.05, 0.08), glass.clone());
+        pane.position.set(wx(tx), 1.65, face + 0.14);
+        scene.add(pane);
+        windowPanes.push(pane);
+        const barV = new Mesh(new BoxGeometry(0.07, 1.05, 0.1), mat2(P.paper));
+        barV.position.set(wx(tx), 1.65, face + 0.17);
+        scene.add(barV);
+        const barH = new Mesh(new BoxGeometry(1.55, 0.07, 0.1), mat2(P.paper));
+        barH.position.set(wx(tx), 1.65, face + 0.17);
+        scene.add(barH);
+        const sill = new Mesh(new BoxGeometry(2.1, 0.14, 0.34), mat2(P.stone));
+        sill.position.set(wx(tx), 0.94, face + 0.14);
+        scene.add(sill);
+      }
+      const hedgeMat = mat2(P.grassDark);
+      for (let tx = HOUSE.x0 + 1; tx <= HOUSE.x1 - 1; tx++) {
+        if (Math.abs(tx - (doorX + MAP_W / 2)) < 2.2) continue;
+        const leaf = new Mesh(new BoxGeometry(0.95, 0.85, 0.7), hedgeMat);
+        leaf.position.set(wx(tx), 0.42, face + 1.7);
+        leaf.castShadow = true;
+        scene.add(leaf);
+      }
     }
-    const markers = [];
-    const mark2 = (px, py, half) => {
-      markers.push({ x: px - half - 1, y: py - half - 1, w: half * 2 + 3, h: half * 2 + 3 });
+    scene.add(buildProps(wx, wz, (p) => p.kind === "tv" && p.y > 13 && p.y < 24));
+    {
+      const tv = oneProp("tv", wx(20.3), wz(19.6), Math.PI / 2);
+      if (tv) scene.add(tv);
+    }
+    {
+      const skirtMat = mat2(P.wallShade);
+      const pictureMat = mat2("#8a6a4a");
+      const canvasMat = mat2("#7fa7b8");
+      for (const r of ROOMS) {
+        const x0 = wx(r.x0) + WALL_T / 2;
+        const x1 = wx(r.x1) - WALL_T / 2;
+        const z0 = wz(r.y0) + WALL_T / 2;
+        const z1 = wz(r.y1) - WALL_T / 2;
+        for (const [sx, sz, sw, sd] of [
+          [x0, z0, x1 - x0, 0.12],
+          [x0, z1 - 0.12, x1 - x0, 0.12]
+        ]) {
+          const sk = new Mesh(new BoxGeometry(sw, 0.3, sd), skirtMat);
+          sk.position.set(sx + sw / 2, 0.15, sz + sd / 2);
+          scene.add(sk);
+        }
+        for (const sx of [x0, x1 - 0.12]) {
+          const sk = new Mesh(new BoxGeometry(0.12, 0.3, z1 - z0), skirtMat);
+          sk.position.set(sx + 0.06, 0.15, (z0 + z1) / 2);
+          scene.add(sk);
+        }
+      }
+      const rugColour = {
+        blue: "#8aa2c4",
+        red: "#b8767a",
+        green: "#93ab7a",
+        plum: "#a07c9c",
+        sand: "#d8c39a"
+      };
+      for (const r of ROOMS) {
+        if (!r.rug) continue;
+        const rug = new Mesh(
+          new BoxGeometry(r.x1 - r.x0 - 2.4, 0.04, r.y1 - r.y0 - 2.4),
+          mat2(rugColour[r.rug] || "#d8c39a")
+        );
+        rug.position.set(wx((r.x0 + r.x1) / 2), 0.03, wz((r.y0 + r.y1) / 2));
+        rug.receiveShadow = true;
+        scene.add(rug);
+      }
+      const stool = new Mesh(new BoxGeometry(0.7, 0.44, 0.7), mat2(P.floor2));
+      stool.position.set(wx(15.6), 0.22, wz(20.2));
+      scene.add(stool);
+      const lampBase = new Mesh(new BoxGeometry(0.18, 0.5, 0.18), mat2(P.stoneDark));
+      lampBase.position.set(wx(16.4), 0.95, wz(20.4));
+      scene.add(lampBase);
+      const lampShade = new Mesh(new BoxGeometry(0.5, 0.34, 0.5), mat2("#f2d79a"));
+      lampShade.position.set(wx(16.4), 1.35, wz(20.4));
+      scene.add(lampShade);
+      const doormat = new Mesh(new BoxGeometry(1.9, 0.05, 1), mat2("#9a7f5e"));
+      doormat.position.set(wx(17.5), 0.03, wz(22.4));
+      scene.add(doormat);
+      for (const [tx, ty] of [[17.4, 14.1], [24.4, 14.1]]) {
+        const frame = new Mesh(new BoxGeometry(1.1, 0.8, 0.1), pictureMat);
+        frame.position.set(wx(tx), 1.7, wz(ty) + 0.3);
+        scene.add(frame);
+        const art = new Mesh(new BoxGeometry(0.86, 0.58, 0.06), canvasMat);
+        art.position.set(wx(tx), 1.7, wz(ty) + 0.37);
+        scene.add(art);
+      }
+    }
+    const DADU = {
+      build: "stocky",
+      shirt: "#7c6a4f",
+      shirtDark: "#5f5140",
+      skin: "#b98459",
+      hair: "#c9c4bb",
+      hairStyle: "cap"
     };
-    for (const sp of spots) mark2(X(sp.x + MAP_W / 2), Y(sp.z + MAP_H / 2), dot + 1);
-    for (const m of family) if (present(m)) mark2(X(m.x + MAP_W / 2), Y(m.z + MAP_H / 2), m.id === "human" ? dot + 2 : dot - 1);
-    mark2(X(player.x + MAP_W / 2), Y(player.z + MAP_H / 2), dot + 3);
-    if (detailed) {
-      const placed = [];
-      const clash = (r) => placed.some((p) => r.x < p.x + p.w + 2 && r.x + r.w > p.x - 2 && r.y < p.y + p.h + 2 && r.y + r.h > p.y - 2) || markers.some((m) => r.x < m.x + m.w + 1 && r.x + r.w > m.x - 1 && r.y < m.y + m.h + 1 && r.y + r.h > m.y - 1);
-      const name = (text, lx, ly, plate2) => {
-        const tw = textWidth(text, 1);
-        const tries = [
-          [0, 0],
-          [0, 11],
-          [0, -11],
-          [0, 22],
-          [0, -22],
-          [-(tw + 6), 0],
-          [6, 0],
-          [-(tw + 6), 11],
-          [6, 11],
-          [-(tw + 6), -11],
-          [6, -11]
-        ];
-        for (const [dx, dy] of tries) {
-          const px = lx + dx;
-          const py = ly + dy;
-          if (px < ox + 2 || px + tw + 2 > ox + mw - 2) continue;
-          if (py < oy + 2 || py + 9 > oy + mh - 2) continue;
-          if (clash({ x: px - 2, y: py - 1, w: tw + 4, h: 9 })) continue;
-          placed.push({ x: px - 2, y: py - 1, w: tw + 4, h: 9 });
-          if (plate2) {
-            hctx.fillStyle = "rgba(47,38,32,0.6)";
-            hctx.fillRect(px - 2, py - 1, tw + 4, 9);
-            drawText(hctx, text, px, py, P.paper, 1);
-          } else {
-            drawText(hctx, text, px, py, P.paperEdge, 1, "rgba(47,38,32,0.75)");
-          }
+    const dadu = buildHuman(DADU, "sit");
+    {
+      const seatX = 18.3;
+      const seatZ = 19.6;
+      const turn = Math.PI / 2;
+      dadu.position.set(wx(seatX), 0, wz(seatZ));
+      dadu.rotation.y = turn;
+      scene.add(dadu);
+      const chair = buildChair();
+      chair.position.set(wx(seatX), 0, wz(seatZ) - 0.05);
+      chair.rotation.y = turn;
+      scene.add(chair);
+      const remote = new Mesh(new BoxGeometry(0.14, 0.2, 0.1), mat2("#2f2620"));
+      remote.position.set(0.42, 0.95, 0.34);
+      dadu.add(remote);
+    }
+    const gold = c("#e8a63c");
+    const goldDark = c("#c9852b");
+    const cream = c("#f6e3bd");
+    const ink = c("#2f2620");
+    function box(w, h, d, color) {
+      const m = new Mesh(new BoxGeometry(w, h, d), new MeshLambertMaterial({ color }));
+      m.castShadow = true;
+      return m;
+    }
+    const oscar = new Group();
+    const coatDark = "#c9852b";
+    const feather = "#f2d29a";
+    const body = box(0.6, 0.42, 1.02, gold);
+    body.position.set(0, 0.64, 0);
+    const haunch = box(0.66, 0.4, 0.5, gold);
+    haunch.position.set(0, 0.6, 0.34);
+    const chest = box(0.46, 0.36, 0.3, cream);
+    chest.position.set(0, 0.62, -0.5);
+    const featherL = box(0.14, 0.3, 0.36, c(feather));
+    featherL.position.set(-0.32, 0.48, 0.34);
+    const featherR = featherL.clone();
+    featherR.position.x = 0.32;
+    const neck = box(0.34, 0.3, 0.3, gold);
+    neck.position.set(0, 0.86, -0.52);
+    const head = box(0.5, 0.44, 0.46, gold);
+    head.position.set(0, 1.02, -0.7);
+    const skull = box(0.42, 0.16, 0.4, gold);
+    skull.position.set(0, 1.22, -0.72);
+    const muzzle = box(0.28, 0.2, 0.3, cream);
+    muzzle.position.set(0, 0.96, -0.95);
+    const nose = box(0.14, 0.1, 0.08, ink);
+    nose.position.set(0, 1, -1.09);
+    const eyeL = box(0.06, 0.07, 0.05, ink);
+    eyeL.position.set(-0.14, 1.08, -0.93);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.14;
+    const earL = box(0.15, 0.34, 0.2, c(coatDark));
+    earL.position.set(-0.3, 0.94, -0.62);
+    earL.rotation.z = 0.12;
+    const earR = box(0.15, 0.34, 0.2, c(coatDark));
+    earR.position.set(0.3, 0.94, -0.62);
+    earR.rotation.z = -0.12;
+    const tailRoot = new Group();
+    tailRoot.position.set(0, 0.86, 0.5);
+    const tail = box(0.15, 0.15, 0.56, gold);
+    tail.position.set(0, 0.1, 0.24);
+    const tailTip = box(0.13, 0.13, 0.2, c(feather));
+    tailTip.position.set(0, 0.14, 0.5);
+    tailRoot.add(tail, tailTip);
+    tailRoot.rotation.x = -0.75;
+    const legs = [];
+    for (const [lx, lz] of [[-0.22, -0.34], [0.22, -0.34], [-0.22, 0.34], [0.22, 0.34]]) {
+      const leg = box(0.16, 0.46, 0.16, gold);
+      leg.position.set(lx, 0.23, lz);
+      const paw = box(0.17, 0.09, 0.22, c(feather));
+      paw.position.set(lx, 0.045, lz - 0.02);
+      legs.push(leg);
+      oscar.add(leg, paw);
+    }
+    oscar.add(body, haunch, chest, featherL, featherR, neck, head, skull, muzzle, nose, eyeL, eyeR, earL, earR, tailRoot);
+    oscar.position.set(wx(LANDMARKS.houseDoor.x), 0, wz(LANDMARKS.houseDoor.y + 4));
+    scene.add(oscar);
+    function lookFor(l) {
+      const build = l.build === "slim" ? "thin" : l.build === "stocky" || l.build === "round" ? "stocky" : "regular";
+      const hairStyle = l.hairStyle === "bald" ? "bald" : l.bun || l.hairStyle === "tied" ? "bun" : l.hairStyle === "curly" || l.hairStyle === "long" ? "crop" : "cap";
+      return {
+        build,
+        shirt: l.shirt,
+        shirtDark: l.shirtDark,
+        skin: l.skin,
+        hair: l.hair,
+        hairStyle,
+        glasses: l.glasses,
+        saree: l.saree,
+        apron: l.apron
+      };
+    }
+    const family = CAST.map((c2) => {
+      const g = buildHuman(lookFor(c2.look), "stand");
+      g.position.set(wx(c2.at.x), 0, wz(c2.at.y));
+      g.rotation.y = Math.PI;
+      scene.add(g);
+      const lines = [];
+      for (const b of c2.beats) {
+        const l = b.line;
+        if (Array.isArray(l)) lines.push(...l);
+        else if (l) lines.push(l);
+      }
+      return {
+        id: c2.id,
+        name: c2.name,
+        x: wx(c2.at.x),
+        z: wz(c2.at.y),
+        group: g,
+        lines,
+        shirt: c2.look.shirt,
+        hours: c2.hours
+      };
+    });
+    function present(m) {
+      if (!m.hours) return true;
+      const h = dayMinutes / 60;
+      return h >= m.hours[0] && h < m.hours[1];
+    }
+    const spots = DIG_SPOTS.map((d) => {
+      const mound = new Mesh(new BoxGeometry(0.6, 0.12, 0.6), mat2(P.soil2));
+      mound.position.set(wx(d.x), 0.06, wz(d.y));
+      mound.receiveShadow = true;
+      scene.add(mound);
+      return { item: d.item, x: wx(d.x), z: wz(d.y), mound, found: false };
+    });
+    function foundCount() {
+      return spots.filter((s) => s.found).length;
+    }
+    let ended = false;
+    const bedX = wx(16.4);
+    const bedZ = wz(9.4);
+    function makePile() {
+      const colours = ["#f2d29a", "#d8d2c4", "#a9855c", "#8a6a4a", "#e0b46a", "#c96a5c"];
+      spots.forEach((sp, i) => {
+        const bit = new Mesh(new BoxGeometry(0.26, 0.26, 0.26), mat2(colours[i % colours.length]));
+        bit.position.set(bedX + (i % 3 - 1) * 0.3, 0.95 + Math.floor(i / 3) * 0.26, bedZ + 0.1);
+        bit.castShadow = true;
+        scene.add(bit);
+      });
+    }
+    let plate = null;
+    let mapOpen = false;
+    function dwellFor(text) {
+      return Math.max(1.2, Math.min(4, 0.6 + text.length * 0.048));
+    }
+    function say(who, text) {
+      plate = { who, text, life: dwellFor(text) };
+    }
+    function tryTalk() {
+      for (const sp of spots) {
+        if (sp.found) continue;
+        if (Math.hypot(sp.x - player.x, sp.z - player.z) < 1.8) {
+          sp.found = true;
+          sp.mound.visible = false;
+          say("OSCAR", "GOT ONE.");
           return;
         }
-      };
-      name("HOUSE", X(HOUSE.x0), Y(HOUSE.y1 + 1) + 3, true);
-      name("GARDEN", X(GARDEN.x1 + 1) + 2, Y(GARDEN.y0 + 2), true);
-      name("POND", X(POND.tx - 3), Y(POND.ty - POND.ry) - 12, false);
-    }
-    for (const sp of spots) {
-      const px = X(sp.x + MAP_W / 2);
-      const py = Y(sp.z + MAP_H / 2);
-      const s2 = dot + 1;
-      hctx.fillStyle = P.panel;
-      hctx.fillRect(px - s2, py - s2, s2 * 2 + 1, s2 * 2 + 1);
-      if (sp.found) {
-        hctx.fillStyle = P.sparkle;
-        hctx.fillRect(px - s2 + 1, py - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
-      } else {
-        hctx.fillStyle = P.paper;
-        hctx.fillRect(px - s2 + 1, py - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
-        hctx.fillStyle = P.inkSoft;
-        hctx.fillRect(px, py, 1, 1);
+      }
+      if (foundCount() === spots.length && !ended) {
+        if (Math.hypot(bedX - player.x, bedZ - player.z) < 2.4) {
+          ended = true;
+          makePile();
+          say("OSCAR", "ALL SIX. ON THE BED.");
+          return;
+        }
+      }
+      let best = null;
+      let bestD = 3.2;
+      for (const m of family) {
+        if (!present(m)) continue;
+        const d = Math.hypot(m.x - player.x, m.z - player.z);
+        if (d < bestD) {
+          bestD = d;
+          best = m;
+        }
+      }
+      if (best && best.lines.length > 0) {
+        say(best.name, best.lines[Math.floor(Math.random() * best.lines.length)]);
       }
     }
-    for (const m of family) {
-      if (!present(m)) continue;
-      const ax = X(m.x + MAP_W / 2);
-      const ay = Y(m.z + MAP_H / 2);
-      const mine = m.id === "human";
-      const r = mine ? dot + 1 : Math.max(1, dot - 1);
-      hctx.fillStyle = P.panel;
-      hctx.fillRect(ax - r, ay - r, r * 2 + 1, r * 2 + 1);
-      hctx.fillStyle = m.shirt;
-      hctx.fillRect(ax - r + 1, ay - r + 1, r * 2 - 1, r * 2 - 1);
-      if (mine) {
-        hctx.fillStyle = P.paper;
-        hctx.fillRect(ax - r - 2, ay - r - 2, r * 2 + 5, 2);
-        hctx.fillRect(ax - r - 2, ay + r, r * 2 + 5, 2);
-        hctx.fillRect(ax - r - 2, ay - r - 2, 2, r * 2 + 5);
-        hctx.fillRect(ax + r, ay - r - 2, 2, r * 2 + 5);
+    const keys = /* @__PURE__ */ new Set();
+    const onKeyDown = (e) => {
+      keys.add(e.key.toLowerCase());
+      if (e.key.toLowerCase() === "m") {
+        mapOpen = !mapOpen;
+        e.preventDefault();
+        return;
       }
-    }
-    {
-      const hx = X(player.x + MAP_W / 2);
-      const hy = Y(player.z + MAP_H / 2);
-      const hd = dot + 3;
-      hctx.fillStyle = P.panel;
-      hctx.fillRect(hx - hd, hy - hd, hd * 2 + 1, hd * 2 + 1);
-      hctx.fillStyle = Math.sin(performance.now() / 180) > 0 ? P.coatHi : P.fur;
-      hctx.fillRect(hx - hd + 1, hy - hd + 1, hd * 2 - 1, hd * 2 - 1);
-      hctx.fillStyle = P.furDeep;
-      hctx.fillRect(hx - 2, hy - 2, 5, 5);
-      hctx.fillStyle = P.paper;
-      hctx.fillRect(hx - 1, hy - 1, 2, 2);
-    }
-    const legend = TEXT.map.here;
-    const hint = TOUCH2 ? TEXT.map.close : TEXT.map.key + " TO CLOSE";
-    const ring = 7;
-    const legendW = ring + 4 + textWidth(legend, 1);
-    const hintW = textWidth(hint, 1);
-    const rowY = oy + mh + 5;
-    const drawLegend = (lx, ly) => {
-      hctx.fillStyle = P.panel;
-      hctx.fillRect(lx, ly + 1, ring, ring);
-      hctx.fillStyle = P.paper;
-      hctx.fillRect(lx + 1, ly + 2, ring - 2, ring - 2);
-      hctx.fillStyle = P.panel;
-      hctx.fillRect(lx + 2, ly + 3, ring - 4, ring - 4);
-      drawText(hctx, legend, lx + ring + 4, ly, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+      if (e.key === "Escape" && mapOpen) {
+        mapOpen = false;
+        return;
+      }
+      if (mapOpen) return;
+      if (e.key === " " || e.key === "Enter") tryTalk();
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(e.key.toLowerCase())) e.preventDefault();
     };
-    if (narrow) {
-      drawLegend(Math.round((w - legendW) / 2), rowY);
-      drawText(hctx, hint, Math.round((w - hintW) / 2), rowY + 11, P.paperEdge, 1, "rgba(47,38,32,0.6)");
-    } else {
-      drawLegend(ox, rowY);
-      drawText(hctx, hint, ox + mw - hintW, rowY, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+    const onKeyUp = (e) => {
+      keys.delete(e.key.toLowerCase());
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    let yaw = 0;
+    let dragging = false;
+    let lastX = 0;
+    let mapButton = null;
+    const onPointerDown = (e) => {
+      const box2 = canvas.getBoundingClientRect();
+      const ix = (e.clientX - box2.left) / Math.max(1, box2.width) * internalW;
+      const iy = (e.clientY - box2.top) / Math.max(1, box2.height) * internalH;
+      if (mapOpen) {
+        mapOpen = false;
+        return;
+      }
+      if (mapButton && ix > mapButton.x - 3 && ix < mapButton.x + mapButton.w + 3 && iy > mapButton.y - 3 && iy < mapButton.y + mapButton.h + 3) {
+        mapOpen = true;
+        return;
+      }
+      dragging = true;
+      lastX = e.clientX;
+    };
+    const onPointerUp = () => {
+      dragging = false;
+    };
+    const onPointerMove = (e) => {
+      if (!dragging) return;
+      yaw -= (e.clientX - lastX) * 6e-3;
+      lastX = e.clientX;
+    };
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointerup", onPointerUp);
+    canvas.addEventListener("pointercancel", onPointerUp);
+    canvas.addEventListener("pointermove", onPointerMove);
+    const player = {
+      x: oscar.position.x,
+      z: oscar.position.z,
+      speed: 3.4,
+      face: 0
+    };
+    function blockedAt(x, z) {
+      const r = 0.28;
+      for (const [ox, oz] of [[-r, -r], [r, -r], [-r, r], [r, r]]) {
+        if (isSolid(Math.floor(x + ox + MAP_W / 2), Math.floor(z + oz + MAP_H / 2))) return true;
+      }
+      return false;
     }
-  }
-  function drawHud() {
-    hctx.clearRect(0, 0, internalW, internalH);
-    if (mapOpen) {
-      drawMap();
-      return;
+    const camPos = new Vector3();
+    const camTarget = new Vector3();
+    const desired = new Vector3();
+    const raycaster = new Raycaster();
+    function updateCamera(dt, first) {
+      const pt = { x: player.x + MAP_W / 2, y: player.z + MAP_H / 2 };
+      const room = ROOMS.find((r) => pt.x > r.x0 && pt.x < r.x1 && pt.y > r.y0 && pt.y < r.y1) || null;
+      const indoors = room !== null;
+      const back = indoors ? 3 : 5.1;
+      const up = indoors ? 1.25 : 1.55;
+      camTarget.set(player.x, 0.75, player.z);
+      desired.set(
+        player.x + Math.sin(yaw) * back,
+        0.75 + up,
+        player.z + Math.cos(yaw) * back
+      );
+      raycaster.set(camTarget, desired.clone().sub(camTarget).normalize());
+      raycaster.far = back * 1.6;
+      if (room) {
+        desired.x = Math.max(wx(room.x0) + 0.55, Math.min(wx(room.x1) - 0.55, desired.x));
+        desired.z = Math.max(wz(room.y0) + 0.55, Math.min(wz(room.y1) - 0.55, desired.z));
+        desired.y = Math.max(1, Math.min(WALL_H - 0.35, desired.y));
+        if (first) camPos.copy(desired);
+        camPos.lerp(desired, 1 - Math.exp(-9 * dt));
+        camera.position.copy(camPos);
+        camera.lookAt(camTarget);
+        return;
+      }
+      if (indoors) {
+        if (first) camPos.copy(desired);
+        camPos.lerp(desired, 1 - Math.exp(-9 * dt));
+        camera.position.copy(camPos);
+        camera.lookAt(camTarget);
+        return;
+      }
+      const hits = raycaster.intersectObject(wallMesh, false);
+      if (hits.length > 0) {
+        const d = Math.max(1.7, hits[0].distance - 0.4);
+        desired.copy(camTarget).addScaledVector(raycaster.ray.direction, d);
+      }
+      if (first) camPos.copy(desired);
+      camPos.lerp(desired, 1 - Math.exp(-9 * dt));
+      camera.position.copy(camPos);
+      camera.lookAt(camTarget);
     }
-    {
-      const slot = 10;
-      const stripW = spots.length * slot + 4;
+    let dayMinutes = DAY_START;
+    function clockText() {
+      const m = Math.floor(dayMinutes) % 1440;
+      const h24 = Math.floor(m / 60);
+      const mm = m % 60;
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      return h12 + ":" + (mm < 10 ? "0" : "") + mm + (h24 < 12 ? " AM" : " PM");
+    }
+    const SUN_LOW = c("#ffb877");
+    const SUN_MID = c("#fff3d6");
+    const NIGHT = c("#4a5878");
+    function updateLight() {
+      const t = dayMinutes / 1440;
+      const angle = (t - 0.25) * Math.PI * 2;
+      const height = Math.sin(angle);
+      const daylight = Math.max(0, Math.min(1, height * 2.2));
+      sun.position.set(
+        player.x + Math.cos(angle) * 26,
+        Math.max(1.5, height * 30),
+        player.z + 14
+      );
+      sun.intensity = 0.38 + daylight * 1.2;
+      sun.color.copy(SUN_LOW).lerp(SUN_MID, Math.max(0, Math.min(1, height * 3)));
+      hemi.intensity = 1.35 + daylight * 0.35;
+      hemi.color.copy(NIGHT).lerp(c("#ffe6bd"), daylight);
+      const skyDay = c(P.grass2);
+      for (const pane of windowPanes) {
+        const warm = 1 - daylight;
+        pane.material.color.copy(c("#8fb6c9")).lerp(c("#ffd79a"), warm);
+      }
+      const morning = c("#f6d7ae");
+      const noon = c("#9ecbe8");
+      const evening = c("#e8b083");
+      const nightTop = c("#16203a");
+      const nightLow = c("#2b3550");
+      const hour = dayMinutes / 60;
+      let top = noon.clone();
+      let low = c("#dceaf2");
+      if (hour < 10) {
+        const k = Math.max(0, Math.min(1, (hour - 5.5) / 4.5));
+        top = nightTop.clone().lerp(noon, k).lerp(morning, (1 - k) * 0.5);
+        low = nightLow.clone().lerp(morning, k);
+      } else if (hour < 16) {
+        top = noon.clone();
+        low = c("#dceaf2");
+      } else if (hour < 19.5) {
+        const k = Math.max(0, Math.min(1, (hour - 16) / 3.5));
+        top = noon.clone().lerp(evening, k);
+        low = c("#dceaf2").clone().lerp(evening, k);
+      } else {
+        const k = Math.max(0, Math.min(1, (hour - 19.5) / 3));
+        top = evening.clone().lerp(nightTop, k);
+        low = evening.clone().lerp(nightLow, k);
+      }
+      skyUniforms.top.value.copy(top);
+      skyUniforms.bottom.value.copy(low);
+      starMat.opacity = Math.max(0, Math.min(1, (hour - 19) / 2.5)) * 0.9;
+      stars.rotation.y = hour * 0.05;
+      const sky = NIGHT.clone().lerp(skyDay, daylight);
+      scene.background.copy(sky);
+      scene.fog.color.copy(low);
+    }
+    function wrap(text, maxW) {
+      const words = text.toUpperCase().split(" ");
+      const rows = [];
+      let row = "";
+      for (const w of words) {
+        const next = row ? row + " " + w : w;
+        if (textWidth(next, 1) > maxW && row) {
+          rows.push(row);
+          row = w;
+        } else {
+          row = next;
+        }
+      }
+      if (row) rows.push(row);
+      return rows;
+    }
+    function drawTightTitle(text, y, color, shadow) {
+      const full = textWidth(text, 1);
+      if (full <= internalW - 6) {
+        drawText(hctx, text, Math.round((internalW - full) / 2), y, color, 1, shadow);
+        return;
+      }
+      const pitch = 5;
+      const tw = text.length * pitch - 1;
+      let x = Math.round((internalW - tw) / 2);
+      for (const ch of text.toUpperCase()) {
+        drawText(hctx, ch, x, y, color, 1, shadow);
+        x += pitch;
+      }
+    }
+    function drawMap() {
+      const w = internalW;
+      const h = internalH;
+      hctx.clearRect(0, 0, w, h);
+      hctx.fillStyle = P.ink;
+      hctx.fillRect(0, 0, w, h);
+      const narrow = w < 170;
+      const dot = Math.max(2, Math.round(w / 90));
+      const pad = narrow ? 2 : 6;
+      const slot = narrow ? 9 : 10;
+      const stripH = 14;
+      const titleH = 9;
+      const legendH = 11;
+      const gap = narrow ? 6 : 8;
+      const underRows = narrow ? 2 : 1;
+      const availW = w - pad * 2;
+      const availH = h - titleH - stripH - underRows * 10 - gap * 2 - 16;
+      const k = Math.min(availW / MAP_W, availH / MAP_H);
+      const mw = Math.max(8, Math.round(MAP_W * k));
+      const mh = Math.max(6, Math.round(MAP_H * k));
+      const blockH = titleH + gap + stripH + gap + mh + gap + underRows * 10;
+      const ox = Math.round((w - mw) / 2);
+      let oy = Math.round((h - blockH) / 2) + titleH + gap + stripH + gap;
+      const detailed = mw >= 120;
+      drawTightTitle(TEXT.map.title, Math.round((h - blockH) / 2), P.paper, "rgba(47,38,32,0.6)");
+      {
+        const stripW = spots.length * slot + 4;
+        const sx = Math.round((w - stripW) / 2);
+        const sy = Math.round((h - blockH) / 2) + titleH + gap;
+        hctx.fillStyle = "rgba(251,241,220,0.12)";
+        hctx.fillRect(sx, sy, stripW, stripH);
+        spots.forEach((sp, i) => {
+          const bx2 = sx + 2 + i * slot;
+          const by = sy + 3;
+          if (sp.found) {
+            hctx.fillStyle = P.paper;
+            hctx.fillRect(bx2, by, slot - 3, 8);
+          } else {
+            hctx.fillStyle = "rgba(251,241,220,0.32)";
+            hctx.fillRect(bx2, by, slot - 3, 8);
+            hctx.fillStyle = P.paper;
+            hctx.fillRect(bx2 + 1, by + 3, slot - 5, 2);
+          }
+        });
+      }
+      hctx.fillStyle = P.paperEdge;
+      hctx.fillRect(ox - 2, oy - 2, mw + 4, mh + 4);
+      hctx.fillStyle = P.grass1;
+      hctx.fillRect(ox, oy, mw, mh);
+      const X = (tx) => Math.round(ox + tx * k);
+      const Y = (ty) => Math.round(oy + ty * k);
+      const box2 = (x0, y0, x1, y1, col) => {
+        hctx.fillStyle = col;
+        hctx.fillRect(X(x0), Y(y0), Math.max(1, X(x1) - X(x0)), Math.max(1, Y(y1) - Y(y0)));
+      };
+      for (const t of TREES) {
+        const r = Math.max(1, Math.round(k * 0.9));
+        hctx.fillStyle = P.leaf2;
+        hctx.fillRect(X(t[0] + 0.5) - r, Y(t[1] + 0.5) - r, r * 2 + 1, r * 2 + 1);
+      }
+      hctx.strokeStyle = P.path;
+      hctx.lineWidth = Math.max(1, Math.round(k * 1.6));
+      hctx.lineCap = "round";
+      for (const seg of PATHS) {
+        hctx.beginPath();
+        seg.forEach((pt, i) => {
+          if (i === 0) hctx.moveTo(X(pt[0]), Y(pt[1]));
+          else hctx.lineTo(X(pt[0]), Y(pt[1]));
+        });
+        hctx.stroke();
+      }
+      hctx.lineWidth = 1;
+      hctx.fillStyle = P.water;
+      hctx.beginPath();
+      hctx.ellipse(X(POND.tx), Y(POND.ty), Math.max(2, POND.rx * k), Math.max(1, POND.ry * k), 0, 0, Math.PI * 2);
+      hctx.fill();
+      box2(GARDEN.x0, GARDEN.y0, GARDEN.x1 + 1, GARDEN.y1 + 1, P.leaf3);
+      box2(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.wall);
+      if (detailed) {
+        for (const room of ROOMS) box2(room.x0, room.y0, room.x1, room.y1, P.floor2);
+        for (const room of ROOMS) {
+          hctx.fillStyle = P.wallShade;
+          const x0 = X(room.x0);
+          const y0 = Y(room.y0);
+          const x1 = X(room.x1);
+          const y1 = Y(room.y1);
+          hctx.fillRect(x0, y0, Math.max(1, x1 - x0), 1);
+          hctx.fillRect(x0, y1 - 1, Math.max(1, x1 - x0), 1);
+          hctx.fillRect(x0, y0, 1, Math.max(1, y1 - y0));
+          hctx.fillRect(x1 - 1, y0, 1, Math.max(1, y1 - y0));
+        }
+      } else {
+        box2(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.floor2);
+        box2(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y0 + 1, P.roof);
+      }
+      const markers = [];
+      const mark2 = (px, py, half) => {
+        markers.push({ x: px - half - 1, y: py - half - 1, w: half * 2 + 3, h: half * 2 + 3 });
+      };
+      for (const sp of spots) mark2(X(sp.x + MAP_W / 2), Y(sp.z + MAP_H / 2), dot + 1);
+      for (const m of family) if (present(m)) mark2(X(m.x + MAP_W / 2), Y(m.z + MAP_H / 2), m.id === "human" ? dot + 2 : dot - 1);
+      mark2(X(player.x + MAP_W / 2), Y(player.z + MAP_H / 2), dot + 3);
+      if (detailed) {
+        const placed = [];
+        const clash = (r) => placed.some((p) => r.x < p.x + p.w + 2 && r.x + r.w > p.x - 2 && r.y < p.y + p.h + 2 && r.y + r.h > p.y - 2) || markers.some((m) => r.x < m.x + m.w + 1 && r.x + r.w > m.x - 1 && r.y < m.y + m.h + 1 && r.y + r.h > m.y - 1);
+        const name = (text, lx, ly, plate2) => {
+          const tw = textWidth(text, 1);
+          const tries = [
+            [0, 0],
+            [0, 11],
+            [0, -11],
+            [0, 22],
+            [0, -22],
+            [-(tw + 6), 0],
+            [6, 0],
+            [-(tw + 6), 11],
+            [6, 11],
+            [-(tw + 6), -11],
+            [6, -11]
+          ];
+          for (const [dx, dy] of tries) {
+            const px = lx + dx;
+            const py = ly + dy;
+            if (px < ox + 2 || px + tw + 2 > ox + mw - 2) continue;
+            if (py < oy + 2 || py + 9 > oy + mh - 2) continue;
+            if (clash({ x: px - 2, y: py - 1, w: tw + 4, h: 9 })) continue;
+            placed.push({ x: px - 2, y: py - 1, w: tw + 4, h: 9 });
+            if (plate2) {
+              hctx.fillStyle = "rgba(47,38,32,0.6)";
+              hctx.fillRect(px - 2, py - 1, tw + 4, 9);
+              drawText(hctx, text, px, py, P.paper, 1);
+            } else {
+              drawText(hctx, text, px, py, P.paperEdge, 1, "rgba(47,38,32,0.75)");
+            }
+            return;
+          }
+        };
+        name("HOUSE", X(HOUSE.x0), Y(HOUSE.y1 + 1) + 3, true);
+        name("GARDEN", X(GARDEN.x1 + 1) + 2, Y(GARDEN.y0 + 2), true);
+        name("POND", X(POND.tx - 3), Y(POND.ty - POND.ry) - 12, false);
+      }
+      for (const sp of spots) {
+        const px = X(sp.x + MAP_W / 2);
+        const py = Y(sp.z + MAP_H / 2);
+        const s2 = dot + 1;
+        hctx.fillStyle = P.panel;
+        hctx.fillRect(px - s2, py - s2, s2 * 2 + 1, s2 * 2 + 1);
+        if (sp.found) {
+          hctx.fillStyle = P.sparkle;
+          hctx.fillRect(px - s2 + 1, py - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
+        } else {
+          hctx.fillStyle = P.paper;
+          hctx.fillRect(px - s2 + 1, py - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
+          hctx.fillStyle = P.inkSoft;
+          hctx.fillRect(px, py, 1, 1);
+        }
+      }
+      for (const m of family) {
+        if (!present(m)) continue;
+        const ax = X(m.x + MAP_W / 2);
+        const ay = Y(m.z + MAP_H / 2);
+        const mine = m.id === "human";
+        const r = mine ? dot + 1 : Math.max(1, dot - 1);
+        hctx.fillStyle = P.panel;
+        hctx.fillRect(ax - r, ay - r, r * 2 + 1, r * 2 + 1);
+        hctx.fillStyle = m.shirt;
+        hctx.fillRect(ax - r + 1, ay - r + 1, r * 2 - 1, r * 2 - 1);
+        if (mine) {
+          hctx.fillStyle = P.paper;
+          hctx.fillRect(ax - r - 2, ay - r - 2, r * 2 + 5, 2);
+          hctx.fillRect(ax - r - 2, ay + r, r * 2 + 5, 2);
+          hctx.fillRect(ax - r - 2, ay - r - 2, 2, r * 2 + 5);
+          hctx.fillRect(ax + r, ay - r - 2, 2, r * 2 + 5);
+        }
+      }
+      {
+        const hx = X(player.x + MAP_W / 2);
+        const hy = Y(player.z + MAP_H / 2);
+        const hd = dot + 3;
+        hctx.fillStyle = P.panel;
+        hctx.fillRect(hx - hd, hy - hd, hd * 2 + 1, hd * 2 + 1);
+        hctx.fillStyle = Math.sin(performance.now() / 180) > 0 ? P.coatHi : P.fur;
+        hctx.fillRect(hx - hd + 1, hy - hd + 1, hd * 2 - 1, hd * 2 - 1);
+        hctx.fillStyle = P.furDeep;
+        hctx.fillRect(hx - 2, hy - 2, 5, 5);
+        hctx.fillStyle = P.paper;
+        hctx.fillRect(hx - 1, hy - 1, 2, 2);
+      }
+      const legend = TEXT.map.here;
+      const hint = TOUCH2 ? TEXT.map.close : TEXT.map.key + " TO CLOSE";
+      const ring = 7;
+      const legendW = ring + 4 + textWidth(legend, 1);
+      const hintW = textWidth(hint, 1);
+      const rowY = oy + mh + 5;
+      const drawLegend = (lx, ly) => {
+        hctx.fillStyle = P.panel;
+        hctx.fillRect(lx, ly + 1, ring, ring);
+        hctx.fillStyle = P.paper;
+        hctx.fillRect(lx + 1, ly + 2, ring - 2, ring - 2);
+        hctx.fillStyle = P.panel;
+        hctx.fillRect(lx + 2, ly + 3, ring - 4, ring - 4);
+        drawText(hctx, legend, lx + ring + 4, ly, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+      };
+      if (narrow) {
+        drawLegend(Math.round((w - legendW) / 2), rowY);
+        drawText(hctx, hint, Math.round((w - hintW) / 2), rowY + 11, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+      } else {
+        drawLegend(ox, rowY);
+        drawText(hctx, hint, ox + mw - hintW, rowY, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+      }
+    }
+    function drawHud() {
+      hctx.clearRect(0, 0, internalW, internalH);
+      if (mapOpen) {
+        drawMap();
+        return;
+      }
+      {
+        const slot = 10;
+        const stripW = spots.length * slot + 4;
+        hctx.fillStyle = "rgba(24,17,12,0.55)";
+        hctx.fillRect(3, 3, stripW, 14);
+        spots.forEach((sp, i) => {
+          hctx.fillStyle = sp.found ? P.paper : "rgba(251,241,220,0.25)";
+          hctx.fillRect(6 + i * slot, 6, slot - 3, 8);
+        });
+      }
+      if (ended) {
+        const line = "THAT WAS A GOOD DAY";
+        const sub = "SIX LITTLE THINGS. ONE PILE.";
+        const sc = textWidth(line, 2) <= internalW - 10 ? 2 : 1;
+        const headRows = wrap(line, internalW - 12);
+        const subRows = wrap(sub, internalW - 12);
+        const bandH = headRows.length * (7 * sc + 3) + subRows.length * 9 + 8;
+        const top = Math.round(internalH / 2 - bandH / 2);
+        hctx.fillStyle = "rgba(24,17,12,0.72)";
+        hctx.fillRect(0, top, internalW, bandH);
+        let y2 = top + 5;
+        for (const row of headRows) {
+          drawText(hctx, row, Math.round((internalW - textWidth(row, sc)) / 2), y2, P.paper, sc);
+          y2 += 7 * sc + 3;
+        }
+        for (const row of subRows) {
+          drawText(hctx, row, Math.round((internalW - textWidth(row, 1)) / 2), y2, P.paperEdge, 1);
+          y2 += 9;
+        }
+      }
+      if (plate) {
+        const padX = 5;
+        const bandW = internalW - 12;
+        const nameW = textWidth(plate.who, 1) + 4;
+        const words = wrap(plate.text, bandW - padX * 2);
+        const boxH = 6 + words.length * 9 + 3;
+        const bx2 = 6;
+        const by = internalH - boxH - 5;
+        hctx.globalAlpha = Math.min(1, plate.life / 0.35);
+        hctx.fillStyle = "rgba(24,17,12,0.72)";
+        hctx.fillRect(bx2 - 2, by - 2, bandW + 4, boxH + 4);
+        hctx.fillStyle = P.paper;
+        hctx.fillRect(bx2, by, nameW, 9);
+        drawText(hctx, plate.who, bx2 + 2, by + 1, P.ink, 1);
+        words.forEach((w2, i) => drawText(hctx, w2, bx2 + padX, by + 12 + i * 9, P.paper, 1));
+        hctx.globalAlpha = 1;
+      }
+      const mbW = 18;
+      const mbH = 16;
+      mapButton = { x: internalW - mbW - 4, y: 3, w: mbW, h: mbH };
       hctx.fillStyle = "rgba(24,17,12,0.55)";
-      hctx.fillRect(3, 3, stripW, 14);
-      spots.forEach((sp, i) => {
-        hctx.fillStyle = sp.found ? P.paper : "rgba(251,241,220,0.25)";
-        hctx.fillRect(6 + i * slot, 6, slot - 3, 8);
-      });
+      hctx.fillRect(mapButton.x, mapButton.y, mbW, mbH);
+      hctx.fillStyle = P.paperEdge;
+      hctx.fillRect(mapButton.x + 2, mapButton.y + 3, 14, 10);
+      hctx.fillStyle = P.inkSoft;
+      hctx.fillRect(mapButton.x + 8, mapButton.y + 3, 1, 10);
+      hctx.fillStyle = P.leaf3;
+      hctx.fillRect(mapButton.x + 4, mapButton.y + 6, 3, 3);
+      hctx.fillStyle = P.water;
+      hctx.fillRect(mapButton.x + 10, mapButton.y + 8, 4, 3);
+      const label = clockText();
+      const w = textWidth(label, 1);
+      const x = internalW - w - 4;
+      const y = mapButton.y + mbH + 4;
+      hctx.fillStyle = "rgba(24,17,12,0.55)";
+      hctx.fillRect(x - 3, y - 2, w + 6, 11);
+      drawText(hctx, label, x, y, P.paper);
     }
-    if (ended) {
-      const line = "THAT WAS A GOOD DAY";
-      const sub = "SIX LITTLE THINGS. ONE PILE.";
-      const sc = textWidth(line, 2) <= internalW - 10 ? 2 : 1;
-      const headRows = wrap(line, internalW - 12);
-      const subRows = wrap(sub, internalW - 12);
-      const bandH = headRows.length * (7 * sc + 3) + subRows.length * 9 + 8;
-      const top = Math.round(internalH / 2 - bandH / 2);
-      hctx.fillStyle = "rgba(24,17,12,0.72)";
-      hctx.fillRect(0, top, internalW, bandH);
-      let y2 = top + 5;
-      for (const row of headRows) {
-        drawText(hctx, row, Math.round((internalW - textWidth(row, sc)) / 2), y2, P.paper, sc);
-        y2 += 7 * sc + 3;
+    const clock = new Clock();
+    let started = false;
+    let running = true;
+    let raf = 0;
+    function step() {
+      if (!running) return;
+      const dt = Math.min(0.05, clock.getDelta());
+      let fwd = 0;
+      let strafe = 0;
+      if (mapOpen) keys.clear();
+      if (keys.has("w") || keys.has("arrowup")) fwd += 1;
+      if (keys.has("s") || keys.has("arrowdown")) fwd -= 1;
+      if (keys.has("a") || keys.has("arrowleft")) strafe -= 1;
+      if (keys.has("d") || keys.has("arrowright")) strafe += 1;
+      if (fwd !== 0 || strafe !== 0) {
+        const len = Math.hypot(fwd, strafe);
+        const dirX = (Math.sin(yaw) * -fwd + Math.cos(yaw) * strafe) / len;
+        const dirZ = (Math.cos(yaw) * -fwd - Math.sin(yaw) * strafe) / len;
+        const nx = player.x + dirX * player.speed * dt;
+        const nz = player.z + dirZ * player.speed * dt;
+        if (!blockedAt(nx, player.z)) player.x = nx;
+        if (!blockedAt(player.x, nz)) player.z = nz;
+        player.face = Math.atan2(dirX, dirZ) + Math.PI;
+        oscar.position.x = player.x;
+        oscar.position.z = player.z;
+        const w = performance.now() / 1e3 * 9;
+        legs.forEach((leg, i) => {
+          leg.rotation.x = Math.sin(w + (i % 2 === 0 ? 0 : Math.PI)) * 0.5;
+        });
+        body.position.y = 0.62 + Math.abs(Math.sin(w * 2)) * 0.03;
+      } else {
+        legs.forEach((leg) => {
+          leg.rotation.x *= 0.85;
+        });
+        body.position.y = 0.64 + Math.sin(performance.now() / 700) * 0.012;
+        haunch.position.y = 0.6 + Math.sin(performance.now() / 700) * 0.012;
       }
-      for (const row of subRows) {
-        drawText(hctx, row, Math.round((internalW - textWidth(row, 1)) / 2), y2, P.paperEdge, 1);
-        y2 += 9;
+      const wag = Math.sin(performance.now() / (fwd !== 0 || strafe !== 0 ? 90 : 190));
+      tailRoot.rotation.z = wag * 0.5;
+      tailRoot.rotation.x = -0.75 + Math.sin(performance.now() / 400) * 0.08;
+      earL.rotation.x = Math.sin(performance.now() / 300) * 0.08;
+      earR.rotation.x = Math.sin(performance.now() / 300 + 1) * 0.08;
+      let diff = player.face - oscar.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      oscar.rotation.y += diff * Math.min(1, dt * 12);
+      const inside = player.x + MAP_W / 2 > HOUSE.x0 && player.x + MAP_W / 2 < HOUSE.x1 && player.z + MAP_H / 2 > HOUSE.y0 && player.z + MAP_H / 2 < HOUSE.y1;
+      const camInHouse = camPos.x + MAP_W / 2 > HOUSE.x0 - 2 && camPos.x + MAP_W / 2 < HOUSE.x1 + 2 && camPos.z + MAP_H / 2 > HOUSE.y0 - 2 && camPos.z + MAP_H / 2 < HOUSE.y1 + 2;
+      roof.visible = !inside && !camInHouse;
+      ceiling.visible = inside || camInHouse;
+      sun.position.set(player.x - 14, 20, player.z + 10);
+      sun.target.position.set(player.x, 0, player.z);
+      sun.target.updateMatrixWorld();
+      dayMinutes = (dayMinutes + dt * MINUTES_PER_SECOND) % 1440;
+      updateLight();
+      for (const m of family) m.group.visible = present(m);
+      if (plate) {
+        plate.life -= dt;
+        if (plate.life <= 0) plate = null;
       }
+      skyDome.position.copy(camera.position);
+      stars.position.copy(camera.position);
+      updateCamera(dt, !started);
+      started = true;
+      renderer.render(scene, camera);
+      drawHud();
+      raf = requestAnimationFrame(step);
     }
-    if (plate) {
-      const padX = 5;
-      const bandW = internalW - 12;
-      const nameW = textWidth(plate.who, 1) + 4;
-      const words = wrap(plate.text, bandW - padX * 2);
-      const boxH = 6 + words.length * 9 + 3;
-      const bx2 = 6;
-      const by = internalH - boxH - 5;
-      hctx.globalAlpha = Math.min(1, plate.life / 0.35);
-      hctx.fillStyle = "rgba(24,17,12,0.72)";
-      hctx.fillRect(bx2 - 2, by - 2, bandW + 4, boxH + 4);
-      hctx.fillStyle = P.paper;
-      hctx.fillRect(bx2, by, nameW, 9);
-      drawText(hctx, plate.who, bx2 + 2, by + 1, P.ink, 1);
-      words.forEach((w2, i) => drawText(hctx, w2, bx2 + padX, by + 12 + i * 9, P.paper, 1));
-      hctx.globalAlpha = 1;
-    }
-    const mbW = 18;
-    const mbH = 16;
-    mapButton = { x: internalW - mbW - 4, y: 3, w: mbW, h: mbH };
-    hctx.fillStyle = "rgba(24,17,12,0.55)";
-    hctx.fillRect(mapButton.x, mapButton.y, mbW, mbH);
-    hctx.fillStyle = P.paperEdge;
-    hctx.fillRect(mapButton.x + 2, mapButton.y + 3, 14, 10);
-    hctx.fillStyle = P.inkSoft;
-    hctx.fillRect(mapButton.x + 8, mapButton.y + 3, 1, 10);
-    hctx.fillStyle = P.leaf3;
-    hctx.fillRect(mapButton.x + 4, mapButton.y + 6, 3, 3);
-    hctx.fillStyle = P.water;
-    hctx.fillRect(mapButton.x + 10, mapButton.y + 8, 4, 3);
-    const label = clockText();
-    const w = textWidth(label, 1);
-    const x = internalW - w - 4;
-    const y = mapButton.y + mbH + 4;
-    hctx.fillStyle = "rgba(24,17,12,0.55)";
-    hctx.fillRect(x - 3, y - 2, w + 6, 11);
-    drawText(hctx, label, x, y, P.paper);
+    resize();
+    raf = requestAnimationFrame(step);
+    window.addEventListener("resize", onResize);
+    const ro = new ResizeObserver(() => resize());
+    ro.observe(host);
+    window.__oscar3d = {
+      state: () => ({
+        x: player.x,
+        z: player.z,
+        yaw,
+        internal: [internalW, internalH],
+        cam: [camera.position.x, camera.position.y, camera.position.z],
+        roof: roof.visible,
+        clock: clockText(),
+        dayMinutes,
+        plate: plate ? plate.who + ": " + plate.text : null,
+        found: foundCount(),
+        ended,
+        family: family.map((m) => ({ name: m.name, visible: m.group.visible }))
+      }),
+      talk: () => tryTalk(),
+      map: () => mapOpen,
+      toggleMap: () => {
+        mapOpen = !mapOpen;
+      },
+      setClock: (m) => {
+        dayMinutes = m;
+      },
+      teleport: (x, z) => {
+        player.x = x;
+        player.z = z;
+      },
+      look: (y) => {
+        yaw = y;
+      }
+    };
+    return {
+      destroy: () => {
+        running = false;
+        cancelAnimationFrame(raf);
+        window.removeEventListener("resize", onResize);
+        ro.disconnect();
+        window.removeEventListener("keydown", onKeyDown);
+        window.removeEventListener("keyup", onKeyUp);
+        canvas.removeEventListener("pointerdown", onPointerDown);
+        canvas.removeEventListener("pointerup", onPointerUp);
+        canvas.removeEventListener("pointercancel", onPointerUp);
+        canvas.removeEventListener("pointermove", onPointerMove);
+        delete window.__oscar3d;
+        renderer.dispose();
+        canvas.remove();
+        hud.remove();
+      }
+    };
   }
-  var clock = new Clock();
-  var started = false;
-  function step() {
-    const dt = Math.min(0.05, clock.getDelta());
-    let fwd = 0;
-    let strafe = 0;
-    if (mapOpen) keys.clear();
-    if (keys.has("w") || keys.has("arrowup")) fwd += 1;
-    if (keys.has("s") || keys.has("arrowdown")) fwd -= 1;
-    if (keys.has("a") || keys.has("arrowleft")) strafe -= 1;
-    if (keys.has("d") || keys.has("arrowright")) strafe += 1;
-    if (fwd !== 0 || strafe !== 0) {
-      const len = Math.hypot(fwd, strafe);
-      const dirX = (Math.sin(yaw) * -fwd + Math.cos(yaw) * strafe) / len;
-      const dirZ = (Math.cos(yaw) * -fwd - Math.sin(yaw) * strafe) / len;
-      const nx = player.x + dirX * player.speed * dt;
-      const nz = player.z + dirZ * player.speed * dt;
-      if (!blockedAt(nx, player.z)) player.x = nx;
-      if (!blockedAt(player.x, nz)) player.z = nz;
-      player.face = Math.atan2(dirX, dirZ) + Math.PI;
-      oscar.position.x = player.x;
-      oscar.position.z = player.z;
-      const w = performance.now() / 1e3 * 9;
-      legs.forEach((leg, i) => {
-        leg.rotation.x = Math.sin(w + (i % 2 === 0 ? 0 : Math.PI)) * 0.5;
-      });
-      body.position.y = 0.62 + Math.abs(Math.sin(w * 2)) * 0.03;
-    } else {
-      legs.forEach((leg) => {
-        leg.rotation.x *= 0.85;
-      });
-      body.position.y = 0.64 + Math.sin(performance.now() / 700) * 0.012;
-      haunch.position.y = 0.6 + Math.sin(performance.now() / 700) * 0.012;
-    }
-    const wag = Math.sin(performance.now() / (fwd !== 0 || strafe !== 0 ? 90 : 190));
-    tailRoot.rotation.z = wag * 0.5;
-    tailRoot.rotation.x = -0.75 + Math.sin(performance.now() / 400) * 0.08;
-    earL.rotation.x = Math.sin(performance.now() / 300) * 0.08;
-    earR.rotation.x = Math.sin(performance.now() / 300 + 1) * 0.08;
-    let diff = player.face - oscar.rotation.y;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    oscar.rotation.y += diff * Math.min(1, dt * 12);
-    const inside = player.x + MAP_W / 2 > HOUSE.x0 && player.x + MAP_W / 2 < HOUSE.x1 && player.z + MAP_H / 2 > HOUSE.y0 && player.z + MAP_H / 2 < HOUSE.y1;
-    const camInHouse = camPos.x + MAP_W / 2 > HOUSE.x0 - 2 && camPos.x + MAP_W / 2 < HOUSE.x1 + 2 && camPos.z + MAP_H / 2 > HOUSE.y0 - 2 && camPos.z + MAP_H / 2 < HOUSE.y1 + 2;
-    roof.visible = !inside && !camInHouse;
-    ceiling.visible = inside || camInHouse;
-    sun.position.set(player.x - 14, 20, player.z + 10);
-    sun.target.position.set(player.x, 0, player.z);
-    sun.target.updateMatrixWorld();
-    dayMinutes = (dayMinutes + dt * MINUTES_PER_SECOND) % 1440;
-    updateLight();
-    for (const m of family) m.group.visible = present(m);
-    if (plate) {
-      plate.life -= dt;
-      if (plate.life <= 0) plate = null;
-    }
-    skyDome.position.copy(camera.position);
-    stars.position.copy(camera.position);
-    updateCamera(dt, !started);
-    started = true;
-    renderer.render(scene, camera);
-    drawHud();
-    requestAnimationFrame(step);
-  }
-  resize();
-  requestAnimationFrame(step);
-  window.__oscar3d = {
-    state: () => ({
-      x: player.x,
-      z: player.z,
-      yaw,
-      internal: [internalW, internalH],
-      cam: [camera.position.x, camera.position.y, camera.position.z],
-      roof: roof.visible,
-      clock: clockText(),
-      dayMinutes,
-      plate: plate ? plate.who + ": " + plate.text : null,
-      found: foundCount(),
-      ended,
-      family: family.map((m) => ({ name: m.name, visible: m.group.visible }))
-    }),
-    talk: () => tryTalk(),
-    map: () => mapOpen,
-    toggleMap: () => {
-      mapOpen = !mapOpen;
-    },
-    setClock: (m) => {
-      dayMinutes = m;
-    },
-    teleport: (x, z) => {
-      player.x = x;
-      player.z = z;
-    },
-    look: (y) => {
-      yaw = y;
-    }
-  };
+
+  // src3d/standalone.ts
+  mount3d(document.getElementById("stage"));
 })();
 /*! Bundled license information:
 

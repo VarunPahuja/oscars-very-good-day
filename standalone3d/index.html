@@ -10,7 +10,8 @@
     background: #1b140f;
   }
   body { display: flex; align-items: center; justify-content: center; }
-  #view {
+  #stage { position: relative; width: 100vw; height: 100vh; }
+  #stage canvas {
     display: block;
     image-rendering: pixelated;
     image-rendering: crisp-edges;
@@ -19,7 +20,7 @@
 </style>
 </head>
 <body>
-<canvas id="view"></canvas>
+<div id="stage"></div>
 <script src="game3d.js"></script>
 </body>
 </html>
