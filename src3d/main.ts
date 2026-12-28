@@ -36,6 +36,61 @@ renderer.shadowMap.type = THREE.BasicShadowMap;   // crisp, not soft
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
+
+// The sky: a cheap gradient on a big sphere, its two colours driven by the
+// clock, plus stars that come out at night. No texture, no shader file.
+const skyUniforms = {
+    top: { value: new THREE.Color('#8fc4e8') },
+    bottom: { value: new THREE.Color('#e9d9b4') },
+};
+const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(90, 16, 12),
+    new THREE.ShaderMaterial({
+        uniforms: skyUniforms,
+        side: THREE.BackSide,
+        depthWrite: false,
+        vertexShader: `
+            varying float vY;
+            void main() {
+                vY = normalize(position).y;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+        `,
+        fragmentShader: `
+            uniform vec3 top;
+            uniform vec3 bottom;
+            varying float vY;
+            void main() {
+                float k = clamp(vY * 1.6 + 0.25, 0.0, 1.0);
+                gl_FragColor = vec4(mix(bottom, top, k), 1.0);
+            }
+        `,
+    }),
+);
+scene.add(skyDome);
+
+// Stars: a few dozen points, only out at night.
+const starCount = 90;
+const starGeo = new THREE.BufferGeometry();
+{
+    const pos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+        const a = (i * 2.399963) % (Math.PI * 2);
+        const h = 0.15 + ((i * 37) % 70) / 100;
+        const r = 78;
+        const rad = Math.sqrt(Math.max(0, 1 - h * h));
+        pos[i * 3] = Math.cos(a) * r * rad;
+        pos[i * 3 + 1] = h * r;
+        pos[i * 3 + 2] = Math.sin(a) * r * rad;
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+}
+const starMat = new THREE.PointsMaterial({
+    color: '#fff6d8', size: 2, sizeAttenuation: false, transparent: true, opacity: 0,
+});
+const stars = new THREE.Points(starGeo, starMat);
+stars.frustumCulled = false;
+scene.add(stars);
 scene.background = c(P.grass2);
 scene.fog = new THREE.Fog(c(P.grass2).getHex(), 30, 64);
 
@@ -524,9 +579,39 @@ function updateLight(): void {
         const warm = 1 - daylight;
         pane.material.color.copy(c('#8fb6c9')).lerp(c('#ffd79a'), warm);
     }
+    // The sky's own gradient: pale warm at dawn, blue at noon, dusty warm in
+    // the late afternoon, deep blue at night.
+    const morning = c('#f6d7ae');
+    const noon = c('#9ecbe8');
+    const evening = c('#e8b083');
+    const nightTop = c('#16203a');
+    const nightLow = c('#2b3550');
+    const hour = dayMinutes / 60;
+    let top = noon.clone();
+    let low = c('#dceaf2');
+    if (hour < 10) {
+        const k = Math.max(0, Math.min(1, (hour - 5.5) / 4.5));
+        top = nightTop.clone().lerp(noon, k).lerp(morning, (1 - k) * 0.5);
+        low = nightLow.clone().lerp(morning, k);
+    } else if (hour < 16) {
+        top = noon.clone();
+        low = c('#dceaf2');
+    } else if (hour < 19.5) {
+        const k = Math.max(0, Math.min(1, (hour - 16) / 3.5));
+        top = noon.clone().lerp(evening, k);
+        low = c('#dceaf2').clone().lerp(evening, k);
+    } else {
+        const k = Math.max(0, Math.min(1, (hour - 19.5) / 3));
+        top = evening.clone().lerp(nightTop, k);
+        low = evening.clone().lerp(nightLow, k);
+    }
+    skyUniforms.top.value.copy(top);
+    skyUniforms.bottom.value.copy(low);
+    starMat.opacity = Math.max(0, Math.min(1, (hour - 19) / 2.5)) * 0.9;
+    stars.rotation.y = hour * 0.05;
     const sky = NIGHT.clone().lerp(skyDay, daylight);
     (scene.background as THREE.Color).copy(sky);
-    (scene.fog as THREE.Fog).color.copy(sky);
+    (scene.fog as THREE.Fog).color.copy(low);
 }
 
 function drawHud(): void {
@@ -604,6 +689,9 @@ function step(): void {
     // the morning comes round again, and the ending is still the pile on the bed.
     dayMinutes = (dayMinutes + dt * MINUTES_PER_SECOND) % 1440;
     updateLight();
+
+    skyDome.position.copy(camera.position);
+    stars.position.copy(camera.position);
 
     updateCamera(dt, !started);
     started = true;

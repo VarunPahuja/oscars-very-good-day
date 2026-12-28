@@ -13031,6 +13031,167 @@
       return new _FrustumArray().copy(this);
     }
   };
+  var PointsMaterial = class extends Material {
+    /**
+     * Constructs a new points material.
+     *
+     * @param {Object} [parameters] - An object with one or more properties
+     * defining the material's appearance. Any property of the material
+     * (including any property from inherited materials) can be passed
+     * in here. Color values can be passed any type of value accepted
+     * by {@link Color#set}.
+     */
+    constructor(parameters) {
+      super();
+      this.isPointsMaterial = true;
+      this.type = "PointsMaterial";
+      this.color = new Color(16777215);
+      this.map = null;
+      this.alphaMap = null;
+      this.size = 1;
+      this.sizeAttenuation = true;
+      this.fog = true;
+      this.setValues(parameters);
+    }
+    copy(source) {
+      super.copy(source);
+      this.color.copy(source.color);
+      this.map = source.map;
+      this.alphaMap = source.alphaMap;
+      this.size = source.size;
+      this.sizeAttenuation = source.sizeAttenuation;
+      this.fog = source.fog;
+      return this;
+    }
+  };
+  var _inverseMatrix = /* @__PURE__ */ new Matrix4();
+  var _ray = /* @__PURE__ */ new Ray();
+  var _sphere = /* @__PURE__ */ new Sphere();
+  var _position$3 = /* @__PURE__ */ new Vector3();
+  var Points = class extends Object3D {
+    /**
+     * Constructs a new point cloud.
+     *
+     * @param {BufferGeometry} [geometry] - The points geometry.
+     * @param {Material|Array<Material>} [material] - The points material.
+     */
+    constructor(geometry = new BufferGeometry(), material = new PointsMaterial()) {
+      super();
+      this.isPoints = true;
+      this.type = "Points";
+      this.geometry = geometry;
+      this.material = material;
+      this.morphTargetDictionary = void 0;
+      this.morphTargetInfluences = void 0;
+      this.updateMorphTargets();
+    }
+    copy(source, recursive) {
+      super.copy(source, recursive);
+      if (source.morphTargetInfluences !== void 0) {
+        this.morphTargetInfluences = source.morphTargetInfluences.slice();
+      } else {
+        this.morphTargetInfluences = void 0;
+      }
+      if (source.morphTargetDictionary !== void 0) {
+        this.morphTargetDictionary = Object.assign({}, source.morphTargetDictionary);
+      } else {
+        this.morphTargetDictionary = void 0;
+      }
+      this.material = Array.isArray(source.material) ? source.material.slice() : source.material;
+      this.geometry = source.geometry;
+      return this;
+    }
+    /**
+     * Returns `true` if this point cloud intersects the given frustum.
+     *
+     * @param {Frustum|FrustumArray} frustum - The frustum to test.
+     * @return {boolean} Whether this point cloud intersects the given frustum or not.
+     */
+    intersectsFrustum(frustum) {
+      return frustum.intersectsObject(this);
+    }
+    /**
+     * Computes intersection points between a casted ray and this point cloud.
+     *
+     * @param {Raycaster} raycaster - The raycaster.
+     * @param {Array<Object>} intersects - The target array that holds the intersection points.
+     */
+    raycast(raycaster2, intersects) {
+      const geometry = this.geometry;
+      const matrixWorld = this.matrixWorld;
+      const threshold = raycaster2.params.Points.threshold;
+      const drawRange = geometry.drawRange;
+      if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
+      _sphere.copy(geometry.boundingSphere);
+      _sphere.applyMatrix4(matrixWorld);
+      _sphere.radius += threshold;
+      if (raycaster2.ray.intersectsSphere(_sphere) === false) return;
+      _inverseMatrix.copy(matrixWorld).invert();
+      _ray.copy(raycaster2.ray).applyMatrix4(_inverseMatrix);
+      const localThreshold = threshold / matrixWorld.getMaxScaleOnAxis();
+      const localThresholdSq = localThreshold * localThreshold;
+      const index = geometry.index;
+      const attributes = geometry.attributes;
+      const positionAttribute = attributes.position;
+      if (index !== null) {
+        const start = Math.max(0, drawRange.start);
+        const end = Math.min(index.count, drawRange.start + drawRange.count);
+        for (let i = start, il = end; i < il; i++) {
+          const a = index.getX(i);
+          _position$3.fromBufferAttribute(positionAttribute, a);
+          testPoint(_position$3, a, localThresholdSq, matrixWorld, raycaster2, intersects, this);
+        }
+      } else {
+        const start = Math.max(0, drawRange.start);
+        const end = Math.min(positionAttribute.count, drawRange.start + drawRange.count);
+        for (let i = start, l = end; i < l; i++) {
+          _position$3.fromBufferAttribute(positionAttribute, i);
+          testPoint(_position$3, i, localThresholdSq, matrixWorld, raycaster2, intersects, this);
+        }
+      }
+    }
+    /**
+     * Sets the values of {@link Points#morphTargetDictionary} and {@link Points#morphTargetInfluences}
+     * to make sure existing morph targets can influence this 3D object.
+     */
+    updateMorphTargets() {
+      const geometry = this.geometry;
+      const morphAttributes = geometry.morphAttributes;
+      const keys2 = Object.keys(morphAttributes);
+      if (keys2.length > 0) {
+        const morphAttribute = morphAttributes[keys2[0]];
+        if (morphAttribute !== void 0) {
+          this.morphTargetInfluences = [];
+          this.morphTargetDictionary = {};
+          for (let m = 0, ml = morphAttribute.length; m < ml; m++) {
+            const name = morphAttribute[m].name || String(m);
+            this.morphTargetInfluences.push(0);
+            this.morphTargetDictionary[name] = m;
+          }
+        }
+      }
+    }
+  };
+  function testPoint(point, index, localThresholdSq, matrixWorld, raycaster2, intersects, object) {
+    const rayPointDistanceSq = _ray.distanceSqToPoint(point);
+    if (rayPointDistanceSq < localThresholdSq) {
+      const intersectPoint = new Vector3();
+      _ray.closestPointToPoint(point, intersectPoint);
+      intersectPoint.applyMatrix4(matrixWorld);
+      const distance = raycaster2.ray.origin.distanceTo(intersectPoint);
+      if (distance < raycaster2.near || distance > raycaster2.far) return;
+      intersects.push({
+        distance,
+        distanceToRay: Math.sqrt(rayPointDistanceSq),
+        point: intersectPoint,
+        index,
+        face: null,
+        faceIndex: null,
+        barycoord: null,
+        object
+      });
+    }
+  }
   var CubeTexture = class extends Texture {
     /**
      * Constructs a new cube texture.
@@ -13407,6 +13568,98 @@
      */
     static fromJSON(data) {
       return new _PlaneGeometry(data.width, data.height, data.widthSegments, data.heightSegments);
+    }
+  };
+  var SphereGeometry = class _SphereGeometry extends BufferGeometry {
+    /**
+     * Constructs a new sphere geometry.
+     *
+     * @param {number} [radius=1] - The sphere radius.
+     * @param {number} [widthSegments=32] - The number of horizontal segments. Minimum value is `3`.
+     * @param {number} [heightSegments=16] - The number of vertical segments. Minimum value is `2`.
+     * @param {number} [phiStart=0] - The horizontal starting angle in radians.
+     * @param {number} [phiLength=Math.PI*2] - The horizontal sweep angle size.
+     * @param {number} [thetaStart=0] - The vertical starting angle in radians.
+     * @param {number} [thetaLength=Math.PI] - The vertical sweep angle size.
+     */
+    constructor(radius = 1, widthSegments = 32, heightSegments = 16, phiStart = 0, phiLength = Math.PI * 2, thetaStart = 0, thetaLength = Math.PI) {
+      super();
+      this.type = "SphereGeometry";
+      this.parameters = {
+        radius,
+        widthSegments,
+        heightSegments,
+        phiStart,
+        phiLength,
+        thetaStart,
+        thetaLength
+      };
+      widthSegments = Math.max(3, Math.floor(widthSegments));
+      heightSegments = Math.max(2, Math.floor(heightSegments));
+      const thetaEnd = Math.min(thetaStart + thetaLength, Math.PI);
+      let index = 0;
+      const grid = [];
+      const vertex2 = new Vector3();
+      const normal = new Vector3();
+      const indices = [];
+      const vertices = [];
+      const normals = [];
+      const uvs = [];
+      for (let iy = 0; iy <= heightSegments; iy++) {
+        const verticesRow = [];
+        const v = iy / heightSegments;
+        const theta = thetaStart + v * thetaLength;
+        const y = radius * Math.cos(theta);
+        const ringRadius = Math.sqrt(radius * radius - y * y);
+        let uOffset = 0;
+        if (iy === 0 && thetaStart === 0) {
+          uOffset = 0.5 / widthSegments;
+        } else if (iy === heightSegments && thetaEnd === Math.PI) {
+          uOffset = -0.5 / widthSegments;
+        }
+        for (let ix = 0; ix <= widthSegments; ix++) {
+          const u = ix / widthSegments;
+          const phi = phiStart + u * phiLength;
+          vertex2.x = -ringRadius * Math.cos(phi);
+          vertex2.y = y;
+          vertex2.z = ringRadius * Math.sin(phi);
+          vertices.push(vertex2.x, vertex2.y, vertex2.z);
+          normal.copy(vertex2).normalize();
+          normals.push(normal.x, normal.y, normal.z);
+          uvs.push(u + uOffset, 1 - v);
+          verticesRow.push(index++);
+        }
+        grid.push(verticesRow);
+      }
+      for (let iy = 0; iy < heightSegments; iy++) {
+        for (let ix = 0; ix < widthSegments; ix++) {
+          const a = grid[iy][ix + 1];
+          const b = grid[iy][ix];
+          const c2 = grid[iy + 1][ix];
+          const d = grid[iy + 1][ix + 1];
+          if (iy !== 0 || thetaStart > 0) indices.push(a, b, d);
+          if (iy !== heightSegments - 1 || thetaEnd < Math.PI) indices.push(b, c2, d);
+        }
+      }
+      this.setIndex(indices);
+      this.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+      this.setAttribute("normal", new Float32BufferAttribute(normals, 3));
+      this.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+    }
+    copy(source) {
+      super.copy(source);
+      this.parameters = Object.assign({}, source.parameters);
+      return this;
+    }
+    /**
+     * Factory method for creating an instance of this class from the given
+     * JSON object.
+     *
+     * @param {Object} data - A JSON object representing the serialized geometry.
+     * @return {SphereGeometry} A new instance.
+     */
+    static fromJSON(data) {
+      return new _SphereGeometry(data.radius, data.widthSegments, data.heightSegments, data.phiStart, data.phiLength, data.thetaStart, data.thetaLength);
     }
   };
   function cloneUniforms(src) {
@@ -28958,6 +29211,60 @@ void main() {
   renderer.shadowMap.type = BasicShadowMap;
   renderer.outputColorSpace = SRGBColorSpace;
   var scene = new Scene();
+  var skyUniforms = {
+    top: { value: new Color("#8fc4e8") },
+    bottom: { value: new Color("#e9d9b4") }
+  };
+  var skyDome = new Mesh(
+    new SphereGeometry(90, 16, 12),
+    new ShaderMaterial({
+      uniforms: skyUniforms,
+      side: BackSide,
+      depthWrite: false,
+      vertexShader: `
+            varying float vY;
+            void main() {
+                vY = normalize(position).y;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+        `,
+      fragmentShader: `
+            uniform vec3 top;
+            uniform vec3 bottom;
+            varying float vY;
+            void main() {
+                float k = clamp(vY * 1.6 + 0.25, 0.0, 1.0);
+                gl_FragColor = vec4(mix(bottom, top, k), 1.0);
+            }
+        `
+    })
+  );
+  scene.add(skyDome);
+  var starCount = 90;
+  var starGeo = new BufferGeometry();
+  {
+    const pos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const a = i * 2.399963 % (Math.PI * 2);
+      const h = 0.15 + i * 37 % 70 / 100;
+      const r = 78;
+      const rad = Math.sqrt(Math.max(0, 1 - h * h));
+      pos[i * 3] = Math.cos(a) * r * rad;
+      pos[i * 3 + 1] = h * r;
+      pos[i * 3 + 2] = Math.sin(a) * r * rad;
+    }
+    starGeo.setAttribute("position", new BufferAttribute(pos, 3));
+  }
+  var starMat = new PointsMaterial({
+    color: "#fff6d8",
+    size: 2,
+    sizeAttenuation: false,
+    transparent: true,
+    opacity: 0
+  });
+  var stars = new Points(starGeo, starMat);
+  stars.frustumCulled = false;
+  scene.add(stars);
   scene.background = c(P.grass2);
   scene.fog = new Fog(c(P.grass2).getHex(), 30, 64);
   var camera = new PerspectiveCamera(55, 1, 0.2, 140);
@@ -29378,9 +29685,37 @@ void main() {
       const warm = 1 - daylight;
       pane.material.color.copy(c("#8fb6c9")).lerp(c("#ffd79a"), warm);
     }
+    const morning = c("#f6d7ae");
+    const noon = c("#9ecbe8");
+    const evening = c("#e8b083");
+    const nightTop = c("#16203a");
+    const nightLow = c("#2b3550");
+    const hour = dayMinutes / 60;
+    let top = noon.clone();
+    let low = c("#dceaf2");
+    if (hour < 10) {
+      const k = Math.max(0, Math.min(1, (hour - 5.5) / 4.5));
+      top = nightTop.clone().lerp(noon, k).lerp(morning, (1 - k) * 0.5);
+      low = nightLow.clone().lerp(morning, k);
+    } else if (hour < 16) {
+      top = noon.clone();
+      low = c("#dceaf2");
+    } else if (hour < 19.5) {
+      const k = Math.max(0, Math.min(1, (hour - 16) / 3.5));
+      top = noon.clone().lerp(evening, k);
+      low = c("#dceaf2").clone().lerp(evening, k);
+    } else {
+      const k = Math.max(0, Math.min(1, (hour - 19.5) / 3));
+      top = evening.clone().lerp(nightTop, k);
+      low = evening.clone().lerp(nightLow, k);
+    }
+    skyUniforms.top.value.copy(top);
+    skyUniforms.bottom.value.copy(low);
+    starMat.opacity = Math.max(0, Math.min(1, (hour - 19) / 2.5)) * 0.9;
+    stars.rotation.y = hour * 0.05;
     const sky = NIGHT.clone().lerp(skyDay, daylight);
     scene.background.copy(sky);
-    scene.fog.color.copy(sky);
+    scene.fog.color.copy(low);
   }
   function drawHud() {
     hctx.clearRect(0, 0, internalW, internalH);
@@ -29442,6 +29777,8 @@ void main() {
     sun.target.updateMatrixWorld();
     dayMinutes = (dayMinutes + dt * MINUTES_PER_SECOND) % 1440;
     updateLight();
+    skyDome.position.copy(camera.position);
+    stars.position.copy(camera.position);
     updateCamera(dt, !started);
     started = true;
     renderer.render(scene, camera);
