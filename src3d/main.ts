@@ -952,8 +952,9 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     /** How far above his shoulder the camera rides, and how far back it sits. */
     let camLift = 0.4;
     let camZoom = 0;
-    // The map button, in internal pixels, set by drawHud each frame.
+    // The map button and the prompt pill, in internal pixels, set by drawHud.
     let mapButton: { x: number; y: number; w: number; h: number } | null = null;
+    let promptRect: { x: number; y: number; w: number; h: number } | null = null;
     const onPointerDown = (e: PointerEvent): void => {
         const box = canvas.getBoundingClientRect();
         const ix = ((e.clientX - box.left) / Math.max(1, box.width)) * internalW;
@@ -982,6 +983,18 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         // A click, not an orbit. A line on screen owns it; otherwise it is a
         // place to walk to, if it lands on the ground.
         if (plate) { tryTalk(); return; }
+        // The prompt pill is the action on a touch screen: tap it and he does
+        // the thing, rather than walking to where the pill happens to be.
+        if (promptRect) {
+            const box = canvas.getBoundingClientRect();
+            const ix = ((e.clientX - box.left) / Math.max(1, box.width)) * internalW;
+            const iy = ((e.clientY - box.top) / Math.max(1, box.height)) * internalH;
+            if (ix > promptRect.x - 3 && ix < promptRect.x + promptRect.w + 3
+                && iy > promptRect.y - 3 && iy < promptRect.y + promptRect.h + 3) {
+                tryTalk();
+                return;
+            }
+        }
         if (mapOpen) return;
         const box = canvas.getBoundingClientRect();
         const nx = ((e.clientX - box.left) / Math.max(1, box.width)) * 2 - 1;
@@ -1217,11 +1230,60 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         if (room) {
             // Never outside the room he is in, never through a wall, never in the
             // floor or the ceiling.
-            desired.x = Math.max(wx(room.x0) + 0.55, Math.min(wx(room.x1) - 0.55, desired.x));
-            desired.z = Math.max(wz(room.y0) + 0.55, Math.min(wz(room.y1) - 0.55, desired.z));
+            const intoRoom = (x: number, z: number): { x: number; z: number } => ({
+                x: Math.max(wx(room.x0) + 0.55, Math.min(wx(room.x1) - 0.55, x)),
+                z: Math.max(wz(room.y0) + 0.55, Math.min(wz(room.y1) - 0.55, z)),
+            });
+            const clamped = intoRoom(desired.x, desired.z);
+            desired.x = clamped.x;
+            desired.z = clamped.z;
             desired.y = Math.max(1.0, Math.min(WALL_H - 0.35, desired.y));
             clearOfWalls();
             pushOut();
+            // A small room has no space behind him, and straight back is then the
+            // worst place to stand: the clamp crowds the camera into him and a
+            // prop fills the frame. If the straight-back spot is cramped, look for
+            // somewhere else to stand: higher and closer, or round to one side.
+            const baseDist = Math.hypot(desired.x - camTarget.x, desired.z - camTarget.z);
+            if (baseDist < 3.0) {
+                let bestScore = baseDist;
+                let bestX = desired.x;
+                let bestY = desired.y;
+                let bestZ = desired.z;
+                const tries: [number, number, number][] = [
+                    [0, 1.3, 0.8], [0, 1.8, 0.7],
+                    [-0.7, 0.7, 1], [0.7, 0.7, 1],
+                    [-0.55, 1.2, 0.85], [0.55, 1.2, 0.85],
+                    [-1.1, 0.9, 1], [1.1, 0.9, 1],
+                ];
+                for (const [off, lift, scale] of tries) {
+                    const y2 = camYaw + off;
+                    const p2 = intoRoom(
+                        player.x + Math.sin(y2) * back * scale,
+                        player.z + Math.cos(y2) * back * scale,
+                    );
+                    let t = 1;
+                    while (t > 0.15 && blockedAt(
+                        camTarget.x + (p2.x - camTarget.x) * t,
+                        camTarget.z + (p2.z - camTarget.z) * t,
+                    )) t -= 0.08;
+                    const cx = camTarget.x + (p2.x - camTarget.x) * t;
+                    const cz = camTarget.z + (p2.z - camTarget.z) * t;
+                    const d = Math.hypot(cx - camTarget.x, cz - camTarget.z);
+                    if (d < 1.9) continue;
+                    // Distance is worth more than a small swing, but not much, and
+                    // height is worth something: looking down over the clutter in
+                    // a small room beats standing in it.
+                    const score = d + lift * 0.7 - Math.abs(off) * 0.45;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestX = cx;
+                        bestZ = cz;
+                        bestY = Math.min(WALL_H - 0.3, 1.0 + up + lift);
+                    }
+                }
+                desired.set(bestX, bestY, bestZ);
+            }
             if (first) camPos.copy(desired);
             camPos.lerp(desired, 1 - Math.exp(-9 * dt));
             camera.position.copy(camPos);
@@ -1458,7 +1520,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         let plateH = 0;
         if (state.plate) plateH = drawPlate(hctx, internalW, internalH - 5 * u, state.plate, u, internalW < 200);
         if (state.prompt) {
-            drawPrompt(hctx, internalW, internalH - 8 * u - plateH - 13 * u, state.prompt, u);
+            promptRect = drawPrompt(hctx, internalW, internalH - 8 * u - plateH - 13 * u, state.prompt, u);
         }
     }
 

@@ -317,7 +317,7 @@ export function drawPlate(
 /** The prompt: what pressing the paw does here, just above the plate. */
 export function drawPrompt(
     ctx: CanvasRenderingContext2D, w: number, y: number, text: string, u: number,
-): void {
+): { x: number; y: number; w: number; h: number } {
     const tw = textWidth(text, 1) * u;
     const pw = tw + 10 * u;
     const x = Math.round((w - pw) / 2);
@@ -330,6 +330,8 @@ export function drawPrompt(
     ctx.scale(u, u);
     drawText(ctx, text, 0, 0, P.ink, 1);
     ctx.restore();
+    // Where it landed, so a tap on the pill can be a press.
+    return { x, y, w: pw, h: 11 * u };
 }
 
 /** The end card: a band across the middle, the headline and one line under it. */

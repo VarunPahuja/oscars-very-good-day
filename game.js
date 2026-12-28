@@ -2302,6 +2302,7 @@
     ctx.scale(u, u);
     drawText(ctx, text, 0, 0, P.ink, 1);
     ctx.restore();
+    return { x, y, w: pw, h: 11 * u };
   }
   function drawEndCard(ctx, w, h, end, u) {
     const sc = textWidth(end.headline, 2) * u <= w - 10 * u ? 2 : 1;
@@ -33605,6 +33606,7 @@ void main() {
     let camLift = 0.4;
     let camZoom = 0;
     let mapButton = null;
+    let promptRect = null;
     const onPointerDown = (e) => {
       const box2 = canvas.getBoundingClientRect();
       const ix = (e.clientX - box2.left) / Math.max(1, box2.width) * internalW;
@@ -33632,6 +33634,15 @@ void main() {
       if (plate) {
         tryTalk();
         return;
+      }
+      if (promptRect) {
+        const box3 = canvas.getBoundingClientRect();
+        const ix = (e.clientX - box3.left) / Math.max(1, box3.width) * internalW;
+        const iy = (e.clientY - box3.top) / Math.max(1, box3.height) * internalH;
+        if (ix > promptRect.x - 3 && ix < promptRect.x + promptRect.w + 3 && iy > promptRect.y - 3 && iy < promptRect.y + promptRect.h + 3) {
+          tryTalk();
+          return;
+        }
       }
       if (mapOpen) return;
       const box2 = canvas.getBoundingClientRect();
@@ -33811,11 +33822,57 @@ void main() {
       raycaster.set(camTarget, desired.clone().sub(camTarget).normalize());
       raycaster.far = back2 * 1.6;
       if (room) {
-        desired.x = Math.max(wx(room.x0) + 0.55, Math.min(wx(room.x1) - 0.55, desired.x));
-        desired.z = Math.max(wz(room.y0) + 0.55, Math.min(wz(room.y1) - 0.55, desired.z));
+        const intoRoom = (x, z) => ({
+          x: Math.max(wx(room.x0) + 0.55, Math.min(wx(room.x1) - 0.55, x)),
+          z: Math.max(wz(room.y0) + 0.55, Math.min(wz(room.y1) - 0.55, z))
+        });
+        const clamped = intoRoom(desired.x, desired.z);
+        desired.x = clamped.x;
+        desired.z = clamped.z;
         desired.y = Math.max(1, Math.min(WALL_H - 0.35, desired.y));
         clearOfWalls();
         pushOut();
+        const baseDist = Math.hypot(desired.x - camTarget.x, desired.z - camTarget.z);
+        if (baseDist < 3) {
+          let bestScore = baseDist;
+          let bestX = desired.x;
+          let bestY = desired.y;
+          let bestZ = desired.z;
+          const tries = [
+            [0, 1.3, 0.8],
+            [0, 1.8, 0.7],
+            [-0.7, 0.7, 1],
+            [0.7, 0.7, 1],
+            [-0.55, 1.2, 0.85],
+            [0.55, 1.2, 0.85],
+            [-1.1, 0.9, 1],
+            [1.1, 0.9, 1]
+          ];
+          for (const [off, lift, scale] of tries) {
+            const y2 = camYaw + off;
+            const p2 = intoRoom(
+              player.x + Math.sin(y2) * back2 * scale,
+              player.z + Math.cos(y2) * back2 * scale
+            );
+            let t = 1;
+            while (t > 0.15 && blockedAt(
+              camTarget.x + (p2.x - camTarget.x) * t,
+              camTarget.z + (p2.z - camTarget.z) * t
+            )) t -= 0.08;
+            const cx = camTarget.x + (p2.x - camTarget.x) * t;
+            const cz = camTarget.z + (p2.z - camTarget.z) * t;
+            const d = Math.hypot(cx - camTarget.x, cz - camTarget.z);
+            if (d < 1.9) continue;
+            const score = d + lift * 0.7 - Math.abs(off) * 0.45;
+            if (score > bestScore) {
+              bestScore = score;
+              bestX = cx;
+              bestZ = cz;
+              bestY = Math.min(WALL_H - 0.3, 1 + up + lift);
+            }
+          }
+          desired.set(bestX, bestY, bestZ);
+        }
         if (first) camPos.copy(desired);
         camPos.lerp(desired, 1 - Math.exp(-9 * dt));
         camera.position.copy(camPos);
@@ -34022,7 +34079,7 @@ void main() {
       let plateH = 0;
       if (state.plate) plateH = drawPlate(hctx, internalW, internalH - 5 * u, state.plate, u, internalW < 200);
       if (state.prompt) {
-        drawPrompt(hctx, internalW, internalH - 8 * u - plateH - 13 * u, state.prompt, u);
+        promptRect = drawPrompt(hctx, internalW, internalH - 8 * u - plateH - 13 * u, state.prompt, u);
       }
     }
     const clock = new Clock();
