@@ -1350,6 +1350,9 @@ var Oscar = (() => {
     return acc;
   }, {});
 
+  // src/game/content/agenda.ts
+  var AGENDA = [];
+
   // src/game/content/people.ts
   var CAST = [
     {
@@ -1707,6 +1710,9 @@ var Oscar = (() => {
     let floofed = 0;
     let mapOpen = false;
     let goalSaid = false;
+    const agendaDone = /* @__PURE__ */ new Set();
+    const GOAL_BAND_Y = 26;
+    const CAPTION_TOP = 42;
     let flash = 0;
     let hintT = 0;
     let endT = 0;
@@ -2074,10 +2080,6 @@ var Oscar = (() => {
           mode = "play";
           actionQueued = false;
           fade = 1;
-          if (!goalSaid) {
-            goalSaid = true;
-            say(TEXT.goal.lineShort, oscar.x, oscar.y - 34, P.paper, 3.6, "OSCAR", true);
-          }
         }
         actionQueued = false;
         updateParticles(dt);
@@ -2422,7 +2424,7 @@ var Oscar = (() => {
         ctx.fillRect(0, 0, viewW, viewH);
       }
       if (mode !== "endcard") drawHud();
-      let bandY = 28;
+      let bandY = CAPTION_TOP;
       for (const f of floaters) {
         ctx.globalAlpha = Math.min(1, f.life);
         const name = f.who;
@@ -2476,6 +2478,12 @@ var Oscar = (() => {
       if (n > 0) {
         drawText(ctx, String(n) + " " + TEXT.goal.progress, 6 + stripW + 8, 11, P.paper, 1, "rgba(47,38,32,0.65)");
       }
+      const goalLine = golden ? TEXT.goal.ready : TEXT.goal.lineShort;
+      const gw = Math.min(viewW - 12, textWidth(goalLine, 1) + 8);
+      ctx.fillStyle = "rgba(47,38,32,0.55)";
+      ctx.fillRect(Math.round((viewW - gw) / 2) - 1, GOAL_BAND_Y - 1, gw + 2, 11);
+      ctx.fillStyle = golden ? P.sparkle : P.paper;
+      drawFitted(goalLine, viewW / 2, GOAL_BAND_Y, golden ? P.ink : P.paper, 1);
       mapButton = { x: viewW - 24, y: 6, w: 18, h: 16 };
       ctx.fillStyle = "rgba(47,38,32,0.55)";
       ctx.fillRect(mapButton.x - 1, mapButton.y - 1, mapButton.w + 2, mapButton.h + 2);
@@ -2704,6 +2712,16 @@ var Oscar = (() => {
       ctx.fillRect(hx - 2, hy - 2, 5, 5);
       ctx.fillStyle = P.paper;
       ctx.fillRect(hx - 1, hy - 1, 1, 1);
+      if (AGENDA.length > 0) {
+        let ly = oy + Math.round(mh * k) + 6;
+        drawText(ctx, "OSCAR'S LIST", ox, ly, P.paper, 1, "rgba(47,38,32,0.7)");
+        ly += 10;
+        for (const item of AGENDA) {
+          const done = agendaDone.has(item.id);
+          drawText(ctx, (done ? "X " : "- ") + item.label, ox, ly, done ? P.inkSoft : P.paper, 1, "rgba(47,38,32,0.7)");
+          ly += 9;
+        }
+      }
       drawFitted(TEXT.map.title, w2 / 2, 4, P.paper, 1, "rgba(47,38,32,0.6)");
       const hint = isTouch() ? TEXT.map.close : TEXT.map.key + " TO CLOSE";
       drawFitted(hint, w2 / 2, h - 11, P.paperEdge, 1, "rgba(47,38,32,0.6)");
