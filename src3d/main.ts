@@ -14,6 +14,7 @@ import { P } from '../src/game/palette';
 import { drawText, textWidth } from '../src/game/font';
 import { buildProps, oneProp } from './props';
 import { buildHuman, buildChair, Look } from './people';
+import { CAST } from '../src/game/content/people';
 
 const INTERNAL_LINES = 216;
 
@@ -488,6 +489,34 @@ scene.add(buildProps(wx, wz, (p) => p.kind === 'tv' && p.y > 13 && p.y < 24));
             scene.add(sk);
         }
     }
+    // Rugs from the layout data, one per room that has one.
+    const rugColour: Record<string, string> = {
+        blue: '#8aa2c4', red: '#b8767a', green: '#93ab7a', plum: '#a07c9c', sand: '#d8c39a',
+    };
+    for (const r of ROOMS) {
+        if (!r.rug) continue;
+        const rug = new THREE.Mesh(
+            new THREE.BoxGeometry(r.x1 - r.x0 - 2.4, 0.04, r.y1 - r.y0 - 2.4),
+            mat(rugColour[r.rug] || '#d8c39a'),
+        );
+        rug.position.set(wx((r.x0 + r.x1) / 2), 0.03, wz((r.y0 + r.y1) / 2));
+        rug.receiveShadow = true;
+        scene.add(rug);
+    }
+
+    const stool = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.44, 0.7), mat(P.floor2));
+    stool.position.set(wx(15.6), 0.22, wz(20.2));
+    scene.add(stool);
+    const lampBase = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.18), mat(P.stoneDark));
+    lampBase.position.set(wx(16.4), 0.95, wz(20.4));
+    scene.add(lampBase);
+    const lampShade = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, 0.5), mat('#f2d79a'));
+    lampShade.position.set(wx(16.4), 1.35, wz(20.4));
+    scene.add(lampShade);
+    const doormat = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.05, 1.0), mat('#9a7f5e'));
+    doormat.position.set(wx(17.5), 0.03, wz(22.4));
+    scene.add(doormat);
+
     for (const [tx, ty] of [[17.4, 14.1], [24.4, 14.1]] as [number, number][]) {
         const frame = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.8, 0.1), pictureMat);
         frame.position.set(wx(tx), 1.7, wz(ty) + 0.3);
@@ -599,11 +628,92 @@ oscar.add(body, haunch, chest, featherL, featherR, neck, head, skull, muzzle, no
 oscar.position.set(wx(LANDMARKS.houseDoor.x), 0, wz(LANDMARKS.houseDoor.y + 4));
 scene.add(oscar);
 
+/* ------------------------------------------------------------------ family */
+
+function lookFor(l: {
+    shirt: string; shirtDark: string; skin: string; hair: string;
+    glasses?: boolean; apron?: string; bun?: boolean;
+    build?: 'slim' | 'regular' | 'stocky' | 'round';
+    hairStyle?: 'short' | 'long' | 'bald' | 'curly' | 'tied' | 'parted';
+    old?: boolean; saree?: boolean;
+}): Look {
+    const build: Look['build'] = l.build === 'slim' ? 'thin'
+        : l.build === 'stocky' || l.build === 'round' ? 'stocky'
+            : 'regular';
+    const hairStyle: Look['hairStyle'] = l.hairStyle === 'bald' ? 'bald'
+        : l.bun || l.hairStyle === 'tied' ? 'bun'
+            : l.hairStyle === 'curly' || l.hairStyle === 'long' ? 'crop'
+                : 'cap';
+    return {
+        build, shirt: l.shirt, shirtDark: l.shirtDark, skin: l.skin, hair: l.hair,
+        hairStyle, glasses: l.glasses, saree: l.saree, apron: l.apron,
+    };
+}
+
+interface FamilyMember {
+    name: string;
+    x: number;
+    z: number;
+    group: THREE.Group;
+    lines: string[];
+    hours?: [number, number];
+}
+
+const family: FamilyMember[] = CAST.map((c) => {
+    const g = buildHuman(lookFor(c.look), 'stand');
+    g.position.set(wx(c.at.x), 0, wz(c.at.y));
+    g.rotation.y = Math.PI;
+    scene.add(g);
+    const lines: string[] = [];
+    for (const b of c.beats) {
+        const l = (b as { line?: string | string[] }).line;
+        if (Array.isArray(l)) lines.push(...l);
+        else if (l) lines.push(l);
+    }
+    return {
+        name: c.name, x: wx(c.at.x), z: wz(c.at.y), group: g, lines,
+        hours: (c as { hours?: [number, number] }).hours,
+    };
+});
+
+function present(m: { hours?: [number, number] }): boolean {
+    if (!m.hours) return true;
+    const h = dayMinutes / 60;
+    return h >= m.hours[0] && h < m.hours[1];
+}
+
+/* ------------------------------------------------------------------ speech */
+
+interface Plate { who: string; text: string; life: number; }
+let plate: Plate | null = null;
+
+function dwellFor(text: string): number {
+    return Math.max(1.2, Math.min(4, 0.6 + text.length * 0.048));
+}
+
+function say(who: string, text: string): void {
+    plate = { who, text, life: dwellFor(text) };
+}
+
+function tryTalk(): void {
+    let best: FamilyMember | null = null;
+    let bestD = 3.2;
+    for (const m of family) {
+        if (!present(m)) continue;
+        const d = Math.hypot(m.x - player.x, m.z - player.z);
+        if (d < bestD) { bestD = d; best = m; }
+    }
+    if (best && best.lines.length > 0) {
+        say(best.name, best.lines[Math.floor(Math.random() * best.lines.length)]);
+    }
+}
+
 /* -------------------------------------------------------------------- input */
 
 const keys = new Set<string>();
 window.addEventListener('keydown', (e) => {
     keys.add(e.key.toLowerCase());
+    if (e.key === ' ' || e.key === 'Enter') tryTalk();
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(e.key.toLowerCase())) e.preventDefault();
 });
 window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
@@ -768,8 +878,44 @@ function updateLight(): void {
     (scene.fog as THREE.Fog).color.copy(low);
 }
 
+function wrap(text: string, maxW: number): string[] {
+    const words = text.toUpperCase().split(' ');
+    const rows: string[] = [];
+    let row = '';
+    for (const w of words) {
+        const next = row ? row + ' ' + w : w;
+        if (textWidth(next, 1) > maxW && row) {
+            rows.push(row);
+            row = w;
+        } else {
+            row = next;
+        }
+    }
+    if (row) rows.push(row);
+    return rows;
+}
+
 function drawHud(): void {
     hctx.clearRect(0, 0, internalW, internalH);
+
+    if (plate) {
+        const nameW = textWidth(plate.who, 1) + 4;
+        const room = internalW - 14 - nameW;
+        const words = wrap(plate.text, room);
+        const boxW = Math.min(internalW - 8,
+            nameW + Math.max(...words.map((w) => textWidth(w, 1))) + 6);
+        const boxH = words.length * 9 + 4;
+        const bx = Math.round((internalW - boxW) / 2);
+        const by = internalH - boxH - 6;
+        hctx.globalAlpha = Math.min(1, plate.life / 0.35);
+        hctx.fillStyle = 'rgba(47,38,32,0.78)';
+        hctx.fillRect(bx - 2, by - 2, boxW + 4, boxH + 4);
+        hctx.fillStyle = P.paper;
+        hctx.fillRect(bx, by, nameW, 9);
+        drawText(hctx, plate.who, bx + 2, by + 1, P.ink, 1);
+        words.forEach((w, i) => drawText(hctx, w, bx + nameW + 3, by + 1 + i * 9, P.paper, 1));
+        hctx.globalAlpha = 1;
+    }
     const label = clockText();
     const w = textWidth(label, 1);
     const x = internalW - w - 4;
@@ -844,6 +990,11 @@ function step(): void {
     // the morning comes round again, and the ending is still the pile on the bed.
     dayMinutes = (dayMinutes + dt * MINUTES_PER_SECOND) % 1440;
     updateLight();
+    for (const m of family) m.group.visible = present(m);
+    if (plate) {
+        plate.life -= dt;
+        if (plate.life <= 0) plate = null;
+    }
 
     skyDome.position.copy(camera.position);
     stars.position.copy(camera.position);
@@ -866,7 +1017,10 @@ requestAnimationFrame(step);
         roof: roof.visible,
         clock: clockText(),
         dayMinutes,
+        plate: plate ? plate.who + ': ' + plate.text : null,
+        family: family.map((m) => ({ name: m.name, visible: m.group.visible })),
     }),
+    talk: () => tryTalk(),
     setClock: (m: number) => { dayMinutes = m; },
     teleport: (x: number, z: number) => { player.x = x; player.z = z; },
     look: (y: number) => { yaw = y; },

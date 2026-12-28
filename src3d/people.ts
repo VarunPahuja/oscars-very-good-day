@@ -87,15 +87,21 @@ export function buildHuman(look: Look, pose: Pose): THREE.Group {
     const head = bx(w * 0.74, headH, w * 0.68, look.skin, 0, headY, 0);
     g.add(head);
     if (look.hairStyle === 'cap') {
-        g.add(bx(w * 0.8, headH * 0.5, w * 0.72, look.hair, 0, headY + headH * 0.34, 0));
+        g.add(bx(w * 0.78, headH * 0.34, w * 0.7, look.hair, 0, headY + headH * 0.4, -0.02));
     } else if (look.hairStyle === 'bun') {
         g.add(bx(w * 0.78, headH * 0.42, w * 0.7, look.hair, 0, headY + headH * 0.36, -0.02));
         g.add(bx(w * 0.3, headH * 0.3, w * 0.3, look.hair, 0, headY + headH * 0.1, -w * 0.42));
     } else if (look.hairStyle === 'crop') {
         g.add(bx(w * 0.76, headH * 0.3, w * 0.68, look.hair, 0, headY + headH * 0.42, 0));
     }
+    // A face, so a person reads as a person at playing distance: two eyes and
+    // a nose on the front of the head, whatever else the look has.
+    const faceZ = w * 0.37;
+    g.add(bx(w * 0.12, 0.09, 0.04, '#2f2620', -w * 0.2, headY + headH * 0.12, faceZ));
+    g.add(bx(w * 0.12, 0.09, 0.04, '#2f2620', w * 0.2, headY + headH * 0.12, faceZ));
+    g.add(bx(w * 0.1, 0.12, 0.06, look.skin, 0, headY - headH * 0.05, faceZ + 0.02));
     if (look.glasses) {
-        g.add(bx(w * 0.62, 0.06, 0.04, '#2f2620', 0, headY + headH * 0.1, w * 0.36));
+        g.add(bx(w * 0.62, 0.07, 0.05, '#2f2620', 0, headY + headH * 0.12, faceZ + 0.01));
     }
 
     // Arms. Seated, the hands rest on the knees; standing, they hang.

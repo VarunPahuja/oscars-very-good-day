@@ -29382,15 +29382,19 @@ void main() {
     const head2 = bx(w * 0.74, headH, w * 0.68, look.skin, 0, headY, 0);
     g.add(head2);
     if (look.hairStyle === "cap") {
-      g.add(bx(w * 0.8, headH * 0.5, w * 0.72, look.hair, 0, headY + headH * 0.34, 0));
+      g.add(bx(w * 0.78, headH * 0.34, w * 0.7, look.hair, 0, headY + headH * 0.4, -0.02));
     } else if (look.hairStyle === "bun") {
       g.add(bx(w * 0.78, headH * 0.42, w * 0.7, look.hair, 0, headY + headH * 0.36, -0.02));
       g.add(bx(w * 0.3, headH * 0.3, w * 0.3, look.hair, 0, headY + headH * 0.1, -w * 0.42));
     } else if (look.hairStyle === "crop") {
       g.add(bx(w * 0.76, headH * 0.3, w * 0.68, look.hair, 0, headY + headH * 0.42, 0));
     }
+    const faceZ = w * 0.37;
+    g.add(bx(w * 0.12, 0.09, 0.04, "#2f2620", -w * 0.2, headY + headH * 0.12, faceZ));
+    g.add(bx(w * 0.12, 0.09, 0.04, "#2f2620", w * 0.2, headY + headH * 0.12, faceZ));
+    g.add(bx(w * 0.1, 0.12, 0.06, look.skin, 0, headY - headH * 0.05, faceZ + 0.02));
     if (look.glasses) {
-      g.add(bx(w * 0.62, 0.06, 0.04, "#2f2620", 0, headY + headH * 0.1, w * 0.36));
+      g.add(bx(w * 0.62, 0.07, 0.05, "#2f2620", 0, headY + headH * 0.12, faceZ + 0.01));
     }
     const armY = torsoY + torsoH * 0.1;
     const armLen = torsoH * 0.95;
@@ -29416,6 +29420,253 @@ void main() {
     g.add(bx(0.12, 0.46, 0.12, "#6b4630", 0.34, 0.23, 0.3));
     return g;
   }
+
+  // src/game/content/people.ts
+  var CAST = [
+    {
+      // Fun. Only Oscar starts the extra love, so nothing happens here unless
+      // the player leans in.
+      id: "papa",
+      name: "Papa",
+      at: { x: 24.4, y: 11.4 },
+      look: {
+        shirt: "#4f6390",
+        shirtDark: "#3f5074",
+        skin: "#c4865e",
+        hair: "#3a2f2a",
+        build: "stocky",
+        hairStyle: "parted",
+        moustache: true
+      },
+      who: "oscar",
+      beats: [
+        {
+          prompt: "LEAN ON HIM",
+          ask: ["LEAN? LEAN?", "LEAN. JUST LEAN.", "I AM LEANING."],
+          caption: ["LEANED. EXCELLENT.", "HE IS WARM. I AM LEANING.", "STILL LEANING."],
+          line: [
+            "Oi. Oi. Look at him. He knows.",
+            "Arre, chalo. Sit. Sit.",
+            "Shabash. Now let me sit.",
+            "You are heavy, you know that?"
+          ],
+          pose: "sit",
+          crouch: true,
+          duration: 2,
+          effect: "hearts",
+          again: {
+            prompt: "EXTRA LOVE",
+            caption: ["EXTRA LOVE. WORTH IT.", "NOT MOVING. HE CAN CARRY ME."],
+            line: ["Arre, bas, bas.", "Alright. Enough now. Enough."],
+            pose: "sit",
+            duration: 2.4,
+            effect: "hearts"
+          }
+        }
+      ]
+    },
+    {
+      // Cuddles, either way round. Both routes land in the same cuddle.
+      id: "ani",
+      name: "Ani",
+      at: { x: 17.6, y: 11.4 },
+      look: {
+        shirt: "#a45f78",
+        shirtDark: "#8b4d63",
+        skin: "#d9a179",
+        hair: "#241a18",
+        build: "slim",
+        hairStyle: "long"
+      },
+      who: "both",
+      cooldown: 24,
+      beats: [
+        {
+          prompt: "CUDDLE",
+          ask: ["CUDDLE? CUDDLE?", "CUDDLE. PLEASE."],
+          theyStart: ["Who is this? Who is this little man?", "Arre, come here. Come."],
+          caption: ["CUDDLE. YES.", "BEST PART OF THE DAY."],
+          line: [
+            "Come here. Come here. Yes. There.",
+            "Look at your face. Look at it.",
+            "My baby. My big baby."
+          ],
+          pose: "sit",
+          crouch: true,
+          duration: 2.6,
+          effect: "hearts"
+        }
+      ]
+    },
+    {
+      // Him. Physical stuff only: rough play and wrestling, no cuddles. He
+      // starts it, or Oscar asks him to play.
+      id: "human",
+      name: "Human",
+      at: { x: 16.6, y: 19.4 },
+      look: {
+        shirt: "#7b8794",
+        shirtDark: "#65707b",
+        skin: "#c98d67",
+        hair: "#241c1a",
+        glasses: true,
+        build: "regular",
+        hairStyle: "short"
+      },
+      who: "both",
+      cooldown: 20,
+      playsBall: true,
+      wanders: true,
+      beats: [
+        {
+          prompt: "ASK TO PLAY",
+          ask: ["PLAY? PLAY? PLAY?", "BALL. BALL. BALL."],
+          theyStart: ["Oi. Want to play?", "Come here. Get this."],
+          caption: ["WRESTLE. YES.", "HE STARTED IT."],
+          line: [
+            "Go on then. Bet you do not get it.",
+            "Ha. Again? Again.",
+            "Shabash. Now give it back.",
+            "Come on. Come on. Get it."
+          ],
+          pose: "sit",
+          duration: 2.4,
+          effect: "sparkles"
+        }
+      ]
+    },
+    {
+      // Food and cuddles, either way round, and the extra love on the cuddle.
+      // Food is its own beat: the prompt rotates.
+      id: "mamma",
+      name: "Mamma",
+      at: { x: 25.2, y: 18.6 },
+      look: {
+        shirt: "#6d8a5f",
+        shirtDark: "#57734c",
+        skin: "#c98d67",
+        hair: "#3a2b26",
+        build: "round",
+        saree: true,
+        bun: true
+      },
+      who: "both",
+      cooldown: 26,
+      beats: [
+        {
+          prompt: "CUDDLE",
+          ask: ["CUDDLE? CUDDLE?", "A LITTLE CUDDLE?"],
+          theyStart: ["Come here. Come. Sit properly.", "Arre, come. Come to me."],
+          caption: ["CUDDLE. GOOD.", "SHE PUT THE THING DOWN."],
+          line: ["Look at him. Nothing on him.", "Bas, bas. Sit.", "Are you cold? You are cold."],
+          pose: "sit",
+          crouch: true,
+          duration: 2.4,
+          effect: "hearts",
+          again: {
+            prompt: "EXTRA LOVE",
+            caption: ["EXTRA LOVE. OBVIOUSLY.", "ONE MORE. SHE SAID ONE MORE."],
+            line: ["That is enough now. Enough.", "Haan, haan. Now go and run."],
+            pose: "sit",
+            duration: 2.4,
+            effect: "hearts"
+          }
+        },
+        {
+          prompt: "ASK FOR FOOD",
+          ask: ["FOOD? FOOD?", "I SMELL SOMETHING."],
+          theyStart: ["Sit. Sit properly.", "Hungry? Come."],
+          caption: ["IT WAS FOOD.", "FOOD. FOR ME."],
+          line: [
+            "Are you hungry? Eat. Eat.",
+            "Haan, finish it. All of it.",
+            "There. Now go and drink some water."
+          ],
+          pose: "sniff",
+          crouch: true,
+          duration: 2.2,
+          effect: "sparkles"
+        }
+      ]
+    },
+    {
+      // The maid, and his best friend. In the house every day, and he was a
+      // tail to her the whole time. He trails her; she scolds him; neither of
+      // them means it or minds it.
+      id: "mausi",
+      name: "Mausi",
+      hours: [10, 17],
+      at: { x: 22.6, y: 19.4 },
+      look: {
+        shirt: "#8a5a6b",
+        shirtDark: "#75495a",
+        skin: "#b87f5c",
+        hair: "#241a18",
+        apron: "#e3dcc8",
+        bun: true,
+        build: "stocky"
+      },
+      who: "oscar",
+      cooldown: 18,
+      beats: [
+        {
+          prompt: "FOLLOW HER",
+          ask: ["I AM HELPING.", "WITH YOU. I AM WITH YOU."],
+          caption: ["STILL HELPING.", "I AM HELPING."],
+          line: ["You again.", "Under my feet all morning.", "Out of the way. Arre.", "Do you have nothing to do?"],
+          pose: "walk",
+          duration: 2.6,
+          effect: "hearts",
+          theyWalk: { dx: 2, dy: 0 }
+        },
+        {
+          // She starts this one, when he is near and she has something
+          // for him.
+          who: "them",
+          prompt: "ASK FOR FOOD",
+          theyStart: ["Here. Quick.", "Oi. Come here."],
+          caption: ["FOR ME. SPECIFICALLY.", "THAT WAS FOR ME."],
+          line: ["Eat. Do not tell anyone.", "Quickly. Before someone sees.", "Bas. That is all. Go."],
+          pose: "sniff",
+          duration: 2.2,
+          effect: "sparkles"
+        }
+      ]
+    },
+    {
+      // Oscar is delighted. Nanu is not. Nobody is sad about it.
+      id: "nanu",
+      name: "Nanu",
+      at: { x: 10.4, y: 18.4 },
+      look: {
+        shirt: "#b9b3a4",
+        shirtDark: "#a09a8c",
+        skin: "#bd8663",
+        hair: "#d8d4cc",
+        build: "slim",
+        hairStyle: "bald",
+        old: true,
+        glasses: true
+      },
+      who: "oscar",
+      beats: [
+        {
+          prompt: "SAY HI",
+          ask: ["NANU. NANU. NANU.", "NANU. I AM HERE."],
+          caption: ["NANU IS HERE. BEST DAY.", "HE SAID MY NAME."],
+          line: [
+            "Arre. Move.",
+            "Move. I said move.",
+            "I am not getting up. You move.",
+            "Haan, haan. Sit there then."
+          ],
+          pose: "sit",
+          duration: 2,
+          effect: "hearts"
+        }
+      ]
+    }
+  ];
 
   // src3d/main.ts
   var INTERNAL_LINES = 216;
@@ -29829,6 +30080,35 @@ void main() {
         scene.add(sk);
       }
     }
+    const rugColour = {
+      blue: "#8aa2c4",
+      red: "#b8767a",
+      green: "#93ab7a",
+      plum: "#a07c9c",
+      sand: "#d8c39a"
+    };
+    for (const r of ROOMS) {
+      if (!r.rug) continue;
+      const rug = new Mesh(
+        new BoxGeometry(r.x1 - r.x0 - 2.4, 0.04, r.y1 - r.y0 - 2.4),
+        mat2(rugColour[r.rug] || "#d8c39a")
+      );
+      rug.position.set(wx((r.x0 + r.x1) / 2), 0.03, wz((r.y0 + r.y1) / 2));
+      rug.receiveShadow = true;
+      scene.add(rug);
+    }
+    const stool = new Mesh(new BoxGeometry(0.7, 0.44, 0.7), mat2(P.floor2));
+    stool.position.set(wx(15.6), 0.22, wz(20.2));
+    scene.add(stool);
+    const lampBase = new Mesh(new BoxGeometry(0.18, 0.5, 0.18), mat2(P.stoneDark));
+    lampBase.position.set(wx(16.4), 0.95, wz(20.4));
+    scene.add(lampBase);
+    const lampShade = new Mesh(new BoxGeometry(0.5, 0.34, 0.5), mat2("#f2d79a"));
+    lampShade.position.set(wx(16.4), 1.35, wz(20.4));
+    scene.add(lampShade);
+    const doormat = new Mesh(new BoxGeometry(1.9, 0.05, 1), mat2("#9a7f5e"));
+    doormat.position.set(wx(17.5), 0.03, wz(22.4));
+    scene.add(doormat);
     for (const [tx, ty] of [[17.4, 14.1], [24.4, 14.1]]) {
       const frame = new Mesh(new BoxGeometry(1.1, 0.8, 0.1), pictureMat);
       frame.position.set(wx(tx), 1.7, wz(ty) + 0.3);
@@ -29924,9 +30204,72 @@ void main() {
   oscar.add(body, haunch, chest, featherL, featherR, neck, head, skull, muzzle, nose, eyeL, eyeR, earL, earR, tailRoot);
   oscar.position.set(wx(LANDMARKS.houseDoor.x), 0, wz(LANDMARKS.houseDoor.y + 4));
   scene.add(oscar);
+  function lookFor(l) {
+    const build = l.build === "slim" ? "thin" : l.build === "stocky" || l.build === "round" ? "stocky" : "regular";
+    const hairStyle = l.hairStyle === "bald" ? "bald" : l.bun || l.hairStyle === "tied" ? "bun" : l.hairStyle === "curly" || l.hairStyle === "long" ? "crop" : "cap";
+    return {
+      build,
+      shirt: l.shirt,
+      shirtDark: l.shirtDark,
+      skin: l.skin,
+      hair: l.hair,
+      hairStyle,
+      glasses: l.glasses,
+      saree: l.saree,
+      apron: l.apron
+    };
+  }
+  var family = CAST.map((c2) => {
+    const g = buildHuman(lookFor(c2.look), "stand");
+    g.position.set(wx(c2.at.x), 0, wz(c2.at.y));
+    g.rotation.y = Math.PI;
+    scene.add(g);
+    const lines = [];
+    for (const b of c2.beats) {
+      const l = b.line;
+      if (Array.isArray(l)) lines.push(...l);
+      else if (l) lines.push(l);
+    }
+    return {
+      name: c2.name,
+      x: wx(c2.at.x),
+      z: wz(c2.at.y),
+      group: g,
+      lines,
+      hours: c2.hours
+    };
+  });
+  function present(m) {
+    if (!m.hours) return true;
+    const h = dayMinutes / 60;
+    return h >= m.hours[0] && h < m.hours[1];
+  }
+  var plate = null;
+  function dwellFor(text) {
+    return Math.max(1.2, Math.min(4, 0.6 + text.length * 0.048));
+  }
+  function say(who, text) {
+    plate = { who, text, life: dwellFor(text) };
+  }
+  function tryTalk() {
+    let best = null;
+    let bestD = 3.2;
+    for (const m of family) {
+      if (!present(m)) continue;
+      const d = Math.hypot(m.x - player.x, m.z - player.z);
+      if (d < bestD) {
+        bestD = d;
+        best = m;
+      }
+    }
+    if (best && best.lines.length > 0) {
+      say(best.name, best.lines[Math.floor(Math.random() * best.lines.length)]);
+    }
+  }
   var keys = /* @__PURE__ */ new Set();
   window.addEventListener("keydown", (e) => {
     keys.add(e.key.toLowerCase());
+    if (e.key === " " || e.key === "Enter") tryTalk();
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(e.key.toLowerCase())) e.preventDefault();
   });
   window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
@@ -30065,8 +30408,44 @@ void main() {
     scene.background.copy(sky);
     scene.fog.color.copy(low);
   }
+  function wrap(text, maxW) {
+    const words = text.toUpperCase().split(" ");
+    const rows = [];
+    let row = "";
+    for (const w of words) {
+      const next = row ? row + " " + w : w;
+      if (textWidth(next, 1) > maxW && row) {
+        rows.push(row);
+        row = w;
+      } else {
+        row = next;
+      }
+    }
+    if (row) rows.push(row);
+    return rows;
+  }
   function drawHud() {
     hctx.clearRect(0, 0, internalW, internalH);
+    if (plate) {
+      const nameW = textWidth(plate.who, 1) + 4;
+      const room = internalW - 14 - nameW;
+      const words = wrap(plate.text, room);
+      const boxW = Math.min(
+        internalW - 8,
+        nameW + Math.max(...words.map((w2) => textWidth(w2, 1))) + 6
+      );
+      const boxH = words.length * 9 + 4;
+      const bx2 = Math.round((internalW - boxW) / 2);
+      const by = internalH - boxH - 6;
+      hctx.globalAlpha = Math.min(1, plate.life / 0.35);
+      hctx.fillStyle = "rgba(47,38,32,0.78)";
+      hctx.fillRect(bx2 - 2, by - 2, boxW + 4, boxH + 4);
+      hctx.fillStyle = P.paper;
+      hctx.fillRect(bx2, by, nameW, 9);
+      drawText(hctx, plate.who, bx2 + 2, by + 1, P.ink, 1);
+      words.forEach((w2, i) => drawText(hctx, w2, bx2 + nameW + 3, by + 1 + i * 9, P.paper, 1));
+      hctx.globalAlpha = 1;
+    }
     const label = clockText();
     const w = textWidth(label, 1);
     const x = internalW - w - 4;
@@ -30126,6 +30505,11 @@ void main() {
     sun.target.updateMatrixWorld();
     dayMinutes = (dayMinutes + dt * MINUTES_PER_SECOND) % 1440;
     updateLight();
+    for (const m of family) m.group.visible = present(m);
+    if (plate) {
+      plate.life -= dt;
+      if (plate.life <= 0) plate = null;
+    }
     skyDome.position.copy(camera.position);
     stars.position.copy(camera.position);
     updateCamera(dt, !started);
@@ -30145,8 +30529,11 @@ void main() {
       cam: [camera.position.x, camera.position.y, camera.position.z],
       roof: roof.visible,
       clock: clockText(),
-      dayMinutes
+      dayMinutes,
+      plate: plate ? plate.who + ": " + plate.text : null,
+      family: family.map((m) => ({ name: m.name, visible: m.group.visible }))
     }),
+    talk: () => tryTalk(),
     setClock: (m) => {
       dayMinutes = m;
     },
