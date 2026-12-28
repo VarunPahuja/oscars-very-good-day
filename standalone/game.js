@@ -2478,6 +2478,7 @@ var Oscar = (() => {
     let golden = false;
     let floofed = 0;
     let mapOpen = false;
+    let walkTo = null;
     let goalSaid = false;
     const agendaDone = /* @__PURE__ */ new Set();
     const GOAL_BAND_Y = 26;
@@ -2951,10 +2952,23 @@ var Oscar = (() => {
           my += jy / Math.max(jm, 18);
         }
       }
-      const mag = Math.hypot(mx, my);
+      let mag = Math.hypot(mx, my);
       if (mag > 1) {
         mx /= mag;
         my /= mag;
+      }
+      if (mag > 0.1 && walkTo) walkTo = null;
+      if (walkTo && mag <= 0.1) {
+        const dx = walkTo.x - oscar.x;
+        const dy = walkTo.y - oscar.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 6) {
+          walkTo = null;
+        } else {
+          mx = dx / d;
+          my = dy / d;
+          mag = 1;
+        }
       }
       if (oscar.poseT > 0) {
         oscar.poseT -= dt;
@@ -3317,6 +3331,17 @@ var Oscar = (() => {
       if (mode === "endcard") {
         drawEndCard();
       }
+      if (walkTo && mode === "play") {
+        const k2 = scale / uiDiv;
+        const sx = Math.round((walkTo.x - cam.x) * k2);
+        const sy = Math.round((walkTo.y - cam.y) * k2);
+        ctx.strokeStyle = P.paper;
+        ctx.globalAlpha = 0.9;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, 6, 3, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
       if (mapOpen && mode === "play") drawMap2();
     }
     function beginUi() {
@@ -3586,7 +3611,22 @@ var Oscar = (() => {
         return;
       }
       if (!lastInputTouch) {
-        actionQueued = true;
+        if (floaters.length > 0) {
+          actionQueued = true;
+          return;
+        }
+        const k = scale / uiDiv;
+        const wx2 = cam.x + p.x / k;
+        const wy2 = cam.y + p.y / k;
+        const who = actors.find((a) => Math.hypot(a.x - wx2, a.y - wy2) < 26);
+        if (who) {
+          const dx = oscar.x - who.x;
+          const dy = oscar.y - who.y;
+          const d = Math.hypot(dx, dy) || 1;
+          walkTo = { x: who.x + dx / d * 26, y: who.y + dy / d * 26 };
+        } else {
+          walkTo = { x: wx2, y: wy2 };
+        }
         return;
       }
       if (p.x < viewW * 0.5) {
@@ -3677,6 +3717,7 @@ var Oscar = (() => {
         clock: clockText(),
         dayMinutes,
         plate: floaters.length > 0 ? floaters[0].who + ": " + floaters[0].text : null,
+        walkTo: walkTo ? [Math.round(walkTo.x), Math.round(walkTo.y)] : null,
         queued: lineQueue.length
       }),
       // Start a beat with the nth of the cast, for the auto-advance check.

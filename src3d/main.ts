@@ -713,6 +713,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
 
     const family: FamilyMember[] = CAST.map((c) => {
         const g = buildHuman(lookFor(c.look), c.pose === 'sit' ? 'sit' : 'stand');
+        g.name = 'person:' + c.id;
         g.position.set(wx(c.at.x), 0, wz(c.at.y));
         g.rotation.y = Math.PI;
         scene.add(g);
@@ -987,6 +988,28 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         const ny = -(((e.clientY - box.top) / Math.max(1, box.height)) * 2 - 1);
         const rc = new THREE.Raycaster();
         rc.setFromCamera(new THREE.Vector2(nx, ny), camera);
+        // A click on one of them walks him to talking range, not to the ground
+        // on the far side of them.
+        const people = rc.intersectObjects(family.map((m) => m.group), true);
+        if (people.length > 0) {
+            let node: THREE.Object3D | null = people[0].object;
+            let who: FamilyMember | null = null;
+            while (node) {
+                who = family.find((m) => m.group === node) || null;
+                if (who) break;
+                node = node.parent;
+            }
+            if (who) {
+                const dx = player.x - who.x;
+                const dz = player.z - who.z;
+                const d = Math.hypot(dx, dz) || 1;
+                const near = 1.15;
+                walkTo = { x: who.x + (dx / d) * near, z: who.z + (dz / d) * near };
+                marker.position.set(walkTo.x, 0.08, walkTo.z);
+                marker.visible = true;
+                return;
+            }
+        }
         const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
         const hit = new THREE.Vector3();
         if (rc.ray.intersectPlane(ground, hit)) {
@@ -1561,7 +1584,10 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             prompt: currentPrompt(),
             found: foundCount(),
             ended,
-            family: family.map((m) => ({ name: m.name, visible: m.group.visible })),
+            family: family.map((m) => ({
+                id: m.id, name: m.name, visible: m.group.visible,
+                x: Math.round(m.x * 100) / 100, z: Math.round(m.z * 100) / 100,
+            })),
         }),
         talk: () => tryTalk(),
         trace: () => trace.slice(),

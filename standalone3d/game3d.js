@@ -31083,6 +31083,7 @@ void main() {
     }
     const family = CAST.map((c2) => {
       const g = buildHuman(lookFor(c2.look), c2.pose === "sit" ? "sit" : "stand");
+      g.name = "person:" + c2.id;
       g.position.set(wx(c2.at.x), 0, wz(c2.at.y));
       g.rotation.y = Math.PI;
       scene.add(g);
@@ -31327,6 +31328,26 @@ void main() {
       const ny = -((e.clientY - box2.top) / Math.max(1, box2.height) * 2 - 1);
       const rc = new Raycaster();
       rc.setFromCamera(new Vector2(nx, ny), camera);
+      const people = rc.intersectObjects(family.map((m) => m.group), true);
+      if (people.length > 0) {
+        let node = people[0].object;
+        let who = null;
+        while (node) {
+          who = family.find((m) => m.group === node) || null;
+          if (who) break;
+          node = node.parent;
+        }
+        if (who) {
+          const dx = player.x - who.x;
+          const dz = player.z - who.z;
+          const d = Math.hypot(dx, dz) || 1;
+          const near = 1.15;
+          walkTo = { x: who.x + dx / d * near, z: who.z + dz / d * near };
+          marker.position.set(walkTo.x, 0.08, walkTo.z);
+          marker.visible = true;
+          return;
+        }
+      }
       const ground2 = new Plane(new Vector3(0, 1, 0), 0);
       const hit = new Vector3();
       if (rc.ray.intersectPlane(ground2, hit)) {
@@ -31801,7 +31822,13 @@ void main() {
         prompt: currentPrompt(),
         found: foundCount(),
         ended,
-        family: family.map((m) => ({ name: m.name, visible: m.group.visible }))
+        family: family.map((m) => ({
+          id: m.id,
+          name: m.name,
+          visible: m.group.visible,
+          x: Math.round(m.x * 100) / 100,
+          z: Math.round(m.z * 100) / 100
+        }))
       }),
       talk: () => tryTalk(),
       trace: () => trace.slice(),

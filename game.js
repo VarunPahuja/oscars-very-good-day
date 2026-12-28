@@ -2503,6 +2503,7 @@
     let golden = false;
     let floofed = 0;
     let mapOpen = false;
+    let walkTo = null;
     let goalSaid = false;
     const agendaDone = /* @__PURE__ */ new Set();
     const GOAL_BAND_Y = 26;
@@ -2976,10 +2977,23 @@
           my += jy / Math.max(jm, 18);
         }
       }
-      const mag = Math.hypot(mx, my);
+      let mag = Math.hypot(mx, my);
       if (mag > 1) {
         mx /= mag;
         my /= mag;
+      }
+      if (mag > 0.1 && walkTo) walkTo = null;
+      if (walkTo && mag <= 0.1) {
+        const dx = walkTo.x - oscar.x;
+        const dy = walkTo.y - oscar.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 6) {
+          walkTo = null;
+        } else {
+          mx = dx / d;
+          my = dy / d;
+          mag = 1;
+        }
       }
       if (oscar.poseT > 0) {
         oscar.poseT -= dt;
@@ -3342,6 +3356,17 @@
       if (mode === "endcard") {
         drawEndCard2();
       }
+      if (walkTo && mode === "play") {
+        const k2 = scale / uiDiv;
+        const sx = Math.round((walkTo.x - cam.x) * k2);
+        const sy = Math.round((walkTo.y - cam.y) * k2);
+        ctx.strokeStyle = P.paper;
+        ctx.globalAlpha = 0.9;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, 6, 3, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
       if (mapOpen && mode === "play") drawMap2();
     }
     function beginUi() {
@@ -3611,7 +3636,22 @@
         return;
       }
       if (!lastInputTouch) {
-        actionQueued = true;
+        if (floaters.length > 0) {
+          actionQueued = true;
+          return;
+        }
+        const k = scale / uiDiv;
+        const wx2 = cam.x + p.x / k;
+        const wy2 = cam.y + p.y / k;
+        const who = actors.find((a) => Math.hypot(a.x - wx2, a.y - wy2) < 26);
+        if (who) {
+          const dx = oscar.x - who.x;
+          const dy = oscar.y - who.y;
+          const d = Math.hypot(dx, dy) || 1;
+          walkTo = { x: who.x + dx / d * 26, y: who.y + dy / d * 26 };
+        } else {
+          walkTo = { x: wx2, y: wy2 };
+        }
         return;
       }
       if (p.x < viewW * 0.5) {
@@ -3702,6 +3742,7 @@
         clock: clockText(),
         dayMinutes,
         plate: floaters.length > 0 ? floaters[0].who + ": " + floaters[0].text : null,
+        walkTo: walkTo ? [Math.round(walkTo.x), Math.round(walkTo.y)] : null,
         queued: lineQueue.length
       }),
       // Start a beat with the nth of the cast, for the auto-advance check.
@@ -33353,6 +33394,7 @@ void main() {
     }
     const family = CAST.map((c2) => {
       const g = buildHuman(lookFor(c2.look), c2.pose === "sit" ? "sit" : "stand");
+      g.name = "person:" + c2.id;
       g.position.set(wx(c2.at.x), 0, wz(c2.at.y));
       g.rotation.y = Math.PI;
       scene.add(g);
@@ -33597,6 +33639,26 @@ void main() {
       const ny = -((e.clientY - box2.top) / Math.max(1, box2.height) * 2 - 1);
       const rc = new Raycaster();
       rc.setFromCamera(new Vector2(nx, ny), camera);
+      const people = rc.intersectObjects(family.map((m) => m.group), true);
+      if (people.length > 0) {
+        let node = people[0].object;
+        let who = null;
+        while (node) {
+          who = family.find((m) => m.group === node) || null;
+          if (who) break;
+          node = node.parent;
+        }
+        if (who) {
+          const dx = player.x - who.x;
+          const dz = player.z - who.z;
+          const d = Math.hypot(dx, dz) || 1;
+          const near = 1.15;
+          walkTo = { x: who.x + dx / d * near, z: who.z + dz / d * near };
+          marker.position.set(walkTo.x, 0.08, walkTo.z);
+          marker.visible = true;
+          return;
+        }
+      }
       const ground2 = new Plane(new Vector3(0, 1, 0), 0);
       const hit = new Vector3();
       if (rc.ray.intersectPlane(ground2, hit)) {
@@ -34071,7 +34133,13 @@ void main() {
         prompt: currentPrompt(),
         found: foundCount(),
         ended,
-        family: family.map((m) => ({ name: m.name, visible: m.group.visible }))
+        family: family.map((m) => ({
+          id: m.id,
+          name: m.name,
+          visible: m.group.visible,
+          x: Math.round(m.x * 100) / 100,
+          z: Math.round(m.z * 100) / 100
+        }))
       }),
       talk: () => tryTalk(),
       trace: () => trace.slice(),
