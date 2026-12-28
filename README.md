@@ -26,6 +26,7 @@ The prompt bubble over Oscar tells you what the paw will do where he is standing
 - Interactions: sniff, dig, drink at the bowl, nap on the bed, fetch the ball,
   give the ball back, get patted, paddle in the pond, head in through the door.
 - A title screen with a portrait, an ending, and a restart button.
+- A cast of characters, each with their own interaction (see below).
 
 ## How it is built
 
@@ -54,7 +55,7 @@ src/
     content/
       layout.ts        sizes, house, garden, pond, paths, trees, props, dig spots, smells
       items.ts         the six things and what he says when he finds each one
-      people.ts        who else is in the world and where they stand
+      people.ts        the cast: names, places, looks, and each one's interaction
       text.ts          every word on screen
 standalone/
   index.html           run the game with no build step
@@ -77,6 +78,33 @@ npx esbuild src/game/engine.ts --bundle --format=iife --global-name=Oscar \
 `src/game/engine.ts` exports `mountOscar(canvas, host)`, so it can also be dropped
 into any other page that has a canvas and a sized parent element.
 
+## Characters
+
+Everyone in the world lives in `src/game/content/people.ts`. Each character is one
+object: an `id`, a `name`, a tile position (`at`), a `look` (shirt, skin, hair
+colours and optional glasses), the `prompt` Oscar gets when he stands near them,
+Oscar's `caption` for the moment, an optional `theirLine` for what they say back,
+and a `beat` - the one thing that character does with him.
+
+The engine knows the beats, not the people. A character picks one:
+
+| beat | what happens |
+| --- | --- |
+| `pats` | they crouch, he sits, hearts |
+| `treat` | they crouch, he sniffs out what is in the hand, sparkles |
+| `photo` | they crouch, the screen flashes, a photo is taken |
+| `towel` | they rub him down and the droplets fly |
+| `walk` | they set off and he trots after |
+| `throw` | they throw the ball (whoever has `playsBall: true` gets it back) |
+
+`pose` sets what Oscar does during the beat and `duration` how long it lasts.
+They speak first, then he answers, so the two captions never sit on top of each
+other.
+
+**Placeholder.** The single character in the file is a placeholder so the system
+can be built and tested. It is marked `placeholder: true`, the engine logs a
+warning at startup while it is present, and it must not ship.
+
 ## Changing the world
 
 The engine never decides what is in the world; it only knows how to draw and
@@ -86,7 +114,8 @@ simulate it. Everything a player sees lives in `src/game/content/`:
   polylines, every tree and bush, the props, the six dig spots, the smells and the
   landmarks (bed, bowl, ball, door). All in tiles.
 - `items.ts` — the six finds, in HUD order, with the line he says for each.
-- `people.ts` — the person in the world, where they start and where they go.
+- `people.ts` — the cast: who is in the world, where they stand, how they look
+  and what Oscar does with each of them.
 - `text.ts` — titles, prompts, floaters, the ending card.
 
 Swapping the setting is a content edit, not an engine change.

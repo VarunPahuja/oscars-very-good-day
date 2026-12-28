@@ -260,7 +260,17 @@ var Oscar = (() => {
     px(ctx, x - 2, y + 1, 2, 1, c);
     px(ctx, x + 1, y + 1, 2, 1, c);
   }
-  function drawHuman(ctx, dir, frame, pose) {
+  var DEFAULT_LOOK = {
+    shirt: "#8b8f96",
+    shirtDark: "#767a82",
+    skin: "#c98d67",
+    hair: "#2a1f1c"
+  };
+  function drawHuman(ctx, dir, frame, pose, look = DEFAULT_LOOK) {
+    const shirt = look.shirt;
+    const shirtDark = look.shirtDark;
+    const skin = look.skin;
+    const hair = look.hair;
     const walking = pose === "walk";
     const step = Math.floor(frame) % 4;
     const swing = walking ? step === 1 ? 1 : step === 3 ? -1 : 0 : 0;
@@ -271,21 +281,21 @@ var Oscar = (() => {
     px(ctx, -5 - swing, -2, 4, 2, P.ink);
     px(ctx, 2 + swing, -2, 4, 2, P.ink);
     const ty = -27 + crouch + bob;
-    ell(ctx, 0, ty + 5, 6.4, 6.4, P.shirt);
-    ell(ctx, -4, ty + 6, 2.6, 4.6, P.shirtDark);
-    ell(ctx, 4, ty + 6, 2.6, 4.6, P.shirtDark);
+    ell(ctx, 0, ty + 5, 6.4, 6.4, shirt);
+    ell(ctx, -4, ty + 6, 2.6, 4.6, shirtDark);
+    ell(ctx, 4, ty + 6, 2.6, 4.6, shirtDark);
     px(ctx, -5, ty + 9, 10, 2, P.panel);
-    px(ctx, -9, ty + 2, 2, 8, P.shirt);
-    px(ctx, 7, ty + 2, 2, 8, P.shirt);
-    px(ctx, -9, ty + 10, 2, 2, P.skin);
-    px(ctx, 7, ty + 10, 2, 2, P.skin);
+    px(ctx, -9, ty + 2, 2, 8, shirt);
+    px(ctx, 7, ty + 2, 2, 8, shirt);
+    px(ctx, -9, ty + 10, 2, 2, skin);
+    px(ctx, 7, ty + 10, 2, 2, skin);
     const hy = ty - 9;
-    ell(ctx, 0, hy + 4, 5, 5, P.skin);
-    px(ctx, -5, hy, 10, 3, P.hair);
-    px(ctx, -6, hy + 1, 2, 5, P.hair);
-    px(ctx, 4, hy + 1, 2, 5, P.hair);
-    px(ctx, -4, hy - 2, 8, 2, P.hair);
-    px(ctx, -2, hy - 3, 5, 1, P.hair);
+    ell(ctx, 0, hy + 4, 5, 5, skin);
+    px(ctx, -5, hy, 10, 3, hair);
+    px(ctx, -6, hy + 1, 2, 5, hair);
+    px(ctx, 4, hy + 1, 2, 5, hair);
+    px(ctx, -4, hy - 2, 8, 2, hair);
+    px(ctx, -2, hy - 3, 5, 1, hair);
     if (dir !== "up") {
       px(ctx, -5, hy + 3, 4, 1, P.panel);
       px(ctx, 1, hy + 3, 4, 1, P.panel);
@@ -296,6 +306,13 @@ var Oscar = (() => {
       px(ctx, -4, hy + 4, 1, 1, P.eye);
       px(ctx, 2, hy + 4, 1, 1, P.eye);
       px(ctx, -2, hy + 7, 3, 1, P.inkSoft);
+      if (look.glasses) {
+        px(ctx, -6, hy + 2, 5, 1, P.ink);
+        px(ctx, 1, hy + 2, 5, 1, P.ink);
+        px(ctx, -1, hy + 3, 2, 1, P.ink);
+        px(ctx, -6, hy + 5, 1, 1, P.ink);
+        px(ctx, 5, hy + 5, 1, 1, P.ink);
+      }
     }
   }
   function drawItemIcon(ctx, kind, x, y) {
@@ -986,13 +1003,24 @@ var Oscar = (() => {
   }, {});
 
   // src/game/content/people.ts
-  var PEOPLE = {
-    human: {
-      name: "Varun",
-      start: { x: 30, y: 27 },
-      meetingSpot: { x: 10.5, y: 14.6 }
+  var CAST = [
+    {
+      id: "placeholder",
+      name: "PLACEHOLDER",
+      at: { x: 30, y: 27 },
+      look: { shirt: "#8b8f96", shirtDark: "#767a82", skin: "#c98d67", hair: "#2a1f1c" },
+      prompt: "SAY HELLO",
+      caption: "HELLO, PERSON.",
+      theirLine: "HELLO, OSCAR.",
+      beat: "pats",
+      pose: "sit",
+      duration: 1.8,
+      playsBall: true,
+      placeholder: true
     }
-  };
+  ];
+  var CALLER_ID = "placeholder";
+  var MEETING_SPOT = { x: 10.5, y: 14.6 };
 
   // src/game/content/text.ts
   var TEXT = {
@@ -1064,19 +1092,24 @@ var Oscar = (() => {
       carry: false,
       speed: 62
     };
-    const human = {
-      x: PEOPLE.human.start.x * TILE,
-      y: PEOPLE.human.start.y * TILE,
+    const actors = CAST.map((def) => ({
+      def,
+      x: def.at.x * TILE,
+      y: def.at.y * TILE,
       dir: "down",
       frame: 0,
       anim: 0,
       pose: "idle",
       crouchT: 0,
-      tx: PEOPLE.human.start.x * TILE,
-      ty: PEOPLE.human.start.y * TILE,
+      tx: def.at.x * TILE,
+      ty: def.at.y * TILE,
       waitT: 0,
       calling: false
-    };
+    }));
+    const caller = actors.find((a) => a.def.id === CALLER_ID) || actors[0] || null;
+    if (CAST.some((c) => c.placeholder)) {
+      console.warn("[oscar] placeholder character in the cast: replace src/game/content/people.ts before shipping");
+    }
     const ball2 = { x: world.ballHome.x, y: world.ballHome.y, z: 0, vx: 0, vy: 0, vz: 0, state: "ground" };
     const found = {};
     const sniffed = {};
@@ -1090,6 +1123,7 @@ var Oscar = (() => {
     }
     const cam = { x: 0, y: 0 };
     let golden = false;
+    let flash = 0;
     let hintT = 0;
     let endT = 0;
     const keys = /* @__PURE__ */ new Set();
@@ -1151,11 +1185,15 @@ var Oscar = (() => {
       }
       if (near(world.bedSpot.x, world.bedSpot.y, 26)) return { label: TEXT.prompts.nap, kind: "nap" };
       if (near(world.bowlSpot.x, world.bowlSpot.y, 22)) return { label: TEXT.prompts.drink, kind: "drink" };
-      if (oscar.carry && near(human.x, human.y, 30)) return { label: TEXT.prompts.give, kind: "give" };
+      for (const a of actors) {
+        if (a.def.playsBall && oscar.carry && near(a.x, a.y, 30)) {
+          return { label: TEXT.prompts.give, kind: "throw:" + a.def.id };
+        }
+        if (near(a.x, a.y, 26)) return { label: a.def.prompt, kind: "cast:" + a.def.id };
+      }
       if (ball2.state === "ground" && !oscar.carry && Math.hypot(ball2.x - oscar.x, ball2.y - oscar.y) < 22) {
         return { label: TEXT.prompts.pick, kind: "pick" };
       }
-      if (!oscar.carry && near(human.x, human.y, 26)) return { label: TEXT.prompts.pat, kind: "pat" };
       for (const s of world.smells) {
         if (near(s.x, s.y, 24)) return { label: TEXT.prompts.sniff, kind: "smell:" + s.line };
       }
@@ -1166,6 +1204,81 @@ var Oscar = (() => {
       oscar.pose = pose;
       oscar.poseT = dur;
       oscar.poseDur = dur;
+    }
+    function actorById(id) {
+      return actors.find((a) => a.def.id === id) || null;
+    }
+    function say(text, x, y, color, life = 1.8) {
+      floaters.push({ x, y, text, life, color });
+    }
+    function throwBall(a) {
+      oscar.carry = false;
+      ball2.state = "fly";
+      a.crouchT = 1.2;
+      const ang = Math.random() * Math.PI * 2;
+      const dist = (5 + Math.random() * 4) * TILE;
+      let tx = a.x + Math.cos(ang) * dist;
+      let ty = a.y + Math.sin(ang) * dist;
+      tx = Math.max(4 * TILE, Math.min(WORLD_W - 4 * TILE, tx));
+      ty = Math.max(24 * TILE, Math.min(WORLD_H - 3 * TILE, ty));
+      if (isSolid(world, tx, ty)) {
+        tx = a.x + 4 * TILE;
+        ty = a.y;
+      }
+      ball2.x = a.x;
+      ball2.y = a.y - 12;
+      const flight = 0.85;
+      ball2.vx = (tx - ball2.x) / flight;
+      ball2.vy = (ty - ball2.y) / flight;
+      ball2.vz = 130;
+      ball2.z = 10;
+      say(TEXT.floaters.give, a.x, a.y - 34, P.paper, 1.3);
+      oscar.happy = 2;
+    }
+    function runBeat(a) {
+      const def = a.def;
+      if (def.beat === "throw") {
+        throwBall(a);
+        return;
+      }
+      a.crouchT = def.duration;
+      startPose(def.pose, def.duration);
+      oscar.happy = Math.max(oscar.happy, def.duration);
+      if (def.beat === "pats") {
+        for (let i = 0; i < 5; i++) {
+          particles.push({
+            x: oscar.x + (Math.random() - 0.5) * 14,
+            y: oscar.y - 20 - Math.random() * 6,
+            vx: (Math.random() - 0.5) * 6,
+            vy: -12 - Math.random() * 8,
+            life: 1.1,
+            max: 1.1,
+            color: P.heart,
+            size: 2,
+            gravity: -2
+          });
+        }
+      } else if (def.beat === "treat") {
+        addParticles(oscar.x, oscar.y - 10, 9, [P.sparkle, P.sparkle2], 14, 10, -2);
+      } else if (def.beat === "photo") {
+        flash = 0.4;
+        addParticles(oscar.x, oscar.y - 14, 6, [P.paper, P.sparkle2], 10, 12, -3);
+      } else if (def.beat === "towel") {
+        addParticles(oscar.x, oscar.y - 12, 12, [P.waterShallow, P.waterFoam], 18, 14, 30);
+      } else if (def.beat === "walk") {
+        a.tx = a.x + 3 * TILE;
+        a.ty = a.y;
+      }
+      if (def.theirLine) {
+        say(def.theirLine, a.x, a.y - 40, P.paper, 1.1);
+        const ox = oscar.x;
+        const oy = oscar.y;
+        window.setTimeout(() => {
+          if (mode === "play") say(def.caption, ox, oy - 30, P.paper, 1.8);
+        }, 430);
+      } else {
+        say(def.caption, oscar.x, oscar.y - 30, P.paper, 2);
+      }
     }
     function doAction(p) {
       if (p.kind.startsWith("sniff:")) {
@@ -1191,9 +1304,11 @@ var Oscar = (() => {
           if (foundCount() === ITEM_IDS.length && !golden) {
             golden = true;
             floaters.push({ x: oscar.x, y: oscar.y - 40, text: TEXT.floaters.allSix, life: 3, color: P.sparkle });
-            human.calling = true;
-            human.tx = PEOPLE.human.meetingSpot.x * TILE;
-            human.ty = PEOPLE.human.meetingSpot.y * TILE;
+            if (caller) {
+              caller.calling = true;
+              caller.tx = MEETING_SPOT.x * TILE;
+              caller.ty = MEETING_SPOT.y * TILE;
+            }
           }
         }, 700);
         return;
@@ -1221,48 +1336,14 @@ var Oscar = (() => {
         oscar.happy = 1.6;
         return;
       }
-      if (p.kind === "give") {
-        oscar.carry = false;
-        ball2.state = "fly";
-        human.crouchT = 1.2;
-        const ang = Math.random() * Math.PI * 2;
-        const dist = (5 + Math.random() * 4) * TILE;
-        let tx = human.x + Math.cos(ang) * dist;
-        let ty = human.y + Math.sin(ang) * dist;
-        tx = Math.max(4 * TILE, Math.min(WORLD_W - 4 * TILE, tx));
-        ty = Math.max(24 * TILE, Math.min(WORLD_H - 3 * TILE, ty));
-        if (isSolid(world, tx, ty)) {
-          tx = human.x + 4 * TILE;
-          ty = human.y;
-        }
-        ball2.x = human.x;
-        ball2.y = human.y - 12;
-        const flight = 0.85;
-        ball2.vx = (tx - ball2.x) / flight;
-        ball2.vy = (ty - ball2.y) / flight;
-        ball2.vz = 130;
-        ball2.z = 10;
-        floaters.push({ x: human.x, y: human.y - 34, text: TEXT.floaters.give, life: 1.3, color: P.paper });
-        oscar.happy = 2;
+      if (p.kind.startsWith("throw:")) {
+        const a = actorById(p.kind.slice(6));
+        if (a) throwBall(a);
         return;
       }
-      if (p.kind === "pat") {
-        startPose("sit", 1.8);
-        human.crouchT = 1.6;
-        oscar.happy = 3;
-        for (let i = 0; i < 5; i++) {
-          particles.push({
-            x: oscar.x + (Math.random() - 0.5) * 14,
-            y: oscar.y - 20 - Math.random() * 6,
-            vx: (Math.random() - 0.5) * 6,
-            vy: -12 - Math.random() * 8,
-            life: 1.1,
-            max: 1.1,
-            color: P.heart,
-            size: 2,
-            gravity: -2
-          });
-        }
+      if (p.kind.startsWith("cast:")) {
+        const a = actorById(p.kind.slice(5));
+        if (a) runBeat(a);
         return;
       }
       if (p.kind === "paddle") {
@@ -1419,6 +1500,7 @@ var Oscar = (() => {
         }
       }
       if (oscar.happy > 0) oscar.happy = Math.max(0, oscar.happy - dt);
+      if (flash > 0) flash = Math.max(0, flash - dt);
       if (ball2.state === "held") {
         ball2.x = oscar.x;
         ball2.y = oscar.y;
@@ -1433,35 +1515,37 @@ var Oscar = (() => {
           addParticles(ball2.x, ball2.y, 6, [P.grassTuft, P.grass3], 12, 10, 40);
         }
       }
-      human.anim += dt * (human.pose === "walk" ? 8 : 2);
-      if (human.crouchT > 0) {
-        human.crouchT -= dt;
-        human.pose = "crouch";
-      } else if (golden) {
-        human.calling = true;
-      } else {
-        human.waitT -= dt;
-        if (human.waitT <= 0) {
-          const spots = [[30, 27], [26, 9], [33, 31], [9.5, 16], [46, 33]];
-          const s = spots[Math.floor(Math.random() * spots.length)];
-          human.tx = s[0] * TILE;
-          human.ty = s[1] * TILE;
-          human.waitT = 6 + Math.random() * 6;
+      for (const a of actors) {
+        a.anim += dt * (a.pose === "walk" ? 8 : 2);
+        if (a.crouchT > 0) {
+          a.crouchT -= dt;
+          a.pose = "crouch";
+        } else if (golden && a === caller) {
+          a.calling = true;
+        } else {
+          a.waitT -= dt;
+          if (a.waitT <= 0) {
+            const spots = [[30, 27], [26, 9], [33, 31], [9.5, 16], [46, 33]];
+            const s = spots[Math.floor(Math.random() * spots.length)];
+            a.tx = s[0] * TILE;
+            a.ty = s[1] * TILE;
+            a.waitT = 6 + Math.random() * 6;
+          }
         }
-      }
-      if (human.pose !== "crouch") {
-        const dx = human.tx - human.x;
-        const dy = human.ty - human.y;
-        const d = Math.hypot(dx, dy);
-        if (d > 4) {
-          human.pose = "walk";
-          human.dir = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? "right" : "left" : dy > 0 ? "down" : "up";
-          const sp = 26;
-          if (!blocked(human.x + dx / d * sp * dt, human.y)) human.x += dx / d * sp * dt;
-          if (!blocked(human.x, human.y + dy / d * sp * dt)) human.y += dy / d * sp * dt;
-          human.frame = Math.floor(human.anim) % 4;
-        } else if (human.pose !== "crouch") {
-          human.pose = "idle";
+        if (a.pose !== "crouch") {
+          const dx = a.tx - a.x;
+          const dy = a.ty - a.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 4) {
+            a.pose = "walk";
+            a.dir = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? "right" : "left" : dy > 0 ? "down" : "up";
+            const sp = 26;
+            if (!blocked(a.x + dx / d * sp * dt, a.y)) a.x += dx / d * sp * dt;
+            if (!blocked(a.x, a.y + dy / d * sp * dt)) a.y += dy / d * sp * dt;
+            a.frame = Math.floor(a.anim) % 4;
+          } else {
+            a.pose = "idle";
+          }
         }
       }
       for (const b of butterflies) {
@@ -1560,15 +1644,17 @@ var Oscar = (() => {
           }
         });
       }
-      list.push({
-        y: human.y,
-        draw: () => {
-          ctx.save();
-          ctx.translate(Math.round(human.x), Math.round(human.y));
-          drawHuman(ctx, human.dir, human.frame, human.pose);
-          ctx.restore();
-        }
-      });
+      for (const a of actors) {
+        list.push({
+          y: a.y,
+          draw: () => {
+            ctx.save();
+            ctx.translate(Math.round(a.x), Math.round(a.y));
+            drawHuman(ctx, a.dir, a.frame, a.pose, a.def.look);
+            ctx.restore();
+          }
+        });
+      }
       list.push({
         y: oscar.y,
         draw: () => {
@@ -1624,6 +1710,10 @@ var Oscar = (() => {
         ctx.fillStyle = "rgba(255,196,128,0.10)";
         ctx.fillRect(0, 0, viewW, viewH);
       }
+      if (flash > 0) {
+        ctx.fillStyle = "rgba(255,252,240," + Math.min(0.85, flash * 2).toFixed(2) + ")";
+        ctx.fillRect(0, 0, viewW, viewH);
+      }
       if (mode !== "endcard") drawHud();
       if (fade > 0) {
         ctx.fillStyle = "rgba(251,241,220," + fade.toFixed(2) + ")";
@@ -1660,7 +1750,8 @@ var Oscar = (() => {
         const key = isTouch() ? TEXT.hint.touch : "SPACE";
         const w2 = Math.max(textWidth(label, 1), textWidth(key, 1)) + 10;
         const bx = Math.round(Math.min(viewW - w2 - 4, Math.max(4, oscar.x - cam.x - w2 / 2)));
-        const by = Math.round(Math.max(28, oscar.y - cam.y - 54));
+        const lift = p.kind.startsWith("cast:") || p.kind.startsWith("throw:") ? 68 : 54;
+        const by = Math.round(Math.max(28, oscar.y - cam.y - lift));
         ctx.fillStyle = "rgba(47,38,32,0.8)";
         ctx.fillRect(bx - 1, by - 1, w2 + 2, 21);
         ctx.fillStyle = P.paper;
@@ -1870,9 +1961,15 @@ var Oscar = (() => {
       oscar.pose = "idle";
       oscar.poseT = 0;
       oscar.carry = false;
-      human.x = 30 * TILE;
-      human.y = 27 * TILE;
-      human.calling = false;
+      for (const a of actors) {
+        a.x = a.def.at.x * TILE;
+        a.y = a.def.at.y * TILE;
+        a.tx = a.x;
+        a.ty = a.y;
+        a.calling = false;
+        a.crouchT = 0;
+        a.pose = "idle";
+      }
       ball2.state = "ground";
       ball2.x = world.ballHome.x;
       ball2.y = world.ballHome.y;
@@ -1905,7 +2002,13 @@ var Oscar = (() => {
       },
       act: () => {
         actionQueued = true;
-      }
+      },
+      cast: () => actors.map((a) => ({
+        id: a.def.id,
+        x: Math.round(a.x),
+        y: Math.round(a.y),
+        pose: a.pose
+      }))
     };
     const ro = new ResizeObserver(() => resize());
     ro.observe(host);

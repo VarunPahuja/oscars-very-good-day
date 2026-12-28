@@ -232,9 +232,30 @@ export function drawRock(ctx: CanvasRenderingContext2D): void {
     px(ctx, -3, -1, 6, 1, P.pathEdge);
 }
 
+/** How a person is coloured and dressed. Content supplies these per character. */
+export interface Look {
+    shirt: string;
+    shirtDark: string;
+    skin: string;
+    hair: string;
+    glasses?: boolean;
+}
+
+const DEFAULT_LOOK: Look = {
+    shirt: '#8b8f96',
+    shirtDark: '#767a82',
+    skin: '#c98d67',
+    hair: '#2a1f1c',
+};
+
 export function drawHuman(
     ctx: CanvasRenderingContext2D, dir: Dir, frame: number, pose: 'idle' | 'walk' | 'crouch',
+    look: Look = DEFAULT_LOOK,
 ): void {
+    const shirt = look.shirt;
+    const shirtDark = look.shirtDark;
+    const skin = look.skin;
+    const hair = look.hair;
     const walking = pose === 'walk';
     const step = Math.floor(frame) % 4;
     const swing = walking ? (step === 1 ? 1 : step === 3 ? -1 : 0) : 0;
@@ -249,24 +270,24 @@ export function drawHuman(
 
     const ty = -27 + crouch + bob;
     // Body.
-    ell(ctx, 0, ty + 5, 6.4, 6.4, P.shirt);
-    ell(ctx, -4, ty + 6, 2.6, 4.6, P.shirtDark);
-    ell(ctx, 4, ty + 6, 2.6, 4.6, P.shirtDark);
+    ell(ctx, 0, ty + 5, 6.4, 6.4, shirt);
+    ell(ctx, -4, ty + 6, 2.6, 4.6, shirtDark);
+    ell(ctx, 4, ty + 6, 2.6, 4.6, shirtDark);
     px(ctx, -5, ty + 9, 10, 2, P.panel);
     // Arms.
-    px(ctx, -9, ty + 2, 2, 8, P.shirt);
-    px(ctx, 7, ty + 2, 2, 8, P.shirt);
-    px(ctx, -9, ty + 10, 2, 2, P.skin);
-    px(ctx, 7, ty + 10, 2, 2, P.skin);
+    px(ctx, -9, ty + 2, 2, 8, shirt);
+    px(ctx, 7, ty + 2, 2, 8, shirt);
+    px(ctx, -9, ty + 10, 2, 2, skin);
+    px(ctx, 7, ty + 10, 2, 2, skin);
 
     // Head.
     const hy = ty - 9;
-    ell(ctx, 0, hy + 4, 5, 5, P.skin);
-    px(ctx, -5, hy, 10, 3, P.hair);
-    px(ctx, -6, hy + 1, 2, 5, P.hair);
-    px(ctx, 4, hy + 1, 2, 5, P.hair);
-    px(ctx, -4, hy - 2, 8, 2, P.hair);
-    px(ctx, -2, hy - 3, 5, 1, P.hair);
+    ell(ctx, 0, hy + 4, 5, 5, skin);
+    px(ctx, -5, hy, 10, 3, hair);
+    px(ctx, -6, hy + 1, 2, 5, hair);
+    px(ctx, 4, hy + 1, 2, 5, hair);
+    px(ctx, -4, hy - 2, 8, 2, hair);
+    px(ctx, -2, hy - 3, 5, 1, hair);
     if (dir !== 'up') {
         px(ctx, -5, hy + 3, 4, 1, P.panel);
         px(ctx, 1, hy + 3, 4, 1, P.panel);
@@ -277,6 +298,13 @@ export function drawHuman(
         px(ctx, -4, hy + 4, 1, 1, P.eye);
         px(ctx, 2, hy + 4, 1, 1, P.eye);
         px(ctx, -2, hy + 7, 3, 1, P.inkSoft);
+        if (look.glasses) {
+            px(ctx, -6, hy + 2, 5, 1, P.ink);
+            px(ctx, 1, hy + 2, 5, 1, P.ink);
+            px(ctx, -1, hy + 3, 2, 1, P.ink);
+            px(ctx, -6, hy + 5, 1, 1, P.ink);
+            px(ctx, 5, hy + 5, 1, 1, P.ink);
+        }
     }
 }
 

@@ -8,7 +8,7 @@ import { buildWorld, isSolid, TILE, WORLD_H, WORLD_W, World } from './world';
 import { drawText, drawTextCentered, textWidth } from './font';
 import { CAPTIONS, ITEM_IDS } from './content/items';
 import { BUTTERFLIES } from './content/layout';
-import { PEOPLE } from './content/people';
+import { CALLER_ID, CAST, MEETING_SPOT, type Character } from './content/people';
 import { TEXT } from './content/text';
 
 type Mode = 'title' | 'play' | 'ending' | 'endcard';
@@ -36,7 +36,8 @@ interface Ball {
     state: 'ground' | 'fly' | 'held';
 }
 
-interface Human {
+interface Actor {
+    def: Character;
     x: number; y: number; dir: Dir; frame: number; anim: number; pose: 'idle' | 'walk' | 'crouch';
     crouchT: number; tx: number; ty: number; waitT: number; calling: boolean;
 }
@@ -72,12 +73,19 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         x: 9.5 * TILE, y: 15 * TILE, dir: 'down', frame: 0, anim: 0, moving: false,
         pose: 'idle', poseT: 0, poseDur: 0, happy: 0, carry: false, speed: 62,
     };
-    const human: Human = {
-        x: PEOPLE.human.start.x * TILE, y: PEOPLE.human.start.y * TILE,
+    // One actor per character in content/people.ts. The engine knows nothing
+    // about who they are, only how to walk them about and run their beat.
+    const actors: Actor[] = CAST.map((def) => ({
+        def,
+        x: def.at.x * TILE, y: def.at.y * TILE,
         dir: 'down', frame: 0, anim: 0, pose: 'idle',
-        crouchT: 0, tx: PEOPLE.human.start.x * TILE, ty: PEOPLE.human.start.y * TILE,
+        crouchT: 0, tx: def.at.x * TILE, ty: def.at.y * TILE,
         waitT: 0, calling: false,
-    };
+    }));
+    const caller: Actor | null = actors.find((a) => a.def.id === CALLER_ID) || actors[0] || null;
+    if (CAST.some((c) => c.placeholder)) {
+        console.warn('[oscar] placeholder character in the cast: replace src/game/content/people.ts before shipping');
+    }
     const ball: Ball = { x: world.ballHome.x, y: world.ballHome.y, z: 0, vx: 0, vy: 0, vz: 0, state: 'ground' };
 
     const found: Record<string, boolean> = {};
@@ -93,6 +101,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
 
     const cam = { x: 0, y: 0 };
     let golden = false;
+    let flash = 0;
     let hintT = 0;
     let endT = 0;
 
@@ -164,11 +173,15 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         }
         if (near(world.bedSpot.x, world.bedSpot.y, 26)) return { label: TEXT.prompts.nap, kind: 'nap' };
         if (near(world.bowlSpot.x, world.bowlSpot.y, 22)) return { label: TEXT.prompts.drink, kind: 'drink' };
-        if (oscar.carry && near(human.x, human.y, 30)) return { label: TEXT.prompts.give, kind: 'give' };
+        for (const a of actors) {
+            if (a.def.playsBall && oscar.carry && near(a.x, a.y, 30)) {
+                return { label: TEXT.prompts.give, kind: 'throw:' + a.def.id };
+            }
+            if (near(a.x, a.y, 26)) return { label: a.def.prompt, kind: 'cast:' + a.def.id };
+        }
         if (ball.state === 'ground' && !oscar.carry && Math.hypot(ball.x - oscar.x, ball.y - oscar.y) < 22) {
             return { label: TEXT.prompts.pick, kind: 'pick' };
         }
-        if (!oscar.carry && near(human.x, human.y, 26)) return { label: TEXT.prompts.pat, kind: 'pat' };
         for (const s of world.smells) {
             if (near(s.x, s.y, 24)) return { label: TEXT.prompts.sniff, kind: 'smell:' + s.line };
         }
@@ -180,6 +193,83 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         oscar.pose = pose;
         oscar.poseT = dur;
         oscar.poseDur = dur;
+    }
+
+    function actorById(id: string): Actor | null {
+        return actors.find((a) => a.def.id === id) || null;
+    }
+
+    function say(text: string, x: number, y: number, color: string, life = 1.8): void {
+        floaters.push({ x, y, text, life, color });
+    }
+
+    // They throw the ball for him. Whoever has playsBall in the cast can do this.
+    function throwBall(a: Actor): void {
+        oscar.carry = false;
+        ball.state = 'fly';
+        a.crouchT = 1.2;
+        const ang = Math.random() * Math.PI * 2;
+        const dist = (5 + Math.random() * 4) * TILE;
+        let tx = a.x + Math.cos(ang) * dist;
+        let ty = a.y + Math.sin(ang) * dist;
+        tx = Math.max(4 * TILE, Math.min(WORLD_W - 4 * TILE, tx));
+        ty = Math.max(24 * TILE, Math.min(WORLD_H - 3 * TILE, ty));
+        if (isSolid(world, tx, ty)) {
+            tx = a.x + 4 * TILE;
+            ty = a.y;
+        }
+        ball.x = a.x;
+        ball.y = a.y - 12;
+        const flight = 0.85;
+        ball.vx = (tx - ball.x) / flight;
+        ball.vy = (ty - ball.y) / flight;
+        ball.vz = 130;
+        ball.z = 10;
+        say(TEXT.floaters.give, a.x, a.y - 34, P.paper, 1.3);
+        oscar.happy = 2;
+    }
+
+    // The engine knows the beat kinds; which character does which is content.
+    function runBeat(a: Actor): void {
+        const def = a.def;
+        if (def.beat === 'throw') {
+            throwBall(a);
+            return;
+        }
+        a.crouchT = def.duration;
+        startPose(def.pose, def.duration);
+        oscar.happy = Math.max(oscar.happy, def.duration);
+        if (def.beat === 'pats') {
+            for (let i = 0; i < 5; i++) {
+                particles.push({
+                    x: oscar.x + (Math.random() - 0.5) * 14, y: oscar.y - 20 - Math.random() * 6,
+                    vx: (Math.random() - 0.5) * 6, vy: -12 - Math.random() * 8,
+                    life: 1.1, max: 1.1, color: P.heart, size: 2, gravity: -2,
+                });
+            }
+        } else if (def.beat === 'treat') {
+            addParticles(oscar.x, oscar.y - 10, 9, [P.sparkle, P.sparkle2], 14, 10, -2);
+        } else if (def.beat === 'photo') {
+            flash = 0.4;
+            addParticles(oscar.x, oscar.y - 14, 6, [P.paper, P.sparkle2], 10, 12, -3);
+        } else if (def.beat === 'towel') {
+            addParticles(oscar.x, oscar.y - 12, 12, [P.waterShallow, P.waterFoam], 18, 14, 30);
+        } else if (def.beat === 'walk') {
+            a.tx = a.x + 3 * TILE;
+            a.ty = a.y;
+        }
+        // They speak first, then he answers, so the two lines never sit on top
+        // of each other.
+        if (def.theirLine) {
+            say(def.theirLine, a.x, a.y - 40, P.paper, 1.1);
+            const ox = oscar.x;
+            const oy = oscar.y;
+            window.setTimeout(() => {
+                if (mode === 'play') say(def.caption, ox, oy - 30, P.paper, 1.8);
+            }, 430);
+        } else {
+            say(def.caption, oscar.x, oscar.y - 30, P.paper, 2);
+        }
     }
 
     function doAction(p: Prompt): void {
@@ -206,9 +296,11 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
                 if (foundCount() === ITEM_IDS.length && !golden) {
                     golden = true;
                     floaters.push({ x: oscar.x, y: oscar.y - 40, text: TEXT.floaters.allSix, life: 3, color: P.sparkle });
-                    human.calling = true;
-                    human.tx = PEOPLE.human.meetingSpot.x * TILE;
-                    human.ty = PEOPLE.human.meetingSpot.y * TILE;
+                    if (caller) {
+                        caller.calling = true;
+                        caller.tx = MEETING_SPOT.x * TILE;
+                        caller.ty = MEETING_SPOT.y * TILE;
+                    }
                 }
             }, 700);
             return;
@@ -236,42 +328,14 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             oscar.happy = 1.6;
             return;
         }
-        if (p.kind === 'give') {
-            oscar.carry = false;
-            ball.state = 'fly';
-            human.crouchT = 1.2;
-            const ang = Math.random() * Math.PI * 2;
-            const dist = (5 + Math.random() * 4) * TILE;
-            let tx = human.x + Math.cos(ang) * dist;
-            let ty = human.y + Math.sin(ang) * dist;
-            tx = Math.max(4 * TILE, Math.min(WORLD_W - 4 * TILE, tx));
-            ty = Math.max(24 * TILE, Math.min(WORLD_H - 3 * TILE, ty));
-            if (isSolid(world, tx, ty)) {
-                tx = human.x + 4 * TILE;
-                ty = human.y;
-            }
-            ball.x = human.x;
-            ball.y = human.y - 12;
-            const flight = 0.85;
-            ball.vx = (tx - ball.x) / flight;
-            ball.vy = (ty - ball.y) / flight;
-            ball.vz = 130;
-            ball.z = 10;
-            floaters.push({ x: human.x, y: human.y - 34, text: TEXT.floaters.give, life: 1.3, color: P.paper });
-            oscar.happy = 2;
+        if (p.kind.startsWith('throw:')) {
+            const a = actorById(p.kind.slice(6));
+            if (a) throwBall(a);
             return;
         }
-        if (p.kind === 'pat') {
-            startPose('sit', 1.8);
-            human.crouchT = 1.6;
-            oscar.happy = 3;
-            for (let i = 0; i < 5; i++) {
-                particles.push({
-                    x: oscar.x + (Math.random() - 0.5) * 14, y: oscar.y - 20 - Math.random() * 6,
-                    vx: (Math.random() - 0.5) * 6, vy: -12 - Math.random() * 8,
-                    life: 1.1, max: 1.1, color: P.heart, size: 2, gravity: -2,
-                });
-            }
+        if (p.kind.startsWith('cast:')) {
+            const a = actorById(p.kind.slice(5));
+            if (a) runBeat(a);
             return;
         }
         if (p.kind === 'paddle') {
@@ -430,6 +494,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             }
         }
         if (oscar.happy > 0) oscar.happy = Math.max(0, oscar.happy - dt);
+        if (flash > 0) flash = Math.max(0, flash - dt);
 
         // Ball.
         if (ball.state === 'held') {
@@ -447,36 +512,39 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             }
         }
 
-        // Human.
-        human.anim += dt * (human.pose === 'walk' ? 8 : 2);
-        if (human.crouchT > 0) {
-            human.crouchT -= dt;
-            human.pose = 'crouch';
-        } else if (golden) {
-            human.calling = true;
-        } else {
-            human.waitT -= dt;
-            if (human.waitT <= 0) {
-                const spots = [[30, 27], [26, 9], [33, 31], [9.5, 16], [46, 33]];
-                const s = spots[Math.floor(Math.random() * spots.length)];
-                human.tx = s[0] * TILE;
-                human.ty = s[1] * TILE;
-                human.waitT = 6 + Math.random() * 6;
+        // The cast: they potter about, they crouch when their beat runs, and
+        // whoever is calling him in heads for the door.
+        for (const a of actors) {
+            a.anim += dt * (a.pose === 'walk' ? 8 : 2);
+            if (a.crouchT > 0) {
+                a.crouchT -= dt;
+                a.pose = 'crouch';
+            } else if (golden && a === caller) {
+                a.calling = true;
+            } else {
+                a.waitT -= dt;
+                if (a.waitT <= 0) {
+                    const spots = [[30, 27], [26, 9], [33, 31], [9.5, 16], [46, 33]];
+                    const s = spots[Math.floor(Math.random() * spots.length)];
+                    a.tx = s[0] * TILE;
+                    a.ty = s[1] * TILE;
+                    a.waitT = 6 + Math.random() * 6;
+                }
             }
-        }
-        if (human.pose !== 'crouch') {
-            const dx = human.tx - human.x;
-            const dy = human.ty - human.y;
-            const d = Math.hypot(dx, dy);
-            if (d > 4) {
-                human.pose = 'walk';
-                human.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
-                const sp = 26;
-                if (!blocked(human.x + (dx / d) * sp * dt, human.y)) human.x += (dx / d) * sp * dt;
-                if (!blocked(human.x, human.y + (dy / d) * sp * dt)) human.y += (dy / d) * sp * dt;
-                human.frame = Math.floor(human.anim) % 4;
-            } else if (human.pose !== 'crouch') {
-                human.pose = 'idle';
+            if (a.pose !== 'crouch') {
+                const dx = a.tx - a.x;
+                const dy = a.ty - a.y;
+                const d = Math.hypot(dx, dy);
+                if (d > 4) {
+                    a.pose = 'walk';
+                    a.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+                    const sp = 26;
+                    if (!blocked(a.x + (dx / d) * sp * dt, a.y)) a.x += (dx / d) * sp * dt;
+                    if (!blocked(a.x, a.y + (dy / d) * sp * dt)) a.y += (dy / d) * sp * dt;
+                    a.frame = Math.floor(a.anim) % 4;
+                } else {
+                    a.pose = 'idle';
+                }
             }
         }
 
@@ -597,15 +665,17 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             });
         }
 
-        list.push({
-            y: human.y,
-            draw: () => {
-                ctx.save();
-                ctx.translate(Math.round(human.x), Math.round(human.y));
-                drawHuman(ctx, human.dir, human.frame, human.pose);
-                ctx.restore();
-            },
-        });
+        for (const a of actors) {
+            list.push({
+                y: a.y,
+                draw: () => {
+                    ctx.save();
+                    ctx.translate(Math.round(a.x), Math.round(a.y));
+                    drawHuman(ctx, a.dir, a.frame, a.pose, a.def.look);
+                    ctx.restore();
+                },
+            });
+        }
 
         list.push({
             y: oscar.y,
@@ -674,6 +744,12 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             ctx.fillRect(0, 0, viewW, viewH);
         }
 
+        // A camera flash from whichever character takes photos.
+        if (flash > 0) {
+            ctx.fillStyle = 'rgba(255,252,240,' + Math.min(0.85, flash * 2).toFixed(2) + ')';
+            ctx.fillRect(0, 0, viewW, viewH);
+        }
+
         if (mode !== 'endcard') drawHud();
 
         if (fade > 0) {
@@ -714,7 +790,10 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             const key = isTouch() ? TEXT.hint.touch : 'SPACE';
             const w = Math.max(textWidth(label, 1), textWidth(key, 1)) + 10;
             const bx = Math.round(Math.min(viewW - w - 4, Math.max(4, oscar.x - cam.x - w / 2)));
-            const by = Math.round(Math.max(28, oscar.y - cam.y - 54));
+            // A character standing right beside him would be hidden by the
+            // bubble, so cast prompts sit a little higher.
+            const lift = p.kind.startsWith('cast:') || p.kind.startsWith('throw:') ? 68 : 54;
+            const by = Math.round(Math.max(28, oscar.y - cam.y - lift));
             ctx.fillStyle = 'rgba(47,38,32,0.8)';
             ctx.fillRect(bx - 1, by - 1, w + 2, 21);
             ctx.fillStyle = P.paper;
@@ -951,9 +1030,15 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         oscar.pose = 'idle';
         oscar.poseT = 0;
         oscar.carry = false;
-        human.x = 30 * TILE;
-        human.y = 27 * TILE;
-        human.calling = false;
+        for (const a of actors) {
+            a.x = a.def.at.x * TILE;
+            a.y = a.def.at.y * TILE;
+            a.tx = a.x;
+            a.ty = a.y;
+            a.calling = false;
+            a.crouchT = 0;
+            a.pose = 'idle';
+        }
         ball.state = 'ground';
         ball.x = world.ballHome.x;
         ball.y = world.ballHome.y;
@@ -990,6 +1075,9 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         act: () => {
             actionQueued = true;
         },
+        cast: () => actors.map((a) => ({
+            id: a.def.id, x: Math.round(a.x), y: Math.round(a.y), pose: a.pose,
+        })),
     };
 
     const ro = new ResizeObserver(() => resize());
