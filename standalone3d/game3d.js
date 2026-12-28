@@ -13570,6 +13570,84 @@
       return new _PlaneGeometry(data.width, data.height, data.widthSegments, data.heightSegments);
     }
   };
+  var RingGeometry = class _RingGeometry extends BufferGeometry {
+    /**
+     * Constructs a new ring geometry.
+     *
+     * @param {number} [innerRadius=0.5] - The inner radius of the ring.
+     * @param {number} [outerRadius=1] - The outer radius of the ring.
+     * @param {number} [thetaSegments=32] - Number of segments. A higher number means the ring will be more round. Minimum is `3`.
+     * @param {number} [phiSegments=1] - Number of segments per ring segment. Minimum is `1`.
+     * @param {number} [thetaStart=0] - Starting angle in radians.
+     * @param {number} [thetaLength=Math.PI*2] - Central angle in radians.
+     */
+    constructor(innerRadius = 0.5, outerRadius = 1, thetaSegments = 32, phiSegments = 1, thetaStart = 0, thetaLength = Math.PI * 2) {
+      super();
+      this.type = "RingGeometry";
+      this.parameters = {
+        innerRadius,
+        outerRadius,
+        thetaSegments,
+        phiSegments,
+        thetaStart,
+        thetaLength
+      };
+      thetaSegments = Math.max(3, thetaSegments);
+      phiSegments = Math.max(1, phiSegments);
+      const indices = [];
+      const vertices = [];
+      const normals = [];
+      const uvs = [];
+      let radius = innerRadius;
+      const radiusStep = (outerRadius - innerRadius) / phiSegments;
+      const vertex2 = new Vector3();
+      const uv = new Vector2();
+      for (let j = 0; j <= phiSegments; j++) {
+        for (let i = 0; i <= thetaSegments; i++) {
+          const segment = thetaStart + i / thetaSegments * thetaLength;
+          vertex2.x = radius * Math.cos(segment);
+          vertex2.y = radius * Math.sin(segment);
+          vertices.push(vertex2.x, vertex2.y, vertex2.z);
+          normals.push(0, 0, 1);
+          uv.x = (vertex2.x / outerRadius + 1) / 2;
+          uv.y = (vertex2.y / outerRadius + 1) / 2;
+          uvs.push(uv.x, uv.y);
+        }
+        radius += radiusStep;
+      }
+      for (let j = 0; j < phiSegments; j++) {
+        const thetaSegmentLevel = j * (thetaSegments + 1);
+        for (let i = 0; i < thetaSegments; i++) {
+          const segment = i + thetaSegmentLevel;
+          const a = segment;
+          const b = segment + thetaSegments + 1;
+          const c = segment + thetaSegments + 2;
+          const d = segment + 1;
+          indices.push(a, b, d);
+          indices.push(b, c, d);
+        }
+      }
+      this.setIndex(indices);
+      this.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+      this.setAttribute("normal", new Float32BufferAttribute(normals, 3));
+      this.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+    }
+    copy(source) {
+      super.copy(source);
+      this.parameters = Object.assign({}, source.parameters);
+      return this;
+    }
+    /**
+     * Factory method for creating an instance of this class from the given
+     * JSON object.
+     *
+     * @param {Object} data - A JSON object representing the serialized geometry.
+     * @return {RingGeometry} A new instance.
+     */
+    static fromJSON(data) {
+      return new _RingGeometry(data.innerRadius, data.outerRadius, data.thetaSegments, data.phiSegments, data.thetaStart, data.thetaLength);
+    }
+  };
   var SphereGeometry = class _SphereGeometry extends BufferGeometry {
     /**
      * Constructs a new sphere geometry.
@@ -31208,6 +31286,10 @@ void main() {
     let dragging = false;
     let lastX = 0;
     let lastY = 0;
+    let walkTo = null;
+    let downX = 0;
+    let downY = 0;
+    let dragged = false;
     let camLift = 0.4;
     let camZoom = 0;
     let mapButton = null;
@@ -31225,14 +31307,39 @@ void main() {
         return;
       }
       dragging = true;
+      dragged = false;
       lastX = e.clientX;
       lastY = e.clientY;
+      downX = e.clientX;
+      downY = e.clientY;
     };
-    const onPointerUp = () => {
+    const onPointerUp = (e) => {
+      const wasDragging = dragging;
       dragging = false;
+      if (!wasDragging || dragged) return;
+      if (plate) {
+        tryTalk();
+        return;
+      }
+      if (mapOpen) return;
+      const box2 = canvas.getBoundingClientRect();
+      const nx = (e.clientX - box2.left) / Math.max(1, box2.width) * 2 - 1;
+      const ny = -((e.clientY - box2.top) / Math.max(1, box2.height) * 2 - 1);
+      const rc = new Raycaster();
+      rc.setFromCamera(new Vector2(nx, ny), camera);
+      const ground2 = new Plane(new Vector3(0, 1, 0), 0);
+      const hit = new Vector3();
+      if (rc.ray.intersectPlane(ground2, hit)) {
+        const tx = Math.max(-MAP_W / 2 + 1, Math.min(MAP_W / 2 - 1, hit.x));
+        const tz = Math.max(-MAP_H / 2 + 1, Math.min(MAP_H / 2 - 1, hit.z));
+        walkTo = { x: tx, z: tz };
+        marker.position.set(tx, 0.03, tz);
+        marker.visible = true;
+      }
     };
     const onPointerMove = (e) => {
       if (!dragging) return;
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) dragged = true;
       yaw -= (e.clientX - lastX) * 6e-3;
       lastX = e.clientX;
       camLift = Math.max(-0.25, Math.min(2.6, camLift + (e.clientY - lastY) * 0.01));
@@ -31247,6 +31354,13 @@ void main() {
     canvas.addEventListener("pointerup", onPointerUp);
     canvas.addEventListener("pointercancel", onPointerUp);
     canvas.addEventListener("pointermove", onPointerMove);
+    const marker = new Mesh(
+      new RingGeometry(0.18, 0.26, 20),
+      new MeshBasicMaterial({ color: c(feather), transparent: true, opacity: 0.85, side: DoubleSide })
+    );
+    marker.rotation.x = -Math.PI / 2;
+    marker.visible = false;
+    scene.add(marker);
     const player = {
       x: oscar.position.x,
       z: oscar.position.z,
@@ -31560,9 +31674,28 @@ void main() {
       if (keys.has("a") || keys.has("arrowleft")) strafe -= 1;
       if (keys.has("d") || keys.has("arrowright")) strafe += 1;
       if (fwd !== 0 || strafe !== 0) {
+        walkTo = null;
+        marker.visible = false;
+      }
+      let dirX = 0;
+      let dirZ = 0;
+      if (fwd !== 0 || strafe !== 0) {
         const len = Math.hypot(fwd, strafe);
-        const dirX = (Math.sin(yaw) * -fwd + Math.cos(yaw) * strafe) / len;
-        const dirZ = (Math.cos(yaw) * -fwd - Math.sin(yaw) * strafe) / len;
+        dirX = (Math.sin(yaw) * -fwd + Math.cos(yaw) * strafe) / len;
+        dirZ = (Math.cos(yaw) * -fwd - Math.sin(yaw) * strafe) / len;
+      } else if (walkTo) {
+        const dx = walkTo.x - player.x;
+        const dz = walkTo.z - player.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 0.16) {
+          walkTo = null;
+          marker.visible = false;
+        } else {
+          dirX = dx / d;
+          dirZ = dz / d;
+        }
+      }
+      if (dirX !== 0 || dirZ !== 0) {
         const nx = player.x + dirX * player.speed * dt;
         const nz = player.z + dirZ * player.speed * dt;
         if (!blockedAt(nx, player.z)) player.x = nx;

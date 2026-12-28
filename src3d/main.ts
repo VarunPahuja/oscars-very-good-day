@@ -942,6 +942,12 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     let dragging = false;
     let lastX = 0;
     let lastY = 0;
+    /** Where a click asked him to go, or null. Cleared on arrival or on a key. */
+    let walkTo: { x: number; z: number } | null = null;
+    /** A press that has not moved far is a click, not an orbit. */
+    let downX = 0;
+    let downY = 0;
+    let dragged = false;
     /** How far above his shoulder the camera rides, and how far back it sits. */
     let camLift = 0.4;
     let camZoom = 0;
@@ -962,14 +968,40 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             return;
         }
         dragging = true;
+        dragged = false;
         lastX = e.clientX;
         lastY = e.clientY;
+        downX = e.clientX;
+        downY = e.clientY;
     };
-    const onPointerUp = (): void => { dragging = false; };
+    const onPointerUp = (e: PointerEvent): void => {
+        const wasDragging = dragging;
+        dragging = false;
+        if (!wasDragging || dragged) return;
+        // A click, not an orbit. A line on screen owns it; otherwise it is a
+        // place to walk to, if it lands on the ground.
+        if (plate) { tryTalk(); return; }
+        if (mapOpen) return;
+        const box = canvas.getBoundingClientRect();
+        const nx = ((e.clientX - box.left) / Math.max(1, box.width)) * 2 - 1;
+        const ny = -(((e.clientY - box.top) / Math.max(1, box.height)) * 2 - 1);
+        const rc = new THREE.Raycaster();
+        rc.setFromCamera(new THREE.Vector2(nx, ny), camera);
+        const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+        const hit = new THREE.Vector3();
+        if (rc.ray.intersectPlane(ground, hit)) {
+            const tx = Math.max(-MAP_W / 2 + 1, Math.min(MAP_W / 2 - 1, hit.x));
+            const tz = Math.max(-MAP_H / 2 + 1, Math.min(MAP_H / 2 - 1, hit.z));
+            walkTo = { x: tx, z: tz };
+            marker.position.set(tx, 0.03, tz);
+            marker.visible = true;
+        }
+    };
     const onPointerMove = (e: PointerEvent): void => {
         if (!dragging) return;
         // Round him, and up or down over his shoulder, the way a third person
         // game does it. The wheel pulls in and out.
+        if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) dragged = true;
         yaw -= (e.clientX - lastX) * 0.006;
         lastX = e.clientX;
         camLift = Math.max(-0.25, Math.min(2.6, camLift + (e.clientY - lastY) * 0.01));
@@ -984,6 +1016,15 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     canvas.addEventListener('pointerup', onPointerUp);
     canvas.addEventListener('pointercancel', onPointerUp);
     canvas.addEventListener('pointermove', onPointerMove);
+
+    /** A ring on the ground where a click asked him to go. */
+    const marker = new THREE.Mesh(
+        new THREE.RingGeometry(0.18, 0.26, 20),
+        new THREE.MeshBasicMaterial({ color: c(feather), transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+    );
+    marker.rotation.x = -Math.PI / 2;
+    marker.visible = false;
+    scene.add(marker);
 
     /* ------------------------------------------------------------------- player */
 
@@ -1373,10 +1414,30 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         if (keys.has('a') || keys.has('arrowleft')) strafe -= 1;
         if (keys.has('d') || keys.has('arrowright')) strafe += 1;
 
+        // Keys beat a click: taking the controls cancels the walk.
+        if (fwd !== 0 || strafe !== 0) {
+            walkTo = null;
+            marker.visible = false;
+        }
+        let dirX = 0;
+        let dirZ = 0;
         if (fwd !== 0 || strafe !== 0) {
             const len = Math.hypot(fwd, strafe);
-            const dirX = (Math.sin(yaw) * -fwd + Math.cos(yaw) * strafe) / len;
-            const dirZ = (Math.cos(yaw) * -fwd - Math.sin(yaw) * strafe) / len;
+            dirX = (Math.sin(yaw) * -fwd + Math.cos(yaw) * strafe) / len;
+            dirZ = (Math.cos(yaw) * -fwd - Math.sin(yaw) * strafe) / len;
+        } else if (walkTo) {
+            const dx = walkTo.x - player.x;
+            const dz = walkTo.z - player.z;
+            const d = Math.hypot(dx, dz);
+            if (d < 0.16) {
+                walkTo = null;
+                marker.visible = false;
+            } else {
+                dirX = dx / d;
+                dirZ = dz / d;
+            }
+        }
+        if (dirX !== 0 || dirZ !== 0) {
             const nx = player.x + dirX * player.speed * dt;
             const nz = player.z + dirZ * player.speed * dt;
             if (!blockedAt(nx, player.z)) player.x = nx;
