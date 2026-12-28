@@ -33171,36 +33171,50 @@ void main() {
     haunch.position.set(0, 0.6, 0.38);
     const bib = box(0.34, 0.3, 0.12, c(feather2));
     bib.position.set(0, 0.56, -0.51);
-    const neck = box(0.32, 0.26, 0.26, gold);
-    neck.position.set(0, 0.86, -0.44);
-    const head = box(0.42, 0.38, 0.4, gold);
-    head.position.set(0, 1.02, -0.56);
-    const muzzle = box(0.26, 0.2, 0.24, c(feather2));
-    muzzle.position.set(0, 0.95, -0.78);
-    const nose = box(0.12, 0.09, 0.07, ink);
-    nose.position.set(0, 1, -0.9);
-    const eyeL = box(0.06, 0.07, 0.04, ink);
-    eyeL.position.set(-0.11, 1.08, -0.75);
+    const neck = box(0.34, 0.28, 0.28, gold);
+    neck.position.set(0, 0.88, -0.44);
+    const head = box(0.5, 0.44, 0.44, gold);
+    head.position.set(0, 1.06, -0.56);
+    const occiput = box(0.42, 0.38, 0.16, c(coatDark));
+    occiput.position.set(0, 1.04, -0.32);
+    const muzzle = box(0.34, 0.26, 0.32, c(feather2));
+    muzzle.position.set(0, 0.99, -0.88);
+    const jaw = box(0.26, 0.1, 0.24, c(coatDark));
+    jaw.position.set(0, 0.86, -0.86);
+    const nose = box(0.13, 0.1, 0.09, ink);
+    nose.position.set(0, 1.08, -1.05);
+    const mouth = box(0.14, 0.025, 0.05, ink);
+    mouth.position.set(0, 0.94, -1.02);
+    const eyeL = box(0.09, 0.1, 0.05, ink);
+    eyeL.position.set(-0.12, 1.15, -0.78);
     const eyeR = eyeL.clone();
-    eyeR.position.x = 0.11;
-    const earL = box(0.1, 0.32, 0.2, c(coatDark));
-    earL.position.set(-0.25, 0.94, -0.54);
-    earL.rotation.z = 0.08;
-    const earR = box(0.1, 0.32, 0.2, c(coatDark));
-    earR.position.set(0.25, 0.94, -0.54);
-    earR.rotation.z = -0.08;
+    eyeR.position.x = 0.12;
+    const glintL = box(0.03, 0.03, 0.03, c(feather2));
+    glintL.position.set(-0.145, 1.18, -0.8);
+    const glintR = glintL.clone();
+    glintR.position.x = 0.145;
+    const browL = box(0.13, 0.04, 0.06, c(coatDark));
+    browL.position.set(-0.12, 1.22, -0.77);
+    const browR = box(0.13, 0.04, 0.06, c(coatDark));
+    browR.position.set(0.12, 1.22, -0.77);
+    const earL = box(0.14, 0.42, 0.26, c(coatDark));
+    earL.position.set(-0.3, 0.94, -0.5);
+    earL.rotation.z = 0.12;
+    const earR = box(0.14, 0.42, 0.26, c(coatDark));
+    earR.position.set(0.3, 0.94, -0.5);
+    earR.rotation.z = -0.12;
     const tailRoot = new Group();
-    tailRoot.position.set(0, 0.76, 0.54);
-    const tailA = box(0.16, 0.16, 0.3, gold);
-    tailA.position.set(0, 0.08, 0.13);
-    const tailB = box(0.14, 0.14, 0.28, c(coatDark));
-    tailB.position.set(0, 0.22, 0.34);
-    tailB.rotation.x = -0.4;
-    const tailTip = box(0.13, 0.13, 0.22, c(feather2));
-    tailTip.position.set(0, 0.4, 0.5);
-    tailTip.rotation.x = -0.7;
+    tailRoot.position.set(0, 0.62, 0.56);
+    const tailA = box(0.15, 0.15, 0.26, gold);
+    tailA.position.set(0, 0.02, 0.12);
+    const tailB = box(0.13, 0.13, 0.24, c(coatDark));
+    tailB.position.set(0, 0.07, 0.31);
+    tailB.rotation.x = -0.35;
+    const tailTip = box(0.12, 0.12, 0.2, c(feather2));
+    tailTip.position.set(0, 0.17, 0.47);
+    tailTip.rotation.x = -0.5;
     tailRoot.add(tailA, tailB, tailTip);
-    tailRoot.rotation.x = -0.35;
+    tailRoot.rotation.x = 0.15;
     const legs = [];
     for (const [lx, lz] of [[-0.19, -0.3], [0.19, -0.3], [-0.19, 0.36], [0.19, 0.36]]) {
       const leg = box(0.15, 0.44, 0.15, gold);
@@ -33221,10 +33235,17 @@ void main() {
       bib,
       neck,
       head,
+      occiput,
       muzzle,
+      jaw,
       nose,
+      mouth,
       eyeL,
       eyeR,
+      glintL,
+      glintR,
+      browL,
+      browR,
       earL,
       earR,
       featherL,
@@ -33772,7 +33793,7 @@ void main() {
         haunch.position.y = 0.6 + Math.sin(performance.now() / 700) * 0.012;
       }
       const wag = Math.sin(performance.now() / (fwd !== 0 || strafe !== 0 ? 90 : 190));
-      tailRoot.rotation.z = wag * 0.55;
+      tailRoot.rotation.z = wag * 0.45;
       tailRoot.rotation.x = -0.5 + Math.sin(performance.now() / 400) * 0.1;
       earL.rotation.x = Math.sin(performance.now() / 300) * 0.08;
       earR.rotation.x = Math.sin(performance.now() / 300 + 1) * 0.08;
