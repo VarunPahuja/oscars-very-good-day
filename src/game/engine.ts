@@ -8,7 +8,7 @@ import { buildWorld, isSolid, TILE, WORLD_H, WORLD_W, World } from './world';
 import { drawText, drawTextCentered, textWidth } from './font';
 import { CAPTIONS, ITEM_IDS } from './content/items';
 import { BUTTERFLIES } from './content/layout';
-import { CALLER_ID, CAST, MEETING_SPOT, type Character } from './content/people';
+import { CALLER_ID, CAST, MEETING_SPOT, type Beat, type Character, type Effect } from './content/people';
 import { TEXT } from './content/text';
 
 type Mode = 'title' | 'play' | 'ending' | 'endcard';
@@ -40,6 +40,16 @@ interface Actor {
     def: Character;
     x: number; y: number; dir: Dir; frame: number; anim: number; pose: 'idle' | 'walk' | 'crouch';
     crouchT: number; tx: number; ty: number; waitT: number; calling: boolean;
+    /** Which of their beats is on offer. */
+    beatIndex: number;
+    /** Seconds left in the beat that is running. */
+    busy: number;
+    /** The beat whose second stage is on offer, if any. */
+    armed: Beat | null;
+    /** Seconds left in which the second stage can be asked for. */
+    armedAgain: number;
+    /** Seconds until they may start something themselves again. */
+    cool: number;
 }
 
 interface Prompt {
@@ -81,6 +91,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         dir: 'down', frame: 0, anim: 0, pose: 'idle',
         crouchT: 0, tx: def.at.x * TILE, ty: def.at.y * TILE,
         waitT: 0, calling: false,
+        beatIndex: 0, busy: 0, armed: null, armedAgain: 0, cool: 2,
     }));
     const caller: Actor | null = actors.find((a) => a.def.id === CALLER_ID) || actors[0] || null;
     if (CAST.some((c) => c.placeholder)) {
@@ -174,10 +185,13 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         if (near(world.bedSpot.x, world.bedSpot.y, 26)) return { label: TEXT.prompts.nap, kind: 'nap' };
         if (near(world.bowlSpot.x, world.bowlSpot.y, 22)) return { label: TEXT.prompts.drink, kind: 'drink' };
         for (const a of actors) {
-            if (a.def.playsBall && oscar.carry && near(a.x, a.y, 30)) {
+            if (a.def.playsBall && oscar.carry && a.busy <= 0 && near(a.x, a.y, 30)) {
                 return { label: TEXT.prompts.give, kind: 'throw:' + a.def.id };
             }
-            if (near(a.x, a.y, 26)) return { label: a.def.prompt, kind: 'cast:' + a.def.id };
+            if (near(a.x, a.y, 28)) {
+                const label = castPrompt(a);
+                if (label) return { label, kind: 'cast:' + a.def.id };
+            }
         }
         if (ball.state === 'ground' && !oscar.carry && Math.hypot(ball.x - oscar.x, ball.y - oscar.y) < 22) {
             return { label: TEXT.prompts.pick, kind: 'pick' };
@@ -229,46 +243,87 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         oscar.happy = 2;
     }
 
-    // The engine knows the beat kinds; which character does which is content.
-    function runBeat(a: Actor): void {
-        const def = a.def;
-        if (def.beat === 'throw') {
-            throwBall(a);
+    // What the prompt over Oscar should say for this character right now, or
+    // null when Oscar may not start anything with them.
+    function castPrompt(a: Actor): string | null {
+        if (a.def.who === 'them' || a.busy > 0) return null;
+        const beat = a.def.beats[a.beatIndex % a.def.beats.length];
+        if (!beat) return null;
+        if (a.armed && a.armedAgain > 0 && a.armed.again) return a.armed.again.prompt;
+        return beat.prompt;
+    }
+
+    // The player pressed the action key next to them.
+    function startCast(a: Actor, by: 'oscar' | 'them'): void {
+        const beat = a.def.beats[a.beatIndex % a.def.beats.length];
+        if (!beat || a.busy > 0) return;
+        if (by === 'oscar' && a.armed && a.armedAgain > 0 && a.armed.again) {
+            const again = a.armed.again;
+            a.armed = null;
+            a.armedAgain = 0;
+            runStage(a, again, by, false);
+            a.beatIndex = (a.beatIndex + 1) % a.def.beats.length;
             return;
         }
-        a.crouchT = def.duration;
-        startPose(def.pose, def.duration);
-        oscar.happy = Math.max(oscar.happy, def.duration);
-        if (def.beat === 'pats') {
-            for (let i = 0; i < 5; i++) {
+        a.armed = null;
+        a.armedAgain = 0;
+        runStage(a, beat, by, true);
+    }
+
+    function castEffect(kind: Effect | undefined): void {
+        if (kind === 'hearts') {
+            for (let i = 0; i < 6; i++) {
                 particles.push({
-                    x: oscar.x + (Math.random() - 0.5) * 14, y: oscar.y - 20 - Math.random() * 6,
+                    x: oscar.x + (Math.random() - 0.5) * 16, y: oscar.y - 20 - Math.random() * 8,
                     vx: (Math.random() - 0.5) * 6, vy: -12 - Math.random() * 8,
                     life: 1.1, max: 1.1, color: P.heart, size: 2, gravity: -2,
                 });
             }
-        } else if (def.beat === 'treat') {
-            addParticles(oscar.x, oscar.y - 10, 9, [P.sparkle, P.sparkle2], 14, 10, -2);
-        } else if (def.beat === 'photo') {
+        } else if (kind === 'sparkles') {
+            addParticles(oscar.x, oscar.y - 12, 10, [P.sparkle, P.sparkle2], 16, 12, -2);
+        } else if (kind === 'flash') {
             flash = 0.4;
             addParticles(oscar.x, oscar.y - 14, 6, [P.paper, P.sparkle2], 10, 12, -3);
-        } else if (def.beat === 'towel') {
+        } else if (kind === 'droplets') {
             addParticles(oscar.x, oscar.y - 12, 12, [P.waterShallow, P.waterFoam], 18, 14, 30);
-        } else if (def.beat === 'walk') {
-            a.tx = a.x + 3 * TILE;
-            a.ty = a.y;
         }
-        // They speak first, then he answers, so the two lines never sit on top
-        // of each other.
-        if (def.theirLine) {
-            say(def.theirLine, a.x, a.y - 40, P.paper, 1.1);
+    }
+
+    // One stage of a beat. `first` is false for the second stage, which does not
+    // re-arm anything.
+    function runStage(a: Actor, beat: Beat, by: 'oscar' | 'them', first: boolean): void {
+        a.busy = beat.duration;
+        a.crouchT = beat.crouch ? beat.duration : 0;
+        if (by === 'them' && beat.theyStart) {
+            say(beat.theyStart, a.x, a.y - 40, P.paper, 1.1);
+        }
+        if (by === 'oscar' && beat.ask) {
+            say(beat.ask, oscar.x, oscar.y - 30, P.paper, 1);
+        }
+        const delay = by === 'oscar' && beat.ask ? 400 : 120;
+        window.setTimeout(() => {
+            if (mode !== 'play') return;
+            // When they start it themselves Oscar keeps his feet: the player
+            // never loses control of him to a character's own initiative.
+            if (by === 'oscar') startPose(beat.pose, beat.duration);
+            oscar.happy = Math.max(oscar.happy, beat.duration);
+            castEffect(beat.effect);
+            if (beat.line) say(beat.line, a.x, a.y - 40, P.paper, 1.2);
             const ox = oscar.x;
             const oy = oscar.y;
             window.setTimeout(() => {
-                if (mode === 'play') say(def.caption, ox, oy - 30, P.paper, 1.8);
+                if (mode === 'play') say(beat.caption, ox, oy - 30, P.paper, 1.8);
             }, 430);
-        } else {
-            say(def.caption, oscar.x, oscar.y - 30, P.paper, 2);
+        }, delay);
+        if (first) {
+            window.setTimeout(() => {
+                if (mode !== 'play') return;
+                a.beatIndex = (a.beatIndex + 1) % a.def.beats.length;
+                if (beat.again) {
+                    a.armed = beat;
+                    a.armedAgain = 7;
+                }
+            }, Math.round(beat.duration * 1000) + 500);
         }
     }
 
@@ -335,7 +390,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         }
         if (p.kind.startsWith('cast:')) {
             const a = actorById(p.kind.slice(5));
-            if (a) runBeat(a);
+            if (a) startCast(a, 'oscar');
             return;
         }
         if (p.kind === 'paddle') {
@@ -516,15 +571,27 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         // whoever is calling him in heads for the door.
         for (const a of actors) {
             a.anim += dt * (a.pose === 'walk' ? 8 : 2);
+            if (a.busy > 0) a.busy = Math.max(0, a.busy - dt);
+            if (a.armedAgain > 0) a.armedAgain = Math.max(0, a.armedAgain - dt);
+            if (a.cool > 0) a.cool = Math.max(0, a.cool - dt);
+            // Two-way characters start it themselves when he wanders close,
+            // on a cooldown so it never spams.
+            if (a.def.who !== 'oscar' && a.busy <= 0 && a.cool <= 0
+                && oscar.poseT <= 0 && oscar.pose === 'idle' && !oscar.carry
+                && Math.hypot(a.x - oscar.x, a.y - oscar.y) < 34) {
+                a.cool = a.def.cooldown || 25;
+                startCast(a, 'them');
+            }
             if (a.crouchT > 0) {
                 a.crouchT -= dt;
                 a.pose = 'crouch';
+                if (a.crouchT <= 0) a.pose = 'idle';
             } else if (golden && a === caller) {
                 a.calling = true;
-            } else {
+            } else if (a.def.wanders) {
                 a.waitT -= dt;
                 if (a.waitT <= 0) {
-                    const spots = [[30, 27], [26, 9], [33, 31], [9.5, 16], [46, 33]];
+                    const spots = [[24, 32], [20, 20], [26, 9], [9.5, 16], [46, 33]];
                     const s = spots[Math.floor(Math.random() * spots.length)];
                     a.tx = s[0] * TILE;
                     a.ty = s[1] * TILE;

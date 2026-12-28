@@ -1005,21 +1005,143 @@ var Oscar = (() => {
   // src/game/content/people.ts
   var CAST = [
     {
-      id: "placeholder",
-      name: "PLACEHOLDER",
-      at: { x: 30, y: 27 },
-      look: { shirt: "#8b8f96", shirtDark: "#767a82", skin: "#c98d67", hair: "#2a1f1c" },
-      prompt: "SAY HELLO",
-      caption: "HELLO, PERSON.",
-      theirLine: "HELLO, OSCAR.",
-      beat: "pats",
-      pose: "sit",
-      duration: 1.8,
+      // Fun. Only Oscar starts the extra love, so nothing happens here unless
+      // the player leans in.
+      id: "papa",
+      name: "Papa",
+      at: { x: 25, y: 22 },
+      look: { shirt: "#5b6b8c", shirtDark: "#4a5875", skin: "#c98d67", hair: "#2b2320" },
+      who: "oscar",
+      beats: [
+        {
+          prompt: "LEAN ON HIM",
+          ask: "LEAN. LEAN.",
+          caption: "LEANED. EXCELLENT.",
+          line: "STEADY ON, OSCAR.",
+          pose: "sit",
+          crouch: true,
+          duration: 2,
+          effect: "hearts",
+          again: {
+            prompt: "EXTRA LOVE",
+            caption: "EXTRA LOVE. WORTH IT.",
+            line: "ALRIGHT. ENOUGH NOW.",
+            pose: "sit",
+            duration: 2.4,
+            effect: "hearts"
+          }
+        }
+      ]
+    },
+    {
+      // Cuddles, either way round. Both routes land in the same cuddle.
+      id: "ani",
+      name: "Ani",
+      at: { x: 28, y: 11 },
+      look: { shirt: "#a45f78", shirtDark: "#8b4d63", skin: "#d29a72", hair: "#241a18" },
+      who: "both",
+      cooldown: 24,
+      beats: [
+        {
+          prompt: "CUDDLE",
+          ask: "CUDDLE?",
+          theyStart: "OI. COME HERE.",
+          caption: "CUDDLE. YES.",
+          line: "COME HERE THEN.",
+          pose: "sit",
+          crouch: true,
+          duration: 2.6,
+          effect: "hearts"
+        }
+      ]
+    },
+    {
+      // Him. Physical stuff only: rough play and wrestling, no cuddles. He
+      // starts it, or Oscar asks him to play.
+      id: "human",
+      name: "Human",
+      at: { x: 24, y: 32 },
+      look: { shirt: "#8b8f96", shirtDark: "#767a82", skin: "#c98d67", hair: "#2a1f1c", glasses: true },
+      who: "both",
+      cooldown: 20,
       playsBall: true,
-      placeholder: true
+      wanders: true,
+      beats: [
+        {
+          prompt: "ASK TO PLAY",
+          ask: "PLAY? PLAY? PLAY?",
+          theyStart: "OI. COME HERE.",
+          caption: "WRESTLE. YES.",
+          line: "YOU ASKED FOR THIS.",
+          pose: "sit",
+          duration: 2.4,
+          effect: "sparkles"
+        }
+      ]
+    },
+    {
+      // Food and cuddles, either way round, and the extra love on the cuddle.
+      // Food is its own beat: the prompt rotates.
+      id: "mamma",
+      name: "Mamma",
+      at: { x: 11, y: 6 },
+      look: { shirt: "#6d8a5f", shirtDark: "#5b7550", skin: "#c98d67", hair: "#2e2320" },
+      who: "both",
+      cooldown: 26,
+      beats: [
+        {
+          prompt: "CUDDLE",
+          ask: "CUDDLE?",
+          theyStart: "COME HERE, YOU.",
+          caption: "CUDDLE. GOOD.",
+          line: "ALRIGHT, ALRIGHT.",
+          pose: "sit",
+          crouch: true,
+          duration: 2.4,
+          effect: "hearts",
+          again: {
+            prompt: "EXTRA LOVE",
+            caption: "EXTRA LOVE. OBVIOUSLY.",
+            line: "THAT IS ENOUGH NOW.",
+            pose: "sit",
+            duration: 2.4,
+            effect: "hearts"
+          }
+        },
+        {
+          prompt: "ASK FOR FOOD",
+          ask: "FOOD? FOOD?",
+          theyStart: "DINNER, OSCAR.",
+          caption: "IT WAS FOOD.",
+          line: "SIT. WAIT. FINE.",
+          pose: "sniff",
+          crouch: true,
+          duration: 2.2,
+          effect: "sparkles"
+        }
+      ]
+    },
+    {
+      // Oscar is delighted. Nanu is not. Nobody is sad about it.
+      id: "nanu",
+      name: "Nanu",
+      at: { x: 32.5, y: 29 },
+      look: { shirt: "#b9b3a4", shirtDark: "#a09a8c", skin: "#c08a63", hair: "#8d8d8d" },
+      who: "oscar",
+      beats: [
+        {
+          prompt: "SAY HI",
+          ask: "NANU. NANU. NANU.",
+          caption: "NANU IS HERE. BEST DAY.",
+          line: "GO AWAY, OSCAR.",
+          pose: "sit",
+          duration: 2,
+          effect: "hearts"
+        }
+      ]
     }
   ];
-  var CALLER_ID = "placeholder";
+  var CALLER_ID = "human";
   var MEETING_SPOT = { x: 10.5, y: 14.6 };
 
   // src/game/content/text.ts
@@ -1104,7 +1226,12 @@ var Oscar = (() => {
       tx: def.at.x * TILE,
       ty: def.at.y * TILE,
       waitT: 0,
-      calling: false
+      calling: false,
+      beatIndex: 0,
+      busy: 0,
+      armed: null,
+      armedAgain: 0,
+      cool: 2
     }));
     const caller = actors.find((a) => a.def.id === CALLER_ID) || actors[0] || null;
     if (CAST.some((c) => c.placeholder)) {
@@ -1186,10 +1313,13 @@ var Oscar = (() => {
       if (near(world.bedSpot.x, world.bedSpot.y, 26)) return { label: TEXT.prompts.nap, kind: "nap" };
       if (near(world.bowlSpot.x, world.bowlSpot.y, 22)) return { label: TEXT.prompts.drink, kind: "drink" };
       for (const a of actors) {
-        if (a.def.playsBall && oscar.carry && near(a.x, a.y, 30)) {
+        if (a.def.playsBall && oscar.carry && a.busy <= 0 && near(a.x, a.y, 30)) {
           return { label: TEXT.prompts.give, kind: "throw:" + a.def.id };
         }
-        if (near(a.x, a.y, 26)) return { label: a.def.prompt, kind: "cast:" + a.def.id };
+        if (near(a.x, a.y, 28)) {
+          const label = castPrompt(a);
+          if (label) return { label, kind: "cast:" + a.def.id };
+        }
       }
       if (ball2.state === "ground" && !oscar.carry && Math.hypot(ball2.x - oscar.x, ball2.y - oscar.y) < 22) {
         return { label: TEXT.prompts.pick, kind: "pick" };
@@ -1235,20 +1365,34 @@ var Oscar = (() => {
       say(TEXT.floaters.give, a.x, a.y - 34, P.paper, 1.3);
       oscar.happy = 2;
     }
-    function runBeat(a) {
-      const def = a.def;
-      if (def.beat === "throw") {
-        throwBall(a);
+    function castPrompt(a) {
+      if (a.def.who === "them" || a.busy > 0) return null;
+      const beat = a.def.beats[a.beatIndex % a.def.beats.length];
+      if (!beat) return null;
+      if (a.armed && a.armedAgain > 0 && a.armed.again) return a.armed.again.prompt;
+      return beat.prompt;
+    }
+    function startCast(a, by) {
+      const beat = a.def.beats[a.beatIndex % a.def.beats.length];
+      if (!beat || a.busy > 0) return;
+      if (by === "oscar" && a.armed && a.armedAgain > 0 && a.armed.again) {
+        const again = a.armed.again;
+        a.armed = null;
+        a.armedAgain = 0;
+        runStage(a, again, by, false);
+        a.beatIndex = (a.beatIndex + 1) % a.def.beats.length;
         return;
       }
-      a.crouchT = def.duration;
-      startPose(def.pose, def.duration);
-      oscar.happy = Math.max(oscar.happy, def.duration);
-      if (def.beat === "pats") {
-        for (let i = 0; i < 5; i++) {
+      a.armed = null;
+      a.armedAgain = 0;
+      runStage(a, beat, by, true);
+    }
+    function castEffect(kind) {
+      if (kind === "hearts") {
+        for (let i = 0; i < 6; i++) {
           particles.push({
-            x: oscar.x + (Math.random() - 0.5) * 14,
-            y: oscar.y - 20 - Math.random() * 6,
+            x: oscar.x + (Math.random() - 0.5) * 16,
+            y: oscar.y - 20 - Math.random() * 8,
             vx: (Math.random() - 0.5) * 6,
             vy: -12 - Math.random() * 8,
             life: 1.1,
@@ -1258,26 +1402,46 @@ var Oscar = (() => {
             gravity: -2
           });
         }
-      } else if (def.beat === "treat") {
-        addParticles(oscar.x, oscar.y - 10, 9, [P.sparkle, P.sparkle2], 14, 10, -2);
-      } else if (def.beat === "photo") {
+      } else if (kind === "sparkles") {
+        addParticles(oscar.x, oscar.y - 12, 10, [P.sparkle, P.sparkle2], 16, 12, -2);
+      } else if (kind === "flash") {
         flash = 0.4;
         addParticles(oscar.x, oscar.y - 14, 6, [P.paper, P.sparkle2], 10, 12, -3);
-      } else if (def.beat === "towel") {
+      } else if (kind === "droplets") {
         addParticles(oscar.x, oscar.y - 12, 12, [P.waterShallow, P.waterFoam], 18, 14, 30);
-      } else if (def.beat === "walk") {
-        a.tx = a.x + 3 * TILE;
-        a.ty = a.y;
       }
-      if (def.theirLine) {
-        say(def.theirLine, a.x, a.y - 40, P.paper, 1.1);
+    }
+    function runStage(a, beat, by, first) {
+      a.busy = beat.duration;
+      a.crouchT = beat.crouch ? beat.duration : 0;
+      if (by === "them" && beat.theyStart) {
+        say(beat.theyStart, a.x, a.y - 40, P.paper, 1.1);
+      }
+      if (by === "oscar" && beat.ask) {
+        say(beat.ask, oscar.x, oscar.y - 30, P.paper, 1);
+      }
+      const delay = by === "oscar" && beat.ask ? 400 : 120;
+      window.setTimeout(() => {
+        if (mode !== "play") return;
+        if (by === "oscar") startPose(beat.pose, beat.duration);
+        oscar.happy = Math.max(oscar.happy, beat.duration);
+        castEffect(beat.effect);
+        if (beat.line) say(beat.line, a.x, a.y - 40, P.paper, 1.2);
         const ox = oscar.x;
         const oy = oscar.y;
         window.setTimeout(() => {
-          if (mode === "play") say(def.caption, ox, oy - 30, P.paper, 1.8);
+          if (mode === "play") say(beat.caption, ox, oy - 30, P.paper, 1.8);
         }, 430);
-      } else {
-        say(def.caption, oscar.x, oscar.y - 30, P.paper, 2);
+      }, delay);
+      if (first) {
+        window.setTimeout(() => {
+          if (mode !== "play") return;
+          a.beatIndex = (a.beatIndex + 1) % a.def.beats.length;
+          if (beat.again) {
+            a.armed = beat;
+            a.armedAgain = 7;
+          }
+        }, Math.round(beat.duration * 1e3) + 500);
       }
     }
     function doAction(p) {
@@ -1343,7 +1507,7 @@ var Oscar = (() => {
       }
       if (p.kind.startsWith("cast:")) {
         const a = actorById(p.kind.slice(5));
-        if (a) runBeat(a);
+        if (a) startCast(a, "oscar");
         return;
       }
       if (p.kind === "paddle") {
@@ -1517,15 +1681,23 @@ var Oscar = (() => {
       }
       for (const a of actors) {
         a.anim += dt * (a.pose === "walk" ? 8 : 2);
+        if (a.busy > 0) a.busy = Math.max(0, a.busy - dt);
+        if (a.armedAgain > 0) a.armedAgain = Math.max(0, a.armedAgain - dt);
+        if (a.cool > 0) a.cool = Math.max(0, a.cool - dt);
+        if (a.def.who !== "oscar" && a.busy <= 0 && a.cool <= 0 && oscar.poseT <= 0 && oscar.pose === "idle" && !oscar.carry && Math.hypot(a.x - oscar.x, a.y - oscar.y) < 34) {
+          a.cool = a.def.cooldown || 25;
+          startCast(a, "them");
+        }
         if (a.crouchT > 0) {
           a.crouchT -= dt;
           a.pose = "crouch";
+          if (a.crouchT <= 0) a.pose = "idle";
         } else if (golden && a === caller) {
           a.calling = true;
-        } else {
+        } else if (a.def.wanders) {
           a.waitT -= dt;
           if (a.waitT <= 0) {
-            const spots = [[30, 27], [26, 9], [33, 31], [9.5, 16], [46, 33]];
+            const spots = [[24, 32], [20, 20], [26, 9], [9.5, 16], [46, 33]];
             const s = spots[Math.floor(Math.random() * spots.length)];
             a.tx = s[0] * TILE;
             a.ty = s[1] * TILE;

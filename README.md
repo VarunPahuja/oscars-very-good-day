@@ -80,30 +80,32 @@ into any other page that has a canvas and a sized parent element.
 
 ## Characters
 
-Everyone in the world lives in `src/game/content/people.ts`. Each character is one
-object: an `id`, a `name`, a tile position (`at`), a `look` (shirt, skin, hair
-colours and optional glasses), the `prompt` Oscar gets when he stands near them,
-Oscar's `caption` for the moment, an optional `theirLine` for what they say back,
-and a `beat` - the one thing that character does with him.
+Everyone in the world lives in `src/game/content/people.ts`. A character is one
+object: an `id`, a `name`, a tile position, a `look` (shirt, skin and hair
+colours, optional glasses), who may start things, and a list of `beats` - the
+things Oscar can do with them.
 
-The engine knows the beats, not the people. A character picks one:
+**Who starts it** is a property of the character, not a global rule:
 
-| beat | what happens |
+| `who` | meaning |
 | --- | --- |
-| `pats` | they crouch, he sits, hearts |
-| `treat` | they crouch, he sniffs out what is in the hand, sparkles |
-| `photo` | they crouch, the screen flashes, a photo is taken |
-| `towel` | they rub him down and the droplets fly |
-| `walk` | they set off and he trots after |
-| `throw` | they throw the ball (whoever has `playsBall: true` gets it back) |
+| `oscar` | only Oscar can start it, by asking. Leave him alone and nothing happens. |
+| `them` | only they start it, when Oscar wanders close. |
+| `both` | either side. They start it themselves on a cooldown when he is near, and Oscar can ask any time. |
 
-`pose` sets what Oscar does during the beat and `duration` how long it lasts.
-They speak first, then he answers, so the two captions never sit on top of each
-other.
+**Beats** carry the prompt over Oscar, what Oscar says as he asks, what they say
+when they start it, Oscar's caption once it is happening, their line, the pose,
+how long it lasts and an effect (hearts, sparkles, flash, droplets). A beat can
+carry an `again` block: a second stage the player reaches by pressing again while
+it is offered. A character with more than one beat rotates through them, so
+Mamma's food is its own beat next to her cuddle.
 
-**Placeholder.** The single character in the file is a placeholder so the system
-can be built and tested. It is marked `placeholder: true`, the engine logs a
-warning at startup while it is present, and it must not ship.
+The engine knows the beats, not the people: it renders whoever is in the cast,
+walks them about, runs their beats and handles who may start what.
+
+**Placeholder.** The cast is complete, so nothing here is a placeholder. The
+guard is still in the engine: any character marked `placeholder: true` logs a
+warning at startup, and the README rule stands - a placeholder must not ship.
 
 ## Changing the world
 
