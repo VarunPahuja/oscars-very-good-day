@@ -29271,9 +29271,9 @@ void main() {
         return g;
       }
       case "tv": {
-        g.add(block(1.7, 0.5, 0.6, P.floor3, 0, 0.25, 0));
-        g.add(block(1.9, 1.1, 0.22, "#2f2620", 0, 1.05, 0));
-        g.add(block(1.6, 0.82, 0.06, "#7fc7d6", 0, 1.05, -0.13));
+        g.add(block(1.3, 0.42, 0.5, P.floor3, 0, 0.21, 0));
+        g.add(block(1.5, 0.9, 0.2, "#2f2620", 0, 0.88, 0));
+        g.add(block(1.26, 0.66, 0.06, "#7fc7d6", 0, 0.88, -0.12));
         return g;
       }
       case "counter": {
@@ -29318,13 +29318,19 @@ void main() {
         return null;
     }
   }
-  function buildProps(wx2, wz2) {
+  function buildProps(wx2, wz2, skip) {
     const all = new Group();
     for (const p of PROPS) {
+      if (skip && skip(p)) continue;
       const g = buildProp(p.kind, wx2(p.x), wz2(p.y));
       if (g) all.add(g);
     }
     return all;
+  }
+  function oneProp(kind, x, z, rotY = 0) {
+    const g = buildProp(kind, x, z);
+    if (g) g.rotation.y = rotY;
+    return g;
   }
 
   // src3d/people.ts
@@ -29344,15 +29350,16 @@ void main() {
     const h = BUILD_H[look.build];
     const w = BUILD_W[look.build];
     const seated = pose === "sit";
+    const seatH = 0.46;
     const legH = seated ? 0 : h * 0.46;
-    const torsoH = h * 0.34;
+    const torsoH = h * (seated ? 0.4 : 0.34);
     const headH = h * 0.2;
-    const torsoY = legH + torsoH / 2;
+    const torsoY = (seated ? seatH : 0) + torsoH / 2;
     if (seated) {
-      const thigh = bx(w * 0.4, 0.18, 0.62, look.shirtDark, -w * 0.22, 0.52, 0.3);
-      const thigh2 = bx(w * 0.4, 0.18, 0.62, look.shirtDark, w * 0.22, 0.52, 0.3);
-      const shin = bx(w * 0.32, 0.5, 0.18, look.shirtDark, -w * 0.22, 0.25, 0.58);
-      const shin2 = bx(w * 0.32, 0.5, 0.18, look.shirtDark, w * 0.22, 0.25, 0.58);
+      const thigh = bx(w * 0.4, 0.18, 0.62, look.shirtDark, -w * 0.22, seatH + 0.06, 0.3);
+      const thigh2 = bx(w * 0.4, 0.18, 0.62, look.shirtDark, w * 0.22, seatH + 0.06, 0.3);
+      const shin = bx(w * 0.32, seatH - 0.02, 0.18, look.shirtDark, -w * 0.22, (seatH - 0.02) / 2, 0.58);
+      const shin2 = bx(w * 0.32, seatH - 0.02, 0.18, look.shirtDark, w * 0.22, (seatH - 0.02) / 2, 0.58);
       const foot = bx(w * 0.34, 0.12, 0.26, "#2f2620", -w * 0.22, 0.06, 0.7);
       const foot2 = bx(w * 0.34, 0.12, 0.26, "#2f2620", w * 0.22, 0.06, 0.7);
       g.add(thigh, thigh2, shin, shin2, foot, foot2);
@@ -29402,7 +29409,7 @@ void main() {
   function buildChair() {
     const g = new Group();
     g.add(bx(0.86, 0.12, 0.8, "#8a5a3c", 0, 0.46, 0));
-    g.add(bx(0.86, 0.5, 0.12, "#8a5a3c", 0, 0.7, -0.34));
+    g.add(bx(0.86, 0.34, 0.12, "#8a5a3c", 0, 0.62, -0.34));
     g.add(bx(0.12, 0.46, 0.12, "#6b4630", -0.34, 0.23, -0.3));
     g.add(bx(0.12, 0.46, 0.12, "#6b4630", 0.34, 0.23, -0.3));
     g.add(bx(0.12, 0.46, 0.12, "#6b4630", -0.34, 0.23, 0.3));
@@ -29729,6 +29736,16 @@ void main() {
   );
   roof.castShadow = true;
   scene.add(roof);
+  var ceiling = new Mesh(
+    new BoxGeometry(HOUSE.x1 - HOUSE.x0, 0.2, HOUSE.y1 - HOUSE.y0),
+    flat("#e6d6b8")
+  );
+  ceiling.position.set(
+    wx((HOUSE.x0 + HOUSE.x1) / 2),
+    WALL_H - 0.1,
+    wz((HOUSE.y0 + HOUSE.y1) / 2)
+  );
+  scene.add(ceiling);
   var windowPanes = [];
   {
     const face = wz(HOUSE.y1) + WALL_T;
@@ -29784,7 +29801,43 @@ void main() {
       scene.add(leaf);
     }
   }
-  scene.add(buildProps(wx, wz));
+  scene.add(buildProps(wx, wz, (p) => p.kind === "tv" && p.y > 13 && p.y < 24));
+  {
+    const tv = oneProp("tv", wx(20.3), wz(19.6), Math.PI / 2);
+    if (tv) scene.add(tv);
+  }
+  {
+    const skirtMat = mat2(P.wallShade);
+    const pictureMat = mat2("#8a6a4a");
+    const canvasMat = mat2("#7fa7b8");
+    for (const r of ROOMS) {
+      const x0 = wx(r.x0) + WALL_T / 2;
+      const x1 = wx(r.x1) - WALL_T / 2;
+      const z0 = wz(r.y0) + WALL_T / 2;
+      const z1 = wz(r.y1) - WALL_T / 2;
+      for (const [sx, sz, sw, sd] of [
+        [x0, z0, x1 - x0, 0.12],
+        [x0, z1 - 0.12, x1 - x0, 0.12]
+      ]) {
+        const sk = new Mesh(new BoxGeometry(sw, 0.3, sd), skirtMat);
+        sk.position.set(sx + sw / 2, 0.15, sz + sd / 2);
+        scene.add(sk);
+      }
+      for (const sx of [x0, x1 - 0.12]) {
+        const sk = new Mesh(new BoxGeometry(0.12, 0.3, z1 - z0), skirtMat);
+        sk.position.set(sx + 0.06, 0.15, (z0 + z1) / 2);
+        scene.add(sk);
+      }
+    }
+    for (const [tx, ty] of [[17.4, 14.1], [24.4, 14.1]]) {
+      const frame = new Mesh(new BoxGeometry(1.1, 0.8, 0.1), pictureMat);
+      frame.position.set(wx(tx), 1.7, wz(ty) + 0.3);
+      scene.add(frame);
+      const art = new Mesh(new BoxGeometry(0.86, 0.58, 0.06), canvasMat);
+      art.position.set(wx(tx), 1.7, wz(ty) + 0.37);
+      scene.add(art);
+    }
+  }
   var DADU = {
     build: "stocky",
     shirt: "#7c6a4f",
@@ -29795,12 +29848,15 @@ void main() {
   };
   var dadu = buildHuman(DADU, "sit");
   {
-    const tvX = 18.6;
-    const seatZ = 19.4;
-    dadu.position.set(wx(tvX), 0.42, wz(seatZ) + 0.3);
+    const seatX = 18.3;
+    const seatZ = 19.6;
+    const turn = Math.PI / 2;
+    dadu.position.set(wx(seatX), 0, wz(seatZ));
+    dadu.rotation.y = turn;
     scene.add(dadu);
     const chair = buildChair();
-    chair.position.set(wx(tvX), 0, wz(seatZ) - 0.05);
+    chair.position.set(wx(seatX), 0, wz(seatZ) - 0.05);
+    chair.rotation.y = turn;
     scene.add(chair);
     const remote = new Mesh(new BoxGeometry(0.14, 0.2, 0.1), mat2("#2f2620"));
     remote.position.set(0.42, 0.95, 0.34);
@@ -29907,9 +29963,11 @@ void main() {
   var desired = new Vector3();
   var raycaster = new Raycaster();
   function updateCamera(dt, first) {
-    const indoors = player.x + MAP_W / 2 > HOUSE.x0 && player.x + MAP_W / 2 < HOUSE.x1 && player.z + MAP_H / 2 > HOUSE.y0 && player.z + MAP_H / 2 < HOUSE.y1;
-    const back = indoors ? 4 : 5.1;
-    const up = indoors ? 3.1 : 1.55;
+    const pt = { x: player.x + MAP_W / 2, y: player.z + MAP_H / 2 };
+    const room = ROOMS.find((r) => pt.x > r.x0 && pt.x < r.x1 && pt.y > r.y0 && pt.y < r.y1) || null;
+    const indoors = room !== null;
+    const back = indoors ? 3 : 5.1;
+    const up = indoors ? 1.25 : 1.55;
     camTarget.set(player.x, 0.75, player.z);
     desired.set(
       player.x + Math.sin(yaw) * back,
@@ -29918,6 +29976,16 @@ void main() {
     );
     raycaster.set(camTarget, desired.clone().sub(camTarget).normalize());
     raycaster.far = back * 1.6;
+    if (room) {
+      desired.x = Math.max(wx(room.x0) + 0.55, Math.min(wx(room.x1) - 0.55, desired.x));
+      desired.z = Math.max(wz(room.y0) + 0.55, Math.min(wz(room.y1) - 0.55, desired.z));
+      desired.y = Math.max(1, Math.min(WALL_H - 0.35, desired.y));
+      if (first) camPos.copy(desired);
+      camPos.lerp(desired, 1 - Math.exp(-9 * dt));
+      camera.position.copy(camPos);
+      camera.lookAt(camTarget);
+      return;
+    }
     if (indoors) {
       if (first) camPos.copy(desired);
       camPos.lerp(desired, 1 - Math.exp(-9 * dt));
@@ -30052,6 +30120,7 @@ void main() {
     const inside = player.x + MAP_W / 2 > HOUSE.x0 && player.x + MAP_W / 2 < HOUSE.x1 && player.z + MAP_H / 2 > HOUSE.y0 && player.z + MAP_H / 2 < HOUSE.y1;
     const camInHouse = camPos.x + MAP_W / 2 > HOUSE.x0 - 2 && camPos.x + MAP_W / 2 < HOUSE.x1 + 2 && camPos.z + MAP_H / 2 > HOUSE.y0 - 2 && camPos.z + MAP_H / 2 < HOUSE.y1 + 2;
     roof.visible = !inside && !camInHouse;
+    ceiling.visible = inside || camInHouse;
     sun.position.set(player.x - 14, 20, player.z + 10);
     sun.target.position.set(player.x, 0, player.z);
     sun.target.updateMatrixWorld();

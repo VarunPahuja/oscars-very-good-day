@@ -12,7 +12,7 @@ import {
 } from '../src/game/content/layout';
 import { P } from '../src/game/palette';
 import { drawText, textWidth } from '../src/game/font';
-import { buildProps } from './props';
+import { buildProps, oneProp } from './props';
 import { buildHuman, buildChair, Look } from './people';
 
 const INTERNAL_LINES = 216;
@@ -379,6 +379,18 @@ roof.position.set(
 roof.castShadow = true;
 scene.add(roof);
 
+// A ceiling, so a room is a room and not an open box. It hides with the roof.
+const ceiling = new THREE.Mesh(
+    new THREE.BoxGeometry(HOUSE.x1 - HOUSE.x0, 0.2, HOUSE.y1 - HOUSE.y0),
+    flat('#e6d6b8'),
+);
+ceiling.position.set(
+    wx((HOUSE.x0 + HOUSE.x1) / 2),
+    WALL_H - 0.1,
+    wz((HOUSE.y0 + HOUSE.y1) / 2),
+);
+scene.add(ceiling);
+
 const windowPanes: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>[] = [];
 
 // The front of the house: a door you can see, framed windows, a step, and a
@@ -443,8 +455,48 @@ const windowPanes: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>[] = []
     }
 }
 
-// Room dressing, from the same prop list the 2D build uses.
-scene.add(buildProps(wx, wz));
+// Room dressing, from the same prop list the 2D build uses. The living-room
+// television is placed by hand, against the east wall, so Dadu can sit across
+// from it and be seen in profile from the door.
+scene.add(buildProps(wx, wz, (p) => p.kind === 'tv' && p.y > 13 && p.y < 24));
+{
+    const tv = oneProp('tv', wx(20.3), wz(19.6), Math.PI / 2);
+    if (tv) scene.add(tv);
+}
+
+// Skirting and a little wall detail, so a wall reads as a wall and a corner as
+// a corner instead of a blank plane.
+{
+    const skirtMat = mat(P.wallShade);
+    const pictureMat = mat('#8a6a4a');
+    const canvasMat = mat('#7fa7b8');
+    for (const r of ROOMS) {
+        const x0 = wx(r.x0) + WALL_T / 2;
+        const x1 = wx(r.x1) - WALL_T / 2;
+        const z0 = wz(r.y0) + WALL_T / 2;
+        const z1 = wz(r.y1) - WALL_T / 2;
+        for (const [sx, sz, sw, sd] of [
+            [x0, z0, x1 - x0, 0.12], [x0, z1 - 0.12, x1 - x0, 0.12],
+        ] as [number, number, number, number][]) {
+            const sk = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.3, sd), skirtMat);
+            sk.position.set(sx + sw / 2, 0.15, sz + sd / 2);
+            scene.add(sk);
+        }
+        for (const sx of [x0, x1 - 0.12]) {
+            const sk = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, z1 - z0), skirtMat);
+            sk.position.set(sx + 0.06, 0.15, (z0 + z1) / 2);
+            scene.add(sk);
+        }
+    }
+    for (const [tx, ty] of [[17.4, 14.1], [24.4, 14.1]] as [number, number][]) {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.8, 0.1), pictureMat);
+        frame.position.set(wx(tx), 1.7, wz(ty) + 0.3);
+        scene.add(frame);
+        const art = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.58, 0.06), canvasMat);
+        art.position.set(wx(tx), 1.7, wz(ty) + 0.37);
+        scene.add(art);
+    }
+}
 
 // Dadu, in his chair in front of the television, with the remote.
 const DADU: Look = {
@@ -454,12 +506,18 @@ const DADU: Look = {
 };
 const dadu = buildHuman(DADU, 'sit');
 {
-    const tvX = 18.6;
-    const seatZ = 19.4;
-    dadu.position.set(wx(tvX), 0.42, wz(seatZ) + 0.3);
+    // He sits off to one side of the screen, turned toward it, so the sightline
+    // from the living-room door catches him in three-quarter view rather than
+    // showing the back of his chair.
+    const seatX = 18.3;
+    const seatZ = 19.6;
+    const turn = Math.PI / 2;
+    dadu.position.set(wx(seatX), 0, wz(seatZ));
+    dadu.rotation.y = turn;
     scene.add(dadu);
     const chair = buildChair();
-    chair.position.set(wx(tvX), 0, wz(seatZ) - 0.05);
+    chair.position.set(wx(seatX), 0, wz(seatZ) - 0.05);
+    chair.rotation.y = turn;
     scene.add(chair);
     const remote = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.1), mat('#2f2620'));
     remote.position.set(0.42, 0.95, 0.34);
@@ -590,10 +648,13 @@ function updateCamera(dt: number, first: boolean): void {
     // over the walls into a room, and behind him so the world turns around him.
     // Indoors the camera lifts above the wall tops so it looks into the room
     // instead of being shoved against a wall by the pull-in.
-    const indoors = player.x + MAP_W / 2 > HOUSE.x0 && player.x + MAP_W / 2 < HOUSE.x1
-        && player.z + MAP_H / 2 > HOUSE.y0 && player.z + MAP_H / 2 < HOUSE.y1;
-    const back = indoors ? 4.0 : 5.1;
-    const up = indoors ? 3.1 : 1.55;
+    const pt = { x: player.x + MAP_W / 2, y: player.z + MAP_H / 2 };
+    const room = ROOMS.find((r) => pt.x > r.x0 && pt.x < r.x1 && pt.y > r.y0 && pt.y < r.y1) || null;
+    const indoors = room !== null;
+    // Indoors it sits at his height and close, so the far wall is in frame and
+    // you are in the room with him rather than looking down into it.
+    const back = indoors ? 3.0 : 5.1;
+    const up = indoors ? 1.25 : 1.55;
     camTarget.set(player.x, 0.75, player.z);
     desired.set(
         player.x + Math.sin(yaw) * back,
@@ -603,6 +664,18 @@ function updateCamera(dt: number, first: boolean): void {
     // Pull in if a wall is between him and where the camera wants to be.
     raycaster.set(camTarget, desired.clone().sub(camTarget).normalize());
     raycaster.far = back * 1.6;
+    if (room) {
+        // Never outside the room he is in, never through a wall, never in the
+        // floor or the ceiling.
+        desired.x = Math.max(wx(room.x0) + 0.55, Math.min(wx(room.x1) - 0.55, desired.x));
+        desired.z = Math.max(wz(room.y0) + 0.55, Math.min(wz(room.y1) - 0.55, desired.z));
+        desired.y = Math.max(1.0, Math.min(WALL_H - 0.35, desired.y));
+        if (first) camPos.copy(desired);
+        camPos.lerp(desired, 1 - Math.exp(-9 * dt));
+        camera.position.copy(camPos);
+        camera.lookAt(camTarget);
+        return;
+    }
     if (indoors) {
         if (first) camPos.copy(desired);
         camPos.lerp(desired, 1 - Math.exp(-9 * dt));
@@ -762,6 +835,7 @@ function step(): void {
     const camInHouse = camPos.x + MAP_W / 2 > HOUSE.x0 - 2 && camPos.x + MAP_W / 2 < HOUSE.x1 + 2
         && camPos.z + MAP_H / 2 > HOUSE.y0 - 2 && camPos.z + MAP_H / 2 < HOUSE.y1 + 2;
     roof.visible = !inside && !camInHouse;
+    ceiling.visible = inside || camInHouse;
     sun.position.set(player.x - 14, 20, player.z + 10);
     sun.target.position.set(player.x, 0, player.z);
     sun.target.updateMatrixWorld();

@@ -49,10 +49,10 @@ function buildProp(kind: PropKind, x: number, z: number): THREE.Group | null {
             return g;
         }
         case 'tv': {
-            g.add(block(1.7, 0.5, 0.6, P.floor3, 0, 0.25, 0));
-            g.add(block(1.9, 1.1, 0.22, '#2f2620', 0, 1.05, 0));
+            g.add(block(1.3, 0.42, 0.5, P.floor3, 0, 0.21, 0));
+            g.add(block(1.5, 0.9, 0.2, '#2f2620', 0, 0.88, 0));
             // The screen faces the room, not the wall.
-            g.add(block(1.6, 0.82, 0.06, '#7fc7d6', 0, 1.05, -0.13));
+            g.add(block(1.26, 0.66, 0.06, '#7fc7d6', 0, 0.88, -0.12));
             return g;
         }
         case 'counter': {
@@ -99,11 +99,23 @@ function buildProp(kind: PropKind, x: number, z: number): THREE.Group | null {
 }
 
 /** Everything in the prop list, in world coordinates. */
-export function buildProps(wx: (t: number) => number, wz: (t: number) => number): THREE.Group {
+export function buildProps(
+    wx: (t: number) => number,
+    wz: (t: number) => number,
+    skip?: (p: { kind: PropKind; x: number; y: number }) => boolean,
+): THREE.Group {
     const all = new THREE.Group();
     for (const p of PROPS) {
+        if (skip && skip(p)) continue;
         const g = buildProp(p.kind, wx(p.x), wz(p.y));
         if (g) all.add(g);
     }
     return all;
+}
+
+/** One prop on its own, for the ones the 3D build places by hand. */
+export function oneProp(kind: PropKind, x: number, z: number, rotY = 0): THREE.Group | null {
+    const g = buildProp(kind, x, z);
+    if (g) g.rotation.y = rotY;
+    return g;
 }

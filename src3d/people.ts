@@ -47,18 +47,21 @@ export function buildHuman(look: Look, pose: Pose): THREE.Group {
     const w = BUILD_W[look.build];
     const seated = pose === 'sit';
 
+    // Seated, he sits on the chair's seat rather than on the floor: the torso
+    // starts at seat height so his head clears the chair back.
+    const seatH = 0.46;
     const legH = seated ? 0 : h * 0.46;
-    const torsoH = h * 0.34;
+    const torsoH = h * (seated ? 0.4 : 0.34);
     const headH = h * 0.2;
-    const torsoY = legH + torsoH / 2;
+    const torsoY = (seated ? seatH : 0) + torsoH / 2;
 
     if (seated) {
         // Thighs forward, shins down: a person in a chair, not a person sunk
         // into the floor.
-        const thigh = bx(w * 0.4, 0.18, 0.62, look.shirtDark, -w * 0.22, 0.52, 0.3);
-        const thigh2 = bx(w * 0.4, 0.18, 0.62, look.shirtDark, w * 0.22, 0.52, 0.3);
-        const shin = bx(w * 0.32, 0.5, 0.18, look.shirtDark, -w * 0.22, 0.25, 0.58);
-        const shin2 = bx(w * 0.32, 0.5, 0.18, look.shirtDark, w * 0.22, 0.25, 0.58);
+        const thigh = bx(w * 0.4, 0.18, 0.62, look.shirtDark, -w * 0.22, seatH + 0.06, 0.3);
+        const thigh2 = bx(w * 0.4, 0.18, 0.62, look.shirtDark, w * 0.22, seatH + 0.06, 0.3);
+        const shin = bx(w * 0.32, seatH - 0.02, 0.18, look.shirtDark, -w * 0.22, (seatH - 0.02) / 2, 0.58);
+        const shin2 = bx(w * 0.32, seatH - 0.02, 0.18, look.shirtDark, w * 0.22, (seatH - 0.02) / 2, 0.58);
         const foot = bx(w * 0.34, 0.12, 0.26, '#2f2620', -w * 0.22, 0.06, 0.7);
         const foot2 = bx(w * 0.34, 0.12, 0.26, '#2f2620', w * 0.22, 0.06, 0.7);
         g.add(thigh, thigh2, shin, shin2, foot, foot2);
@@ -116,7 +119,7 @@ export function buildHuman(look: Look, pose: Pose): THREE.Group {
 export function buildChair(): THREE.Group {
     const g = new THREE.Group();
     g.add(bx(0.86, 0.12, 0.8, '#8a5a3c', 0, 0.46, 0));
-    g.add(bx(0.86, 0.5, 0.12, '#8a5a3c', 0, 0.7, -0.34));
+    g.add(bx(0.86, 0.34, 0.12, '#8a5a3c', 0, 0.62, -0.34));
     g.add(bx(0.12, 0.46, 0.12, '#6b4630', -0.34, 0.23, -0.3));
     g.add(bx(0.12, 0.46, 0.12, '#6b4630', 0.34, 0.23, -0.3));
     g.add(bx(0.12, 0.46, 0.12, '#6b4630', -0.34, 0.23, 0.3));
