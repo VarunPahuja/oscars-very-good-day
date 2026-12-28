@@ -1952,13 +1952,15 @@ var Oscar = (() => {
         ctx.fillRect(0, 0, viewW, viewH);
       }
       if (mode !== "endcard") drawHud();
-      for (const f of floaters) {
+      for (let i = 0; i < floaters.length; i++) {
+        const f = floaters[i];
+        const ly = 28 + i * 11;
         ctx.globalAlpha = Math.min(1, f.life);
         const w2 = textWidth(f.text, 1);
         const fx = viewW / 2;
         ctx.fillStyle = "rgba(47,38,32,0.55)";
-        ctx.fillRect(Math.round(fx - w2 / 2) - 4, 28, w2 + 8, 11);
-        drawTextCentered(ctx, f.text, fx, 30, f.color, 1);
+        ctx.fillRect(Math.round(fx - w2 / 2) - 4, ly, w2 + 8, 11);
+        drawTextCentered(ctx, f.text, fx, ly + 2, f.color, 1);
         ctx.globalAlpha = 1;
       }
       if (fade > 0) {
