@@ -33209,7 +33209,7 @@ void main() {
     scene.add(propsGroup);
     {
       const tv = oneProp("tv", wx(20.3), wz(19.6), Math.PI / 2);
-      if (tv) scene.add(tv);
+      if (tv) propsGroup.add(tv);
     }
     {
       const skirtMat = mat2(P.wallShade);
@@ -33266,10 +33266,10 @@ void main() {
       for (const [tx, ty] of [[17.4, 14.1], [24.4, 14.1]]) {
         const frame = new Mesh(new BoxGeometry(1.1, 0.8, 0.1), pictureMat);
         frame.position.set(wx(tx), 1.7, wz(ty) + 0.3);
-        scene.add(frame);
+        propsGroup.add(frame);
         const art = new Mesh(new BoxGeometry(0.86, 0.58, 0.06), canvasMat);
         art.position.set(wx(tx), 1.7, wz(ty) + 0.37);
-        scene.add(art);
+        propsGroup.add(art);
       }
     }
     const gold = c("#e8a63c");
@@ -33732,6 +33732,7 @@ void main() {
     const camTarget = new Vector3();
     const desired = new Vector3();
     let camRoom = null;
+    let ruleLog = [];
     const raycaster = new Raycaster();
     function updateCamera(dt, first) {
       if (firstPerson) {
@@ -33833,11 +33834,18 @@ void main() {
         clearOfWalls();
         pushOut();
         const baseDist = Math.hypot(desired.x - camTarget.x, desired.z - camTarget.z);
+        ruleLog = ["straight back came out at " + baseDist.toFixed(2)];
         if (baseDist < 3) {
+          ruleLog.push("small-room rule fired (under 3.0)");
           let bestScore = baseDist;
           let bestX = desired.x;
           let bestY = desired.y;
           let bestZ = desired.z;
+          let crampedLift = -1;
+          let crampedX = desired.x;
+          let crampedY = desired.y;
+          let crampedZ = desired.z;
+          let crampedD = 0;
           const tries = [
             [0, 1.3, 0.8],
             [0, 1.8, 0.7],
@@ -33862,16 +33870,38 @@ void main() {
             const cx = camTarget.x + (p2.x - camTarget.x) * t;
             const cz = camTarget.z + (p2.z - camTarget.z) * t;
             const d = Math.hypot(cx - camTarget.x, cz - camTarget.z);
-            if (d < 1.9) continue;
+            const tag = "off " + off + " lift " + lift + " scale " + scale + " -> t " + t.toFixed(2) + " d " + d.toFixed(2);
+            if (d >= 1 && lift > crampedLift) {
+              crampedLift = lift;
+              crampedX = cx;
+              crampedY = Math.min(WALL_H - 0.3, 1 + up + lift);
+              crampedZ = cz;
+              crampedD = d;
+            }
+            if (d < 1.9) {
+              ruleLog.push(tag + " rejected: too close");
+              continue;
+            }
             const score = d + lift * 0.7 - Math.abs(off) * 0.45;
             if (score > bestScore) {
+              ruleLog.push(tag + " accepted, score " + score.toFixed(2));
               bestScore = score;
               bestX = cx;
               bestZ = cz;
               bestY = Math.min(WALL_H - 0.3, 1 + up + lift);
+            } else {
+              ruleLog.push(tag + " rejected: score " + score.toFixed(2) + " not better than " + bestScore.toFixed(2));
             }
           }
+          if (bestScore === baseDist) {
+            bestY = Math.min(WALL_H - 0.3, 1 + up + 0.35);
+            ruleLog.push("every candidate lost: room is cramped, kept " + baseDist.toFixed(2) + " back and lifted 0.35");
+          } else {
+            ruleLog.push("took a candidate at " + bestScore.toFixed(2));
+          }
           desired.set(bestX, bestY, bestZ);
+        } else {
+          ruleLog.push("not needed (3.0 or more)");
         }
         if (first) camPos.copy(desired);
         camPos.lerp(desired, 1 - Math.exp(-9 * dt));
@@ -34236,6 +34266,8 @@ void main() {
       }),
       talk: () => tryTalk(),
       trace: () => trace.slice(),
+      // What the small-room camera rule did on the last frame.
+      rule: () => ruleLog.slice(),
       // Which props are faded right now, and how far.
       fade: () => Array.from(fadeTo.entries()).filter(([, v]) => v < 0.999).map(([k, v]) => ({ name: k.name, opacity: Math.round(v * 100) / 100 })),
       // What is under a point of the frame: name, kind and where it is.
@@ -34320,6 +34352,12 @@ void main() {
       },
       look: (y) => {
         yaw = y;
+      },
+      // Point him somewhere without walking, so a test can line his facing up
+      // with the camera the way play does.
+      face: (f) => {
+        player.face = f;
+        oscar.rotation.y = f;
       },
       walk: (on) => {
         familyWalking = on;

@@ -486,7 +486,9 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     scene.add(propsGroup);
     {
         const tv = oneProp('tv', wx(20.3), wz(19.6), Math.PI / 2);
-        if (tv) scene.add(tv);
+        // Into the props group, so the fade rule can see it: a camera behind the
+        // television should ghost it rather than stare at its back.
+        if (tv) propsGroup.add(tv);
     }
 
     // Skirting and a little wall detail, so a wall reads as a wall and a corner as
@@ -544,10 +546,10 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         for (const [tx, ty] of [[17.4, 14.1], [24.4, 14.1]] as [number, number][]) {
             const frame = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.8, 0.1), pictureMat);
             frame.position.set(wx(tx), 1.7, wz(ty) + 0.3);
-            scene.add(frame);
+            propsGroup.add(frame);
             const art = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.58, 0.06), canvasMat);
             art.position.set(wx(tx), 1.7, wz(ty) + 0.37);
-            scene.add(art);
+            propsGroup.add(art);
         }
     }
 
@@ -1103,6 +1105,8 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     const desired = new THREE.Vector3();
     /** The room the camera last thought he was in, for the debug log. */
     let camRoom: { id: string } | null = null;
+    /** What the small-room camera rule did on the last frame, for the debug log. */
+    let ruleLog: string[] = [];
     const raycaster = new THREE.Raycaster();
 
     function updateCamera(dt: number, first: boolean): void {
@@ -1245,11 +1249,22 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             // prop fills the frame. If the straight-back spot is cramped, look for
             // somewhere else to stand: higher and closer, or round to one side.
             const baseDist = Math.hypot(desired.x - camTarget.x, desired.z - camTarget.z);
+            ruleLog = ['straight back came out at ' + baseDist.toFixed(2)];
             if (baseDist < 3.0) {
+                ruleLog.push('small-room rule fired (under 3.0)');
                 let bestScore = baseDist;
                 let bestX = desired.x;
                 let bestY = desired.y;
                 let bestZ = desired.z;
+                // If nothing wins, the room is genuinely cramped. Rather than
+                // fall back to the cramped straight-back shot, take the highest
+                // candidate there is: looking down on him is the only way to fit
+                // a camera in a room with no space behind him.
+                let crampedLift = -1;
+                let crampedX = desired.x;
+                let crampedY = desired.y;
+                let crampedZ = desired.z;
+                let crampedD = 0;
                 const tries: [number, number, number][] = [
                     [0, 1.3, 0.8], [0, 1.8, 0.7],
                     [-0.7, 0.7, 1], [0.7, 0.7, 1],
@@ -1270,19 +1285,48 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
                     const cx = camTarget.x + (p2.x - camTarget.x) * t;
                     const cz = camTarget.z + (p2.z - camTarget.z) * t;
                     const d = Math.hypot(cx - camTarget.x, cz - camTarget.z);
-                    if (d < 1.9) continue;
+                    const tag = 'off ' + off + ' lift ' + lift + ' scale ' + scale
+                        + ' -> t ' + t.toFixed(2) + ' d ' + d.toFixed(2);
+                    if (d >= 1.0 && lift > crampedLift) {
+                        crampedLift = lift;
+                        crampedX = cx;
+                        crampedY = Math.min(WALL_H - 0.3, 1.0 + up + lift);
+                        crampedZ = cz;
+                        crampedD = d;
+                    }
+                    if (d < 1.9) {
+                        ruleLog.push(tag + ' rejected: too close');
+                        continue;
+                    }
                     // Distance is worth more than a small swing, but not much, and
                     // height is worth something: looking down over the clutter in
                     // a small room beats standing in it.
                     const score = d + lift * 0.7 - Math.abs(off) * 0.45;
                     if (score > bestScore) {
+                        ruleLog.push(tag + ' accepted, score ' + score.toFixed(2));
                         bestScore = score;
                         bestX = cx;
                         bestZ = cz;
                         bestY = Math.min(WALL_H - 0.3, 1.0 + up + lift);
+                    } else {
+                        ruleLog.push(tag + ' rejected: score ' + score.toFixed(2)
+                            + ' not better than ' + bestScore.toFixed(2));
                     }
                 }
+                if (bestScore === baseDist) {
+                    // No candidate was better. A big lift here is a doll's house,
+                    // which is worse than a tight shot; a small one is not. It
+                    // climbs half a metre and looks at his shoulders instead of
+                    // his middle, which tilts the wall behind him out of frame.
+                    bestY = Math.min(WALL_H - 0.3, 1.0 + up + 0.35);
+                    ruleLog.push('every candidate lost: room is cramped, kept ' + baseDist.toFixed(2)
+                        + ' back and lifted 0.35');
+                } else {
+                    ruleLog.push('took a candidate at ' + bestScore.toFixed(2));
+                }
                 desired.set(bestX, bestY, bestZ);
+            } else {
+                ruleLog.push('not needed (3.0 or more)');
             }
             if (first) camPos.copy(desired);
             camPos.lerp(desired, 1 - Math.exp(-9 * dt));
@@ -1701,6 +1745,8 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         }),
         talk: () => tryTalk(),
         trace: () => trace.slice(),
+        // What the small-room camera rule did on the last frame.
+        rule: () => ruleLog.slice(),
         // Which props are faded right now, and how far.
         fade: () => Array.from(fadeTo.entries())
             .filter(([, v]) => v < 0.999)
@@ -1775,6 +1821,9 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             oscar.position.x = x; oscar.position.z = z;
         },
         look: (y: number) => { yaw = y; },
+        // Point him somewhere without walking, so a test can line his facing up
+        // with the camera the way play does.
+        face: (f: number) => { player.face = f; oscar.rotation.y = f; },
         walk: (on: boolean) => { familyWalking = on; },
         // A line-up, for looking at all seven at once while working on them.
         camera: () => ({
