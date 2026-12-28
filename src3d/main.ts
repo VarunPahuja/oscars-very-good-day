@@ -747,8 +747,18 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     /** What happens when the last waiting line has been pressed away. */
     let afterLastLine: (() => void) | null = null;
 
+    /** A log of everything that touches the line on screen, for the audit. */
+    const trace: string[] = [];
+    const note = (what: string): void => {
+        const st = new Error().stack || '';
+        const line = st.split('\n').slice(2, 4).join(' <- ').replace(/\s+/g, ' ').slice(0, 220);
+        trace.push(Math.round(performance.now()) + 'ms ' + what + '  @ ' + line);
+        if (trace.length > 80) trace.shift();
+    };
+
     function say(who: string, text: string): void {
         // One line on screen at a time. If one is up, this waits behind it.
+        note('say(' + who + ': ' + text + ') plate=' + (plate ? 'up' : 'none'));
         if (plate) { waiting.push({ who, text }); return; }
         plate = { who, text, typing: newTyping(text) };
     }
@@ -756,6 +766,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     /** Show the next line, or run the beat's finish if that was the last one. */
     function nextLine(): void {
         const n = waiting.shift();
+        note('nextLine ' + (n ? n.who + ': ' + n.text : '(queue empty)'));
         if (n) { plate = { who: n.who, text: n.text, typing: newTyping(n.text) }; return; }
         const f = afterLastLine;
         afterLastLine = null;
@@ -763,6 +774,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     }
 
     function tryTalk(): void {
+        note('tryTalk plate=' + (plate ? plate.text : 'none') + ' waiting=' + waiting.length);
         // A line on screen owns the press: the first one fills it, the next
         // takes it away. He is never made to wait for the typing.
         if (plate) {
@@ -1362,6 +1374,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             family: family.map((m) => ({ name: m.name, visible: m.group.visible })),
         }),
         talk: () => tryTalk(),
+        trace: () => trace.slice(),
         // Start a beat with the nth of the family, for the auto-advance check.
         beat: (i: number) => { const m = family[i]; if (m) runBeat(m, 'oscar'); },
         say: (who: string, text: string) => say(who, text),

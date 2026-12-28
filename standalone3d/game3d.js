@@ -31027,7 +31027,15 @@ void main() {
     let firstPerson = false;
     const waiting = [];
     let afterLastLine = null;
+    const trace = [];
+    const note = (what) => {
+      const st = new Error().stack || "";
+      const line = st.split("\n").slice(2, 4).join(" <- ").replace(/\s+/g, " ").slice(0, 220);
+      trace.push(Math.round(performance.now()) + "ms " + what + "  @ " + line);
+      if (trace.length > 80) trace.shift();
+    };
     function say(who, text) {
+      note("say(" + who + ": " + text + ") plate=" + (plate ? "up" : "none"));
       if (plate) {
         waiting.push({ who, text });
         return;
@@ -31036,6 +31044,7 @@ void main() {
     }
     function nextLine() {
       const n = waiting.shift();
+      note("nextLine " + (n ? n.who + ": " + n.text : "(queue empty)"));
       if (n) {
         plate = { who: n.who, text: n.text, typing: newTyping(n.text) };
         return;
@@ -31045,6 +31054,7 @@ void main() {
       if (f) f();
     }
     function tryTalk() {
+      note("tryTalk plate=" + (plate ? plate.text : "none") + " waiting=" + waiting.length);
       if (plate) {
         if (!plate.typing.done) {
           finishTyping(plate.typing);
@@ -31564,6 +31574,7 @@ void main() {
         family: family.map((m) => ({ name: m.name, visible: m.group.visible }))
       }),
       talk: () => tryTalk(),
+      trace: () => trace.slice(),
       // Start a beat with the nth of the family, for the auto-advance check.
       beat: (i) => {
         const m = family[i];
