@@ -21,7 +21,7 @@ import { P } from '../src/game/palette';
 import { drawText, textWidth } from '../src/game/font';
 import { buildProps, oneProp } from './props';
 import { DIG_SPOTS } from '../src/game/content/layout';
-import { buildHuman, buildChair, Look } from './people';
+import { buildHuman, buildChair, type Limbs, type Look } from './people';
 import { CAST, type Character } from '../src/game/content/people';
 import { beginBeat, castPrompt, finishBeat, newBeatState, tickBeat, type BeatEvent, type BeatState } from '../src/shared/beats';
 
@@ -655,6 +655,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     }
 
     interface FamilyMember {
+        phase?: number;
         id: string;
         name: string;
         x: number;
@@ -722,6 +723,8 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
 
     /** The map: off until he asks for it. */
     let mapOpen = false;
+    /** A test switch: walk everyone on the spot, to see the limbs swing. */
+    let familyWalking = false;
     /** First person: his own eyes, on V. */
     let firstPerson = false;
 
@@ -927,16 +930,46 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         const pt = { x: player.x + MAP_W / 2, y: player.z + MAP_H / 2 };
         const room = ROOMS.find((r) => pt.x > r.x0 && pt.x < r.x1 && pt.y > r.y0 && pt.y < r.y1) || null;
         const indoors = room !== null;
-        // Indoors it sits at his height and close, so the far wall is in frame and
-        // you are in the room with him rather than looking down into it.
-        const back = indoors ? 3.0 : 5.1;
-        const up = indoors ? 1.25 : 1.55;
+        // Indoors it sits at his height, so the far wall is in frame and you are
+        // in the room with him rather than looking down into it. A wider lens
+        // indoors keeps both him and whoever he is talking to in the picture.
+        const near = nearestPerson();
+        const nearD = near ? Math.hypot(near.x - player.x, near.z - player.z) : 99;
+        const twoShot = nearD < 2.8;
+        const back = indoors ? (twoShot ? 3.9 : 3.4) : 5.1;
+        const up = indoors ? 1.45 : 1.55;
+        camera.fov = indoors ? 68 : 55;
+        camera.updateProjectionMatrix();
+        // With someone right beside him, the camera swings round to the side so
+        // the two of them are a pair in frame instead of one back filling it.
+        let camYaw = yaw;
+        if (twoShot && near) {
+            const away = Math.atan2(player.x - near.x, player.z - near.z);
+            let diff = away - yaw;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            camYaw = yaw + Math.sign(diff || 1) * 0.55;
+        }
         camTarget.set(player.x, 0.75, player.z);
         desired.set(
-            player.x + Math.sin(yaw) * back,
+            player.x + Math.sin(camYaw) * back,
             0.75 + up,
-            player.z + Math.cos(yaw) * back,
+            player.z + Math.cos(camYaw) * back,
         );
+        // And it keeps its distance from anyone standing about: a camera inside
+        // a person is a camera looking at a shirt.
+        for (const m of family) {
+            if (!present(m)) continue;
+            const dx = desired.x - m.x;
+            const dz = desired.z - m.z;
+            const d = Math.hypot(dx, dz);
+            const clear = 1.7;
+            if (d < clear) {
+                const k = d < 0.001 ? 1 : clear / d;
+                desired.x = m.x + dx * k;
+                desired.z = m.z + dz * k;
+            }
+        }
         // Pull in if a wall is between him and where the camera wants to be.
         raycaster.set(camTarget, desired.clone().sub(camTarget).normalize());
         raycaster.far = back * 1.6;
@@ -1179,8 +1212,24 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         dayMinutes = (dayMinutes + dt * MINUTES_PER_SECOND) % 1440;
         updateLight();
         for (const m of family) {
-            m.group.visible = present(m);
+            // Nobody is drawn when the camera is inside them: a shirt filling
+            // the frame is worse than a person stepping out of it for a moment.
+            const tooClose = Math.hypot(camera.position.x - m.x, camera.position.z - m.z) < 1.15;
+            m.group.visible = present(m) && !tooClose;
             tickBeat(m.beats, dt);
+            // Arms and legs swing in opposite phase, with a bob: the thing that
+            // makes a blocky person read as alive.
+            const limbs = m.group.userData.limbs as Limbs | undefined;
+            if (limbs && m.def.pose !== 'sit') {
+                m.phase = (m.phase || 0) + dt * (familyWalking ? 8.5 : 1.9);
+                const swing = familyWalking ? 0.62 : 0.05;
+                const sw = Math.sin(m.phase);
+                limbs.legL.rotation.x = sw * swing;
+                limbs.legR.rotation.x = -sw * swing;
+                limbs.armL.rotation.x = -sw * swing * 0.85;
+                limbs.armR.rotation.x = sw * swing * 0.85;
+                m.group.position.y = Math.abs(Math.sin(m.phase)) * (familyWalking ? 0.045 : 0.008);
+            }
         }
         for (let i = puffs.length - 1; i >= 0; i--) {
             const p = puffs[i];
@@ -1233,8 +1282,23 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         firstPerson: () => firstPerson,
         toggleMap: () => { mapOpen = !mapOpen; },
         setClock: (m: number) => { dayMinutes = m; },
-        teleport: (x: number, z: number) => { player.x = x; player.z = z; },
+        teleport: (x: number, z: number) => {
+            player.x = x; player.z = z;
+            oscar.position.x = x; oscar.position.z = z;
+        },
         look: (y: number) => { yaw = y; },
+        walk: (on: boolean) => { familyWalking = on; },
+        // A line-up, for looking at all seven at once while working on them.
+        lineUp: () => {
+            family.forEach((m, i) => {
+                const x = player.x + (i - (family.length - 1) / 2) * 0.9;
+                const z = player.z - 3.2;
+                m.x = x;
+                m.z = z;
+                m.group.position.set(x, 0, z);
+                m.group.rotation.y = Math.PI;
+            });
+        },
     };
 
         return {

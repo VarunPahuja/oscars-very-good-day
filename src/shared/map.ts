@@ -52,8 +52,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, w: number, h: number, u: 
     const narrow = w < 170;
     const dot = Math.max(2, Math.round(w / 90));
     const pad = narrow ? 2 : 6;
-    const slot = (narrow ? 9 : 10) * u;
-    const stripH = 14;
+    const stripH = 0;
 
     // Everything is laid out as one block and centred, so nothing is stranded
     // at the bottom of a tall screen.
@@ -69,35 +68,16 @@ export function drawMap(ctx: CanvasRenderingContext2D, w: number, h: number, u: 
     const k = Math.min(availW / MAP_W, availH / MAP_H);
     const mw = Math.max(8, Math.round(MAP_W * k));
     const mh = Math.max(6, Math.round(MAP_H * k));
-    const blockH = titleH + gap + stripH + gap + mh + gap + underRows * 10;
+    const blockH = titleH + gap + mh + gap + underRows * 10;
     const ox = Math.round((w - mw) / 2);
-    let oy = Math.round((h - blockH) / 2) + titleH + gap + stripH + gap;
+    // A phone has more height than a 4:3 map can use, so the block sits at the
+    // top as one piece rather than floating in the middle of a brown field.
+    const blockTop = narrow ? 6 * u : Math.round((h - blockH) / 2);
+    const oy = blockTop + titleH + gap;
     const detailed = mw >= 120;
 
     // The title, one line.
-    drawTightTitle(ctx, w, data.title, Math.round((h - blockH) / 2), P.paper, 'rgba(47,38,32,0.6)');
-
-    // The six things: a dot while still out there, a solid block once found.
-    {
-        const stripW = data.items.length * slot + 4;
-        const sx = Math.round((w - stripW) / 2);
-        const sy = Math.round((h - blockH) / 2) + titleH + gap;
-        ctx.fillStyle = 'rgba(251,241,220,0.12)';
-        ctx.fillRect(sx, sy, stripW, stripH);
-        data.items.forEach((id, i) => {
-            const bx = sx + 2 + i * slot;
-            const by = sy + 3;
-            if (data.found[id]) {
-                ctx.fillStyle = P.paper;
-                ctx.fillRect(bx, by, slot - 3, 8);
-            } else {
-                ctx.fillStyle = 'rgba(251,241,220,0.32)';
-                ctx.fillRect(bx, by, slot - 3, 8);
-                ctx.fillStyle = P.paper;
-                ctx.fillRect(bx + 1, by + 3, slot - 5, 2);
-            }
-        });
-    }
+    drawTightTitle(ctx, w, data.title, blockTop, P.paper, 'rgba(47,38,32,0.6)');
 
     ctx.fillStyle = P.paperEdge;
     ctx.fillRect(ox - 2, oy - 2, mw + 4, mh + 4);
@@ -269,14 +249,19 @@ export function drawMap(ctx: CanvasRenderingContext2D, w: number, h: number, u: 
     const legendW = ring + 4 + textWidth(legend, 1);
     const hintW = textWidth(hint, 1);
     const rowY = oy + mh + 5;
+    const mineColour = (data.people.find((m) => m.mine) || { shirt: P.paper }).shirt;
     const drawLegend = (lx: number, ly: number): void => {
+        // Exactly his marker: his own colour, with the cream ring round it.
         ctx.fillStyle = P.panel;
         ctx.fillRect(lx, ly + 1, ring, ring);
-        ctx.fillStyle = P.paper;
+        ctx.fillStyle = mineColour;
         ctx.fillRect(lx + 1, ly + 2, ring - 2, ring - 2);
-        ctx.fillStyle = P.panel;
-        ctx.fillRect(lx + 2, ly + 3, ring - 4, ring - 4);
-        drawText(ctx, legend, lx + ring + 4, ly, P.paperEdge, 1, 'rgba(47,38,32,0.6)');
+        ctx.fillStyle = P.paper;
+        ctx.fillRect(lx - 1, ly, ring + 2, 1);
+        ctx.fillRect(lx - 1, ly + ring + 1, ring + 2, 1);
+        ctx.fillRect(lx - 1, ly, 1, ring + 2);
+        ctx.fillRect(lx + ring, ly, 1, ring + 2);
+        drawText(ctx, legend, lx + ring + 5, ly, P.paperEdge, 1, 'rgba(47,38,32,0.6)');
     };
     if (narrow) {
         drawLegend(Math.round((w - legendW) / 2), rowY);

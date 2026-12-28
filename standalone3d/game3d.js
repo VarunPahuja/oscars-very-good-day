@@ -29330,8 +29330,7 @@ void main() {
     const narrow = w < 170;
     const dot = Math.max(2, Math.round(w / 90));
     const pad = narrow ? 2 : 6;
-    const slot = (narrow ? 9 : 10) * u;
-    const stripH = 14;
+    const stripH = 0;
     const titleH = 9;
     const legendH = 11;
     const gap = narrow ? 6 : 8;
@@ -29341,31 +29340,12 @@ void main() {
     const k = Math.min(availW / MAP_W, availH / MAP_H);
     const mw = Math.max(8, Math.round(MAP_W * k));
     const mh = Math.max(6, Math.round(MAP_H * k));
-    const blockH = titleH + gap + stripH + gap + mh + gap + underRows * 10;
+    const blockH = titleH + gap + mh + gap + underRows * 10;
     const ox = Math.round((w - mw) / 2);
-    let oy = Math.round((h - blockH) / 2) + titleH + gap + stripH + gap;
+    const blockTop = narrow ? 6 * u : Math.round((h - blockH) / 2);
+    const oy = blockTop + titleH + gap;
     const detailed = mw >= 120;
-    drawTightTitle(ctx, w, data.title, Math.round((h - blockH) / 2), P.paper, "rgba(47,38,32,0.6)");
-    {
-      const stripW = data.items.length * slot + 4;
-      const sx = Math.round((w - stripW) / 2);
-      const sy = Math.round((h - blockH) / 2) + titleH + gap;
-      ctx.fillStyle = "rgba(251,241,220,0.12)";
-      ctx.fillRect(sx, sy, stripW, stripH);
-      data.items.forEach((id, i) => {
-        const bx2 = sx + 2 + i * slot;
-        const by = sy + 3;
-        if (data.found[id]) {
-          ctx.fillStyle = P.paper;
-          ctx.fillRect(bx2, by, slot - 3, 8);
-        } else {
-          ctx.fillStyle = "rgba(251,241,220,0.32)";
-          ctx.fillRect(bx2, by, slot - 3, 8);
-          ctx.fillStyle = P.paper;
-          ctx.fillRect(bx2 + 1, by + 3, slot - 5, 2);
-        }
-      });
-    }
+    drawTightTitle(ctx, w, data.title, blockTop, P.paper, "rgba(47,38,32,0.6)");
     ctx.fillStyle = P.paperEdge;
     ctx.fillRect(ox - 2, oy - 2, mw + 4, mh + 4);
     ctx.fillStyle = P.grass1;
@@ -29514,14 +29494,18 @@ void main() {
     const legendW = ring + 4 + textWidth(legend, 1);
     const hintW = textWidth(hint, 1);
     const rowY = oy + mh + 5;
+    const mineColour = (data.people.find((m) => m.mine) || { shirt: P.paper }).shirt;
     const drawLegend = (lx, ly) => {
       ctx.fillStyle = P.panel;
       ctx.fillRect(lx, ly + 1, ring, ring);
-      ctx.fillStyle = P.paper;
+      ctx.fillStyle = mineColour;
       ctx.fillRect(lx + 1, ly + 2, ring - 2, ring - 2);
-      ctx.fillStyle = P.panel;
-      ctx.fillRect(lx + 2, ly + 3, ring - 4, ring - 4);
-      drawText(ctx, legend, lx + ring + 4, ly, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+      ctx.fillStyle = P.paper;
+      ctx.fillRect(lx - 1, ly, ring + 2, 1);
+      ctx.fillRect(lx - 1, ly + ring + 1, ring + 2, 1);
+      ctx.fillRect(lx - 1, ly, 1, ring + 2);
+      ctx.fillRect(lx + ring, ly, 1, ring + 2);
+      drawText(ctx, legend, lx + ring + 5, ly, P.paperEdge, 1, "rgba(47,38,32,0.6)");
     };
     if (narrow) {
       drawLegend(Math.round((w - legendW) / 2), rowY);
@@ -31120,14 +31104,39 @@ void main() {
       const pt = { x: player.x + MAP_W / 2, y: player.z + MAP_H / 2 };
       const room = ROOMS.find((r) => pt.x > r.x0 && pt.x < r.x1 && pt.y > r.y0 && pt.y < r.y1) || null;
       const indoors = room !== null;
-      const back = indoors ? 3 : 5.1;
-      const up = indoors ? 1.25 : 1.55;
+      const near = nearestPerson();
+      const nearD = near ? Math.hypot(near.x - player.x, near.z - player.z) : 99;
+      const twoShot = nearD < 2.8;
+      const back = indoors ? twoShot ? 3.9 : 3.4 : 5.1;
+      const up = indoors ? 1.45 : 1.55;
+      camera.fov = indoors ? 68 : 55;
+      camera.updateProjectionMatrix();
+      let camYaw = yaw;
+      if (twoShot && near) {
+        const away = Math.atan2(player.x - near.x, player.z - near.z);
+        let diff = away - yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        camYaw = yaw + Math.sign(diff || 1) * 0.55;
+      }
       camTarget.set(player.x, 0.75, player.z);
       desired.set(
-        player.x + Math.sin(yaw) * back,
+        player.x + Math.sin(camYaw) * back,
         0.75 + up,
-        player.z + Math.cos(yaw) * back
+        player.z + Math.cos(camYaw) * back
       );
+      for (const m of family) {
+        if (!present(m)) continue;
+        const dx = desired.x - m.x;
+        const dz = desired.z - m.z;
+        const d = Math.hypot(dx, dz);
+        const clear = 1.7;
+        if (d < clear) {
+          const k = d < 1e-3 ? 1 : clear / d;
+          desired.x = m.x + dx * k;
+          desired.z = m.z + dz * k;
+        }
+      }
       raycaster.set(camTarget, desired.clone().sub(camTarget).normalize());
       raycaster.far = back * 1.6;
       if (room) {
@@ -31333,7 +31342,8 @@ void main() {
       dayMinutes = (dayMinutes + dt * MINUTES_PER_SECOND) % 1440;
       updateLight();
       for (const m of family) {
-        m.group.visible = present(m);
+        const tooClose = Math.hypot(camera.position.x - m.x, camera.position.z - m.z) < 1.15;
+        m.group.visible = present(m) && !tooClose;
         tickBeat(m.beats, dt);
       }
       for (let i = puffs.length - 1; i >= 0; i--) {
@@ -31392,6 +31402,8 @@ void main() {
       teleport: (x, z) => {
         player.x = x;
         player.z = z;
+        oscar.position.x = x;
+        oscar.position.z = z;
       },
       look: (y) => {
         yaw = y;

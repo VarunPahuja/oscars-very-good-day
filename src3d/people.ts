@@ -22,102 +22,139 @@ export interface Look {
     apron?: string;
 }
 
-const BUILD_H: Record<Build, number> = { thin: 1.85, regular: 1.8, stocky: 1.72, small: 1.42 };
-const BUILD_W: Record<Build, number> = { thin: 0.44, regular: 0.52, stocky: 0.62, small: 0.4 };
+/**
+ * The shape, once, for all seven of them: the proportions of a Minecraft
+ * character, in thirty-seconds of the total height. A head of eight sitting
+ * straight on a body of twelve, legs of twelve, arms of twelve hanging from the
+ * shoulders to mid thigh. Every limb is its own box on its own pivot, so it can
+ * swing; hands and feet are part of the limb, not separate shapes.
+ */
+const U = 32;
+const HEAD = 8;
+const BODY = 12;
+const LIMB = 12;
+const HEAD_W = 8;
+const BODY_W = 8;
+const LIMB_W = 4;
+
+/** How wide and how tall each of them is, in the same units. */
+const BUILD_H: Record<Build, number> = { thin: 1.86, regular: 1.8, stocky: 1.68, small: 1.44 };
+const BUILD_SCALE: Record<Build, number> = { thin: 0.94, regular: 1, stocky: 1.08, small: 0.98 };
+
+export interface Limbs {
+    armL: THREE.Group;
+    armR: THREE.Group;
+    legL: THREE.Group;
+    legR: THREE.Group;
+    body: THREE.Group;
+}
 
 function bx(
     w: number, h: number, d: number, color: string, x: number, y: number, z: number,
 ): THREE.Mesh {
     const m = new THREE.Mesh(
         new THREE.BoxGeometry(w, h, d),
-        new THREE.MeshLambertMaterial({ color: new THREE.Color(color) }),
+        new THREE.MeshLambertMaterial({ color: new THREE.Color(color), flatShading: true }),
     );
     m.position.set(x, y, z);
     m.castShadow = true;
     return m;
 }
 
+/** A limb on a pivot at its top, so it swings from the joint. */
+function limb(
+    unit: number, w: number, len: number, d: number, color: string, x: number, y: number,
+): THREE.Group {
+    const g = new THREE.Group();
+    g.position.set(x, y, 0);
+    const box = bx(w, len, d, color, 0, -len / 2, 0);
+    g.add(box);
+    return g;
+}
+
 /**
- * A person, origin at their feet. Standing is about 1.8 units tall, which is a
- * head above Oscar and reads at a glance.
+ * A person, origin at their feet. About 1.8 units tall for an adult: a head
+ * above Oscar, and the same blocky language as the house they stand in.
  */
 export function buildHuman(look: Look, pose: Pose): THREE.Group {
     const g = new THREE.Group();
     const h = BUILD_H[look.build];
-    const w = BUILD_W[look.build];
+    const k = (h / U) * BUILD_SCALE[look.build];
     const seated = pose === 'sit';
-
-    // Seated, he sits on the chair's seat rather than on the floor: the torso
-    // starts at seat height so his head clears the chair back.
     const seatH = 0.46;
-    const legH = seated ? 0 : h * 0.46;
-    const torsoH = h * (seated ? 0.4 : 0.34);
-    const headH = h * 0.2;
-    const torsoY = (seated ? seatH : 0) + torsoH / 2;
 
+    const headH = HEAD * k;
+    const bodyH = BODY * k;
+    const legH = LIMB * k;
+    const headW = HEAD_W * k;
+    const bodyW = BODY_W * k;
+    const limbW = LIMB_W * k;
+    const bodyD = bodyW * 0.5;
+
+    const hips = seated ? seatH : legH;
+    const bodyY = hips + bodyH;             // top of the torso
+    const shoulderY = bodyY - 0.5 * k;
+
+    // Legs: two boxes, each on a hip pivot.
+    const legL = limb(k, limbW, seated ? legH * 0.55 : legH, limbW, look.shirtDark, -limbW / 2 - 0.5 * k, seated ? seatH : legH);
+    const legR = limb(k, limbW, seated ? legH * 0.55 : legH, limbW, look.shirtDark, limbW / 2 + 0.5 * k, seated ? seatH : legH);
     if (seated) {
-        // Thighs forward, shins down: a person in a chair, not a person sunk
-        // into the floor.
-        const thigh = bx(w * 0.4, 0.18, 0.62, look.shirtDark, -w * 0.22, seatH + 0.06, 0.3);
-        const thigh2 = bx(w * 0.4, 0.18, 0.62, look.shirtDark, w * 0.22, seatH + 0.06, 0.3);
-        const shin = bx(w * 0.32, seatH - 0.02, 0.18, look.shirtDark, -w * 0.22, (seatH - 0.02) / 2, 0.58);
-        const shin2 = bx(w * 0.32, seatH - 0.02, 0.18, look.shirtDark, w * 0.22, (seatH - 0.02) / 2, 0.58);
-        const foot = bx(w * 0.34, 0.12, 0.26, '#2f2620', -w * 0.22, 0.06, 0.7);
-        const foot2 = bx(w * 0.34, 0.12, 0.26, '#2f2620', w * 0.22, 0.06, 0.7);
-        g.add(thigh, thigh2, shin, shin2, foot, foot2);
-    } else {
-        const leg = bx(w * 0.34, legH, w * 0.34, look.shirtDark, -w * 0.22, legH / 2, 0);
-        const leg2 = bx(w * 0.34, legH, w * 0.34, look.shirtDark, w * 0.22, legH / 2, 0);
-        const foot = bx(w * 0.36, 0.14, w * 0.52, '#2f2620', -w * 0.22, 0.07, 0.06);
-        const foot2 = bx(w * 0.36, 0.14, w * 0.52, '#2f2620', w * 0.22, 0.07, 0.06);
-        g.add(leg, leg2, foot, foot2);
+        legL.rotation.x = -Math.PI / 2;
+        legR.rotation.x = -Math.PI / 2;
+        // A shin under each knee, so he is sitting rather than floating.
+        for (const side of [-1, 1]) {
+            const shin = bx(limbW, seatH - 0.04, limbW, look.shirtDark, side * (limbW / 2 + 0.5 * k), (seatH - 0.04) / 2, legH * 0.55);
+            g.add(shin);
+            g.add(bx(limbW, 0.06, limbW * 1.5, '#2f2620', side * (limbW / 2 + 0.5 * k), 0.03, legH * 0.62));
+        }
     }
+    g.add(legL, legR);
 
-    const torso = bx(w, torsoH, w * 0.62, look.shirt, 0, torsoY, 0);
-    g.add(torso);
+    // The torso: a tall box, twice as tall as it is wide, with a slight taper.
+    const body = new THREE.Group();
+    body.position.set(0, hips, 0);
+    body.add(bx(bodyW, bodyH * 0.62, bodyD, look.shirt, 0, bodyH * 0.69, 0));
+    body.add(bx(bodyW * 0.92, bodyH * 0.38, bodyD * 0.95, look.shirt, 0, bodyH * 0.19, 0));
     if (look.saree) {
-        // A fall of cloth over one shoulder and down the front.
-        g.add(bx(w * 0.34, torsoH * 1.5, w * 0.5, look.shirtDark, -w * 0.3, torsoY - torsoH * 0.2, 0.02));
+        body.add(bx(bodyW * 0.34, bodyH * 0.9, bodyD * 1.02, look.shirtDark, -bodyW * 0.3, bodyH * 0.5, 0.005));
     }
     if (look.apron) {
-        g.add(bx(w * 0.72, torsoH * 0.8, w * 0.66, look.apron, 0, torsoY - torsoH * 0.1, 0.01));
+        body.add(bx(bodyW * 0.7, bodyH * 0.55, bodyD * 1.04, look.apron, 0, bodyH * 0.35, 0.005));
     }
+    g.add(body);
 
-    const headY = torsoY + torsoH / 2 + headH / 2;
-    const head = bx(w * 0.74, headH, w * 0.68, look.skin, 0, headY, 0);
-    g.add(head);
+    // Arms: separate boxes on shoulder pivots, reaching mid thigh.
+    const armL = limb(k, limbW, LIMB * k, limbW, look.shirt, -(bodyW / 2 + limbW / 2), shoulderY);
+    const armR = limb(k, limbW, LIMB * k, limbW, look.shirt, bodyW / 2 + limbW / 2, shoulderY);
+    // Hands are part of the arm: the last little block of it is skin.
+    armL.add(bx(limbW, k * 1.4, limbW, look.skin, 0, -LIMB * k + k * 0.7, 0));
+    armR.add(bx(limbW, k * 1.4, limbW, look.skin, 0, -LIMB * k + k * 0.7, 0));
+    g.add(armL, armR);
+
+    // The head: a cube, straight on the torso, no neck.
+    const head = new THREE.Group();
+    head.position.set(0, bodyY, 0);
+    head.add(bx(headW, headH, headW, look.skin, 0, headH / 2, 0));
     if (look.hairStyle === 'cap') {
-        g.add(bx(w * 0.78, headH * 0.34, w * 0.7, look.hair, 0, headY + headH * 0.4, -0.02));
+        head.add(bx(headW * 1.02, headH * 0.28, headW * 1.02, look.hair, 0, headH * 0.88, 0));
     } else if (look.hairStyle === 'bun') {
-        g.add(bx(w * 0.78, headH * 0.42, w * 0.7, look.hair, 0, headY + headH * 0.36, -0.02));
-        g.add(bx(w * 0.3, headH * 0.3, w * 0.3, look.hair, 0, headY + headH * 0.1, -w * 0.42));
+        head.add(bx(headW * 1.02, headH * 0.34, headW * 1.02, look.hair, 0, headH * 0.84, 0));
+        head.add(bx(headW * 0.36, headH * 0.3, headW * 0.36, look.hair, 0, headH * 0.5, -headW * 0.52));
     } else if (look.hairStyle === 'crop') {
-        g.add(bx(w * 0.76, headH * 0.3, w * 0.68, look.hair, 0, headY + headH * 0.42, 0));
+        head.add(bx(headW * 1.0, headH * 0.24, headW * 1.0, look.hair, 0, headH * 0.9, 0));
+        // Longer at the back, for the one with long hair.
+        head.add(bx(headW * 1.0, headH * 0.5, headW * 0.22, look.hair, 0, headH * 0.6, -headW * 0.42));
     }
-    // A face, so a person reads as a person at playing distance: two eyes and
-    // a nose on the front of the head, whatever else the look has.
-    const faceZ = w * 0.37;
-    g.add(bx(w * 0.12, 0.09, 0.04, '#2f2620', -w * 0.2, headY + headH * 0.12, faceZ));
-    g.add(bx(w * 0.12, 0.09, 0.04, '#2f2620', w * 0.2, headY + headH * 0.12, faceZ));
-    g.add(bx(w * 0.1, 0.12, 0.06, look.skin, 0, headY - headH * 0.05, faceZ + 0.02));
+    const faceZ = headW * 0.5;
+    head.add(bx(headW * 0.16, headH * 0.1, 0.02, '#2f2620', -headW * 0.22, headH * 0.56, faceZ));
+    head.add(bx(headW * 0.16, headH * 0.1, 0.02, '#2f2620', headW * 0.22, headH * 0.56, faceZ));
+    head.add(bx(headW * 0.12, headH * 0.14, 0.03, look.skin, 0, headH * 0.4, faceZ + 0.01));
     if (look.glasses) {
-        g.add(bx(w * 0.62, 0.07, 0.05, '#2f2620', 0, headY + headH * 0.12, faceZ + 0.01));
+        head.add(bx(headW * 0.76, headH * 0.08, 0.03, '#2f2620', 0, headH * 0.56, faceZ + 0.015));
     }
+    g.add(head);
 
-    // Arms. Seated, the hands rest on the knees; standing, they hang.
-    const armY = torsoY + torsoH * 0.1;
-    const armLen = torsoH * 0.95;
-    if (seated) {
-        const armL = bx(w * 0.26, armLen * 0.8, w * 0.26, look.shirt, -w * 0.58, armY, 0.1);
-        armL.rotation.x = -0.9;
-        const armR = bx(w * 0.26, armLen * 0.8, w * 0.26, look.shirt, w * 0.58, armY, 0.1);
-        armR.rotation.x = -0.9;
-        g.add(armL, armR);
-    } else {
-        g.add(bx(w * 0.26, armLen, w * 0.26, look.shirt, -w * 0.6, armY - armLen * 0.1, 0));
-        g.add(bx(w * 0.26, armLen, w * 0.26, look.shirt, w * 0.6, armY - armLen * 0.1, 0));
-    }
-
+    g.userData.limbs = { armL, armR, legL, legR, body } as Limbs;
     return g;
 }
 
