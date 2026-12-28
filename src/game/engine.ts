@@ -1164,7 +1164,9 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
     function drawMap(): void {
         const w = viewW;
         const h = viewH;
-        ctx.fillStyle = 'rgba(47,38,32,0.72)';
+        // While the map is open it is the only thing on screen: nothing from the
+        // HUD or a line of dialogue shows through behind it.
+        ctx.fillStyle = P.ink;
         ctx.fillRect(0, 0, w, h);
 
         const pad = 6;
@@ -1251,26 +1253,63 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         // so on a big map they can land on each other: each one steps down
         // until it has clear air.
         const placed: { x: number; y: number; w: number; h: number }[] = [];
-        const label = (text: string, tx: number, ty: number): void => {
-            const lx = Math.round(ox + tx * TILE * k);
-            let ly = Math.round(oy + ty * TILE * k);
-            const tw = textWidth(text, 1);
-            for (let tries = 0; tries < 6; tries++) {
-                const clash = placed.some((r) => lx < r.x + r.w + 2 && lx + tw + 4 > r.x - 2
-                    && ly < r.y + r.h + 2 && ly + 9 > r.y - 2);
-                if (!clash) break;
-                ly += 10;
-            }
-            placed.push({ x: lx - 2, y: ly - 1, w: tw + 4, h: 9 });
-            ctx.fillStyle = 'rgba(47,38,32,0.6)';
-            ctx.fillRect(lx - 2, ly - 1, tw + 4, 9);
-            drawText(ctx, text, lx, ly, P.paper, 1);
+        const markerBoxes: { x: number; y: number; w: number; h: number }[] = [];
+        const markBox = (mx: number, my: number, half: number): void => {
+            markerBoxes.push({ x: mx - half - 1, y: my - half - 1, w: half * 2 + 3, h: half * 2 + 3 });
         };
-        label('HOUSE', HOUSE.x0, HOUSE.y0 - 1.7);
-        label('GARDEN', GARDEN.x0, GARDEN.y0 - 1.7);
+        for (const sp of world.spots) {
+            markBox(Math.round(ox + sp.x * k), Math.round(oy + sp.y * k), dot + 1);
+        }
+        for (const a of actors) markBox(Math.round(ox + a.x * k), Math.round(oy + a.y * k), dot);
+        markBox(Math.round(ox + oscar.x * k), Math.round(oy + oscar.y * k), dot + 2);
+
+        const hits = (r: { x: number; y: number; w: number; h: number }): boolean =>
+            placed.some((p) => r.x < p.x + p.w + 2 && r.x + r.w > p.x - 2 && r.y < p.y + p.h + 2 && r.y + r.h > p.y - 2)
+            || markerBoxes.some((m) => r.x < m.x + m.w + 1 && r.x + r.w > m.x - 1 && r.y < m.y + m.h + 1 && r.y + r.h > m.y - 1);
+
+        /**
+         * A name for a place. Area names sit in the middle of their ground with
+         * no plate, so they read as part of the map; the two buildings get a
+         * plate because they are things, not ground. Markers win: a label moves
+         * until it is clear of every marker and every other label.
+         */
+        const label = (text: string, tx: number, ty: number, plate = false): void => {
+            const lx = Math.round(ox + tx * TILE * k);
+            const startY = Math.round(oy + ty * TILE * k);
+            const tw = textWidth(text, 1);
+            const mapBottom = oy + Math.round(mh * k);
+            const mapRight = ox + Math.round(mw * k);
+            // Down first, then up, then to either side, and never off the panel.
+            const tries: [number, number][] = [
+                [0, 0], [0, 10], [0, 20], [0, 30], [0, -10], [0, -20],
+                [-(tw + 10), 0], [tw + 10, 0], [-(tw + 10), 10], [tw + 10, 10],
+            ];
+            let px = lx;
+            let ly = startY;
+            const box = { x: lx - 2, y: startY - 1, w: tw + 4, h: 9 };
+            for (const [dx, dy] of tries) {
+                px = lx + dx;
+                ly = startY + dy;
+                box.x = px - 2;
+                box.y = ly - 1;
+                if (px < ox + 2 || px + tw + 2 > mapRight - 2) continue;
+                if (ly < oy + 2 || ly + 9 > mapBottom - 2) continue;
+                if (!hits(box)) break;
+            }
+            placed.push({ ...box });
+            if (plate) {
+                ctx.fillStyle = 'rgba(47,38,32,0.6)';
+                ctx.fillRect(px - 2, ly - 1, tw + 4, 9);
+                drawText(ctx, text, px, ly, P.paper, 1);
+            } else {
+                drawText(ctx, text, px, ly, P.paperEdge, 1, 'rgba(47,38,32,0.75)');
+            }
+        };
+        label('HOUSE', HOUSE.x0, HOUSE.y0 - 1.7, true);
+        label('GARDEN', GARDEN.x0, GARDEN.y0 - 1.7, true);
         if (far) {
-            label('THE WOODS', 4, 58);
-            label('THE FIELD', 62, 100);
+            label('THE WOODS', 14, 70);
+            label('THE FIELD', 74, 92);
         }
         if (availW > 150) label('POND', POND.tx - 3, POND.ty + POND.ry + 0.6);
 
