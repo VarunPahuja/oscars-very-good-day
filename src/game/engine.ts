@@ -816,17 +816,6 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
 
         ctx.restore();
 
-        // Captions, kept clear of the prompt above his head.
-        for (const f of floaters) {
-            ctx.globalAlpha = Math.min(1, f.life);
-            const w = textWidth(f.text, 1);
-            const fx = viewW / 2;
-            ctx.fillStyle = 'rgba(47,38,32,0.55)';
-            ctx.fillRect(Math.round(fx - w / 2) - 4, 28, w + 8, 11);
-            drawTextCentered(ctx, f.text, fx, 30, f.color, 1);
-            ctx.globalAlpha = 1;
-        }
-
         // Golden hour wash.
         if (golden) {
             ctx.globalCompositeOperation = 'overlay';
@@ -844,6 +833,19 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         }
 
         if (mode !== 'endcard') drawHud();
+
+        // Captions go on top of everything in the HUD band: the prompt bubble
+        // above his head lands in the same place, and a caption you cannot read
+        // is worse than a hint you can only half see for a second.
+        for (const f of floaters) {
+            ctx.globalAlpha = Math.min(1, f.life);
+            const w = textWidth(f.text, 1);
+            const fx = viewW / 2;
+            ctx.fillStyle = 'rgba(47,38,32,0.55)';
+            ctx.fillRect(Math.round(fx - w / 2) - 4, 28, w + 8, 11);
+            drawTextCentered(ctx, f.text, fx, 30, f.color, 1);
+            ctx.globalAlpha = 1;
+        }
 
         if (fade > 0) {
             ctx.fillStyle = 'rgba(251,241,220,' + fade.toFixed(2) + ')';
@@ -886,7 +888,12 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             // A character standing right beside him would be hidden by the
             // bubble, so cast prompts sit a little higher.
             const lift = p.kind.startsWith('cast:') || p.kind.startsWith('throw:') ? 68 : 54;
-            const by = Math.round(Math.max(28, oscar.y - cam.y - lift));
+            // With a caption showing, the hint goes under him instead: above him
+            // is where the caption is, and a hint over his head hides the dog.
+            const oy = Math.round(oscar.y - cam.y);
+            const by = floaters.length > 0
+                ? Math.round(Math.min(viewH - 42, oy + 4))
+                : Math.round(Math.max(28, oy - lift));
             ctx.fillStyle = 'rgba(47,38,32,0.8)';
             ctx.fillRect(bx - 1, by - 1, w + 2, 21);
             ctx.fillStyle = P.paper;

@@ -1939,15 +1939,6 @@ var Oscar = (() => {
         drawButterfly(ctx, b.t, Math.round(b.x), Math.round(b.y), b.hue);
       }
       ctx.restore();
-      for (const f of floaters) {
-        ctx.globalAlpha = Math.min(1, f.life);
-        const w2 = textWidth(f.text, 1);
-        const fx = viewW / 2;
-        ctx.fillStyle = "rgba(47,38,32,0.55)";
-        ctx.fillRect(Math.round(fx - w2 / 2) - 4, 28, w2 + 8, 11);
-        drawTextCentered(ctx, f.text, fx, 30, f.color, 1);
-        ctx.globalAlpha = 1;
-      }
       if (golden) {
         ctx.globalCompositeOperation = "overlay";
         ctx.fillStyle = "rgba(255,186,110,0.45)";
@@ -1961,6 +1952,15 @@ var Oscar = (() => {
         ctx.fillRect(0, 0, viewW, viewH);
       }
       if (mode !== "endcard") drawHud();
+      for (const f of floaters) {
+        ctx.globalAlpha = Math.min(1, f.life);
+        const w2 = textWidth(f.text, 1);
+        const fx = viewW / 2;
+        ctx.fillStyle = "rgba(47,38,32,0.55)";
+        ctx.fillRect(Math.round(fx - w2 / 2) - 4, 28, w2 + 8, 11);
+        drawTextCentered(ctx, f.text, fx, 30, f.color, 1);
+        ctx.globalAlpha = 1;
+      }
       if (fade > 0) {
         ctx.fillStyle = "rgba(251,241,220," + fade.toFixed(2) + ")";
         ctx.fillRect(0, 0, viewW, viewH);
@@ -1997,7 +1997,8 @@ var Oscar = (() => {
         const w2 = Math.max(textWidth(label, 1), textWidth(key, 1)) + 10;
         const bx = Math.round(Math.min(viewW - w2 - 4, Math.max(4, oscar.x - cam.x - w2 / 2)));
         const lift = p.kind.startsWith("cast:") || p.kind.startsWith("throw:") ? 68 : 54;
-        const by = Math.round(Math.max(28, oscar.y - cam.y - lift));
+        const oy = Math.round(oscar.y - cam.y);
+        const by = floaters.length > 0 ? Math.round(Math.min(viewH - 42, oy + 4)) : Math.round(Math.max(28, oy - lift));
         ctx.fillStyle = "rgba(47,38,32,0.8)";
         ctx.fillRect(bx - 1, by - 1, w2 + 2, 21);
         ctx.fillStyle = P.paper;
