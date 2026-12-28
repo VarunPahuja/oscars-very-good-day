@@ -935,10 +935,10 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         if (firstPerson) {
             // His own eyes: at his head, looking where the camera was looking.
             // Oscar is out of the picture, so nothing blocks the room.
-            camera.position.set(player.x, 0.98, player.z);
+            camera.position.set(player.x, 1.05, player.z);
             camera.lookAt(
                 player.x - Math.sin(yaw) * 8,
-                0.92,
+                1.05,
                 player.z - Math.cos(yaw) * 8,
             );
             camPos.copy(camera.position);
@@ -957,9 +957,11 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         const near = nearestPerson();
         const nearD = near ? Math.hypot(near.x - player.x, near.z - player.z) : 99;
         const twoShot = nearD < 2.8;
-        const back = indoors ? (twoShot ? 3.5 : 3.4) : 5.1;
-        const up = indoors ? 0.95 : 1.55;
-        camera.fov = indoors ? 68 : 55;
+        // At his own height, just over his shoulder, looking level: he is in the
+        // room with them, not hovering over a doll's house.
+        const back = indoors ? (twoShot ? 3.5 : 3.2) : 4.4;
+        const up = indoors ? 0.4 : 0.5;
+        camera.fov = indoors ? 68 : 60;
         camera.updateProjectionMatrix();
         // With someone right beside him, the camera swings round to the side so
         // the two of them are a pair in frame instead of one back filling it.
@@ -971,10 +973,10 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             while (diff < -Math.PI) diff += Math.PI * 2;
             camYaw = yaw + Math.sign(diff || 1) * 0.55;
         }
-        camTarget.set(player.x, indoors ? 0.95 : 0.75, player.z);
+        camTarget.set(player.x, 1.0, player.z);
         desired.set(
             player.x + Math.sin(camYaw) * back,
-            (indoors ? 0.95 : 0.75) + up,
+            1.0 + up,
             player.z + Math.cos(camYaw) * back,
         );
         // And it keeps its distance from anyone standing about: a camera inside

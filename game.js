@@ -33446,10 +33446,10 @@ void main() {
     const raycaster = new Raycaster();
     function updateCamera(dt, first) {
       if (firstPerson) {
-        camera.position.set(player.x, 0.98, player.z);
+        camera.position.set(player.x, 1.05, player.z);
         camera.lookAt(
           player.x - Math.sin(yaw) * 8,
-          0.92,
+          1.05,
           player.z - Math.cos(yaw) * 8
         );
         camPos.copy(camera.position);
@@ -33461,9 +33461,9 @@ void main() {
       const near = nearestPerson();
       const nearD = near ? Math.hypot(near.x - player.x, near.z - player.z) : 99;
       const twoShot = nearD < 2.8;
-      const back2 = indoors ? twoShot ? 3.5 : 3.4 : 5.1;
-      const up = indoors ? 0.95 : 1.55;
-      camera.fov = indoors ? 68 : 55;
+      const back2 = indoors ? twoShot ? 3.5 : 3.2 : 4.4;
+      const up = indoors ? 0.4 : 0.5;
+      camera.fov = indoors ? 68 : 60;
       camera.updateProjectionMatrix();
       let camYaw = yaw;
       if (twoShot && near) {
@@ -33473,10 +33473,10 @@ void main() {
         while (diff < -Math.PI) diff += Math.PI * 2;
         camYaw = yaw + Math.sign(diff || 1) * 0.55;
       }
-      camTarget.set(player.x, indoors ? 0.95 : 0.75, player.z);
+      camTarget.set(player.x, 1, player.z);
       desired.set(
         player.x + Math.sin(camYaw) * back2,
-        (indoors ? 0.95 : 0.75) + up,
+        1 + up,
         player.z + Math.cos(camYaw) * back2
       );
       for (const m of family) {
