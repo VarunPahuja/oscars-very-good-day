@@ -977,6 +977,8 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     const camPos = new THREE.Vector3();
     const camTarget = new THREE.Vector3();
     const desired = new THREE.Vector3();
+    /** The room the camera last thought he was in, for the debug log. */
+    let camRoom: { id: string } | null = null;
     const raycaster = new THREE.Raycaster();
 
     function updateCamera(dt: number, first: boolean): void {
@@ -998,6 +1000,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         // instead of being shoved against a wall by the pull-in.
         const pt = { x: player.x + MAP_W / 2, y: player.z + MAP_H / 2 };
         const room = ROOMS.find((r) => pt.x > r.x0 && pt.x < r.x1 && pt.y > r.y0 && pt.y < r.y1) || null;
+        camRoom = room;
         const indoors = room !== null;
         // Indoors it sits at his height, so the far wall is in frame and you are
         // in the room with him rather than looking down into it. A wider lens
@@ -1041,18 +1044,36 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
                 desired.z = m.z + dz * k;
             }
         }
-        // Never leave the camera inside masonry: walk it back along the line to
-        // him until the spot is clear. A camera in a wall is a brown screen.
+        // The one guard, and it runs last, on the final position: walk the camera
+        // back along the line to him until the spot is somewhere it is allowed to
+        // be. Two things make a spot illegal, and they are the same question:
+        // masonry (a solid tile) and the wrong side of the house wall. The second
+        // one is what a doorway lets through: the door gap is not a solid tile,
+        // so the camera could sit in the front room while he stood in the yard.
+        // Which side of the house wall a point is on. His side is the plain
+        // rectangle; the camera's is stricter, because the wall has thickness and
+        // the doorway is a hole in it that a camera can stand in and see nothing
+        // but wall either side of the frame.
+        const houseSide = (x: number, z: number, m: number): boolean => {
+            const px = x + MAP_W / 2, pz = z + MAP_H / 2;
+            return px > HOUSE.x0 - m && px < HOUSE.x1 + m
+                && pz > HOUSE.y0 - m && pz < HOUSE.y1 + m;
+        };
         const clearOfWalls = (): void => {
+            const hisSide = houseSide(player.x, player.z, 0);
             let t = 1;
-            while (t > 0.15 && blockedAt(
-                camTarget.x + (desired.x - camTarget.x) * t,
-                camTarget.z + (desired.z - camTarget.z) * t,
-            )) t -= 0.08;
+            const legal = (k: number): boolean => {
+                const x = camTarget.x + (desired.x - camTarget.x) * k;
+                const z = camTarget.z + (desired.z - camTarget.z) * k;
+                if (blockedAt(x, z)) return false;
+                // Outside with him: stay clear of the wall and its doorway.
+                // Inside with him: stay in the house.
+                return hisSide ? houseSide(x, z, 0) : !houseSide(x, z, WALL_T + 0.65);
+            };
+            while (t > 0.12 && !legal(t)) t -= 0.05;
             desired.x = camTarget.x + (desired.x - camTarget.x) * t;
             desired.z = camTarget.z + (desired.z - camTarget.z) * t;
         };
-        clearOfWalls();
         // Pull in if a wall is between him and where the camera wants to be.
         raycaster.set(camTarget, desired.clone().sub(camTarget).normalize());
         raycaster.far = back * 1.6;
@@ -1081,6 +1102,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             const d = Math.max(1.7, hits[0].distance - 0.4);
             desired.copy(camTarget).addScaledVector(raycaster.ray.direction, d);
         }
+        clearOfWalls();
         if (first) camPos.copy(desired);
         camPos.lerp(desired, 1 - Math.exp(-9 * dt));
         camera.position.copy(camPos);
@@ -1378,6 +1400,34 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         }),
         talk: () => tryTalk(),
         trace: () => trace.slice(),
+        // Where the camera actually is, what tile that is, and what collision
+        // thinks of it, so a camera in a wall can be followed rather than guessed.
+        camDebug: () => {
+            const tile = (x: number, z: number) => [Math.floor(x + MAP_W / 2), Math.floor(z + MAP_H / 2)];
+            const inHouse = (x: number, z: number) => {
+                const px = x + MAP_W / 2, pz = z + MAP_H / 2;
+                return px > HOUSE.x0 && px < HOUSE.x1 && pz > HOUSE.y0 && pz < HOUSE.y1;
+            };
+            const c = camera.position;
+            const ct = tile(c.x, c.z);
+            const dt2 = tile(desired.x, desired.z);
+            return {
+                cam: [c.x, c.y, c.z].map((n) => Math.round(n * 100) / 100),
+                camTile: ct,
+                camTileSolid: isSolid(ct[0], ct[1]),
+                camBlocked: blockedAt(c.x, c.z),
+                camInHouse: inHouse(c.x, c.z),
+                desired: [desired.x, desired.y, desired.z].map((n) => Math.round(n * 100) / 100),
+                desiredTile: dt2,
+                desiredTileSolid: isSolid(dt2[0], dt2[1]),
+                desiredInHouse: inHouse(desired.x, desired.z),
+                player: [Math.round(player.x * 100) / 100, Math.round(player.z * 100) / 100],
+                playerTile: tile(player.x, player.z),
+                playerInHouse: inHouse(player.x, player.z),
+                room: camRoom ? camRoom.id : null,
+                house: [HOUSE.x0, HOUSE.y0, HOUSE.x1, HOUSE.y1],
+            };
+        },
         // Start a beat with the nth of the family, for the auto-advance check.
         beat: (i: number) => { const m = family[i]; if (m) runBeat(m, 'oscar'); },
         // Stand Oscar right beside the nth of the family, so the prompt resolves.

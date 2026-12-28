@@ -31237,6 +31237,7 @@ void main() {
     const camPos = new Vector3();
     const camTarget = new Vector3();
     const desired = new Vector3();
+    let camRoom = null;
     const raycaster = new Raycaster();
     function updateCamera(dt, first) {
       if (firstPerson) {
@@ -31251,6 +31252,7 @@ void main() {
       }
       const pt = { x: player.x + MAP_W / 2, y: player.z + MAP_H / 2 };
       const room = ROOMS.find((r) => pt.x > r.x0 && pt.x < r.x1 && pt.y > r.y0 && pt.y < r.y1) || null;
+      camRoom = room;
       const indoors = room !== null;
       const near = nearestPerson();
       const nearD = near ? Math.hypot(near.x - player.x, near.z - player.z) : 99;
@@ -31285,16 +31287,23 @@ void main() {
           desired.z = m.z + dz * k;
         }
       }
+      const houseSide = (x, z, m) => {
+        const px2 = x + MAP_W / 2, pz = z + MAP_H / 2;
+        return px2 > HOUSE.x0 - m && px2 < HOUSE.x1 + m && pz > HOUSE.y0 - m && pz < HOUSE.y1 + m;
+      };
       const clearOfWalls = () => {
+        const hisSide = houseSide(player.x, player.z, 0);
         let t = 1;
-        while (t > 0.15 && blockedAt(
-          camTarget.x + (desired.x - camTarget.x) * t,
-          camTarget.z + (desired.z - camTarget.z) * t
-        )) t -= 0.08;
+        const legal = (k) => {
+          const x = camTarget.x + (desired.x - camTarget.x) * k;
+          const z = camTarget.z + (desired.z - camTarget.z) * k;
+          if (blockedAt(x, z)) return false;
+          return hisSide ? houseSide(x, z, 0) : !houseSide(x, z, WALL_T + 0.65);
+        };
+        while (t > 0.12 && !legal(t)) t -= 0.05;
         desired.x = camTarget.x + (desired.x - camTarget.x) * t;
         desired.z = camTarget.z + (desired.z - camTarget.z) * t;
       };
-      clearOfWalls();
       raycaster.set(camTarget, desired.clone().sub(camTarget).normalize());
       raycaster.far = back * 1.6;
       if (room) {
@@ -31320,6 +31329,7 @@ void main() {
         const d = Math.max(1.7, hits[0].distance - 0.4);
         desired.copy(camTarget).addScaledVector(raycaster.ray.direction, d);
       }
+      clearOfWalls();
       if (first) camPos.copy(desired);
       camPos.lerp(desired, 1 - Math.exp(-9 * dt));
       camera.position.copy(camPos);
@@ -31577,6 +31587,34 @@ void main() {
       }),
       talk: () => tryTalk(),
       trace: () => trace.slice(),
+      // Where the camera actually is, what tile that is, and what collision
+      // thinks of it, so a camera in a wall can be followed rather than guessed.
+      camDebug: () => {
+        const tile = (x, z) => [Math.floor(x + MAP_W / 2), Math.floor(z + MAP_H / 2)];
+        const inHouse = (x, z) => {
+          const px2 = x + MAP_W / 2, pz = z + MAP_H / 2;
+          return px2 > HOUSE.x0 && px2 < HOUSE.x1 && pz > HOUSE.y0 && pz < HOUSE.y1;
+        };
+        const c2 = camera.position;
+        const ct = tile(c2.x, c2.z);
+        const dt2 = tile(desired.x, desired.z);
+        return {
+          cam: [c2.x, c2.y, c2.z].map((n) => Math.round(n * 100) / 100),
+          camTile: ct,
+          camTileSolid: isSolid(ct[0], ct[1]),
+          camBlocked: blockedAt(c2.x, c2.z),
+          camInHouse: inHouse(c2.x, c2.z),
+          desired: [desired.x, desired.y, desired.z].map((n) => Math.round(n * 100) / 100),
+          desiredTile: dt2,
+          desiredTileSolid: isSolid(dt2[0], dt2[1]),
+          desiredInHouse: inHouse(desired.x, desired.z),
+          player: [Math.round(player.x * 100) / 100, Math.round(player.z * 100) / 100],
+          playerTile: tile(player.x, player.z),
+          playerInHouse: inHouse(player.x, player.z),
+          room: camRoom ? camRoom.id : null,
+          house: [HOUSE.x0, HOUSE.y0, HOUSE.x1, HOUSE.y1]
+        };
+      },
       // Start a beat with the nth of the family, for the auto-advance check.
       beat: (i) => {
         const m = family[i];
