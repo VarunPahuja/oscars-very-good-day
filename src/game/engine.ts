@@ -75,8 +75,14 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
     let cssW = 320;
     let cssH = 200;
     let scale = 2;
+    // Two spaces. viewW/viewH is the UI space: the HUD, plates, map and title
+    // are laid out in it, so their on-screen size never depends on the zoom.
+    // wvw/wvh is how much world fits on screen, in world pixels.
     let viewW = 160;
     let viewH = 100;
+    let wvw = 160;
+    let wvh = 100;
+    let uiDiv = 3;
     let dpr = 1;
 
     let mode: Mode = 'title';
@@ -132,6 +138,10 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
     const CAPTION_TOP = 42;
     let flash = 0;
     let hintT = 0;
+    // The keys hint is for the first minute only: once he has walked and used
+    // the action once, it stops taking up a line over the art.
+    let movedOnce = false;
+    let actedOnce = false;
     let endT = 0;
 
     // Input.
@@ -151,14 +161,21 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         cssW = Math.max(240, Math.round(rect.width));
         cssH = Math.max(180, Math.round(rect.height));
         dpr = Math.min(2, window.devicePixelRatio || 1);
-        // The scaling rule: a bigger screen shows more of the world rather than
-        // bigger pixels. A tile stays a comfortable size (2 CSS px on a phone,
-        // up to 4 on a large window), so one frame holds about 12 tiles across a
-        // phone and 22 or more across a laptop.
+        // The zoom rule, per viewport: a person has to read as a person without
+        // leaning in. A character is 22 world pixels tall, so the scale is the
+        // on-screen height we want for them, divided by 22:
+        //   short side < 560  (phone)        4 CSS px per world px -> 88 px tall
+        //   560 to 799        (small window) 5                        -> 110 px
+        //   800 and up        (laptop)       6                        -> 132 px
+        // The UI keeps its own divisor so plates and buttons stay a sane size
+        // instead of growing with the zoom.
         const shortSide = Math.min(cssW, cssH);
-        scale = shortSide < 560 ? 2 : shortSide < 900 ? 3 : 4;
-        viewW = Math.ceil(cssW / scale);
-        viewH = Math.ceil(cssH / scale);
+        scale = shortSide < 560 ? 4 : shortSide < 800 ? 5 : 6;
+        uiDiv = shortSide < 560 ? 2 : 3;
+        viewW = Math.ceil(cssW / uiDiv);
+        viewH = Math.ceil(cssH / uiDiv);
+        wvw = Math.ceil(cssW / scale);
+        wvh = Math.ceil(cssH / scale);
         canvas.width = Math.round(cssW * dpr);
         canvas.height = Math.round(cssH * dpr);
         canvas.style.width = cssW + 'px';
@@ -573,6 +590,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             const dy = by - oscar.y;
             const d = Math.hypot(dx, dy);
             if (d > 3) {
+                movedOnce = true;
                 oscar.moving = true;
                 oscar.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
                 oscar.x += (dx / d) * 46 * dt;
@@ -587,8 +605,8 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
                     mode = 'endcard';
                 }
             }
-            cam.x += (clampCam(oscar.x - viewW / 2, WORLD_W - viewW) - cam.x) * Math.min(1, dt * 4);
-            cam.y += (clampCam(oscar.y - viewH / 2, WORLD_H - viewH) - cam.y) * Math.min(1, dt * 4);
+            cam.x += (clampCam(oscar.x - wvw / 2, WORLD_W - wvw) - cam.x) * Math.min(1, dt * 4);
+            cam.y += (clampCam(oscar.y - wvh / 2, WORLD_H - wvh) - cam.y) * Math.min(1, dt * 4);
             updateParticles(dt);
             return;
         }
@@ -645,6 +663,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             }
         } else if (mag > 0.1) {
             oscar.pose = 'walk';
+            movedOnce = true;
             oscar.moving = true;
             if (Math.abs(mx) > Math.abs(my)) oscar.dir = mx > 0 ? 'right' : 'left';
             else if (Math.abs(my) > 0.05) oscar.dir = my > 0 ? 'down' : 'up';
@@ -670,6 +689,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             const p = currentPrompt();
             if (p) {
                 actionQueued = false;
+                actedOnce = true;
                 doAction(p);
             } else if (oscar.poseT <= 0) {
                 actionQueued = false;
@@ -760,8 +780,8 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         }
 
         // Camera.
-        const tx = clampCam(oscar.x - viewW / 2, WORLD_W - viewW);
-        const ty = clampCam(oscar.y - viewH / 2, WORLD_H - viewH);
+        const tx = clampCam(oscar.x - wvw / 2, WORLD_W - wvw);
+        const ty = clampCam(oscar.y - wvh / 2, WORLD_H - wvh);
         cam.x += (tx - cam.x) * Math.min(1, dt * 5);
         cam.y += (ty - cam.y) * Math.min(1, dt * 5);
 
@@ -807,13 +827,19 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         const camY = Math.round(cam.y);
 
         if (mode === 'title') {
+            // The title sits over the real place, not a card on a flat colour.
+            ctx.save();
+            ctx.translate(-camX, -camY);
+            ctx.drawImage(world.ground, camX, camY, wvw, wvh, camX, camY, wvw, wvh);
+            ctx.restore();
+            beginUi();
             drawTitle();
             return;
         }
 
         ctx.save();
         ctx.translate(-camX, -camY);
-        ctx.drawImage(world.ground, camX, camY, viewW, viewH, camX, camY, viewW, viewH);
+        ctx.drawImage(world.ground, camX, camY, wvw, wvh, camX, camY, wvw, wvh);
 
         // Pond shimmer.
         const sh = Math.sin(t * 1.4) * 3;
@@ -932,18 +958,31 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         if (golden) {
             ctx.globalCompositeOperation = 'overlay';
             ctx.fillStyle = 'rgba(255,186,110,0.45)';
-            ctx.fillRect(0, 0, viewW, viewH);
+            ctx.fillRect(0, 0, wvw, wvh);
             ctx.globalCompositeOperation = 'source-over';
             ctx.fillStyle = 'rgba(255,196,128,0.10)';
-            ctx.fillRect(0, 0, viewW, viewH);
+            ctx.fillRect(0, 0, wvw, wvh);
         }
 
         // A camera flash from whichever character takes photos.
         if (flash > 0) {
             ctx.fillStyle = 'rgba(255,252,240,' + Math.min(0.85, flash * 2).toFixed(2) + ')';
-            ctx.fillRect(0, 0, viewW, viewH);
+            ctx.fillRect(0, 0, wvw, wvh);
         }
 
+        // A soft vignette so the edges sit back and the eye stays on him.
+        if (mode === 'play' || mode === 'ending') {
+            const vig = ctx.createRadialGradient(
+                wvw / 2, wvh / 2, Math.min(wvw, wvh) * 0.32,
+                wvw / 2, wvh / 2, Math.max(wvw, wvh) * 0.72);
+            vig.addColorStop(0, 'rgba(30,22,16,0)');
+            vig.addColorStop(1, 'rgba(30,22,16,0.34)');
+            ctx.fillStyle = vig;
+            ctx.fillRect(0, 0, wvw, wvh);
+        }
+
+        // Everything from here is UI: its own space, so the zoom cannot inflate it.
+        beginUi();
         if (mode !== 'endcard') drawHud();
 
         // Captions go on top of everything in the HUD band: the prompt bubble
@@ -980,13 +1019,19 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         }
 
         if (fade > 0) {
-            ctx.fillStyle = 'rgba(251,241,220,' + fade.toFixed(2) + ')';
+            ctx.fillStyle = 'rgba(24,17,12,' + (fade * 0.85).toFixed(2) + ')';
             ctx.fillRect(0, 0, viewW, viewH);
         }
         if (mode === 'endcard') {
             drawEndCard();
         }
         if (mapOpen && mode === 'play') drawMap();
+    }
+
+    // Switch the context into UI space: fixed on-screen size, whatever the zoom.
+    function beginUi(): void {
+        ctx.setTransform(uiDiv * dpr, 0, 0, uiDiv * dpr, 0, 0);
+        ctx.imageSmoothingEnabled = false;
     }
 
     function drawHud(): void {
@@ -1014,12 +1059,14 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
 
         // The job for the day, in its own band under the counter, so it never
         // sits on a line of dialogue.
+        // Tucked under the counter and left aligned: the middle of the top of
+        // the screen belongs to the scene, not to a banner.
         const goalLine = golden ? TEXT.goal.ready : TEXT.goal.lineShort;
         const gw = Math.min(viewW - 12, textWidth(goalLine, 1) + 8);
-        ctx.fillStyle = 'rgba(47,38,32,0.55)';
-        ctx.fillRect(Math.round((viewW - gw) / 2) - 1, GOAL_BAND_Y - 1, gw + 2, 11);
+        ctx.fillStyle = 'rgba(47,38,32,0.5)';
+        ctx.fillRect(5, GOAL_BAND_Y - 1, gw + 2, 11);
         ctx.fillStyle = golden ? P.sparkle : P.paper;
-        drawFitted(goalLine, viewW / 2, GOAL_BAND_Y, golden ? P.ink : P.paper, 1);
+        drawFitted(goalLine, 6 + gw / 2, GOAL_BAND_Y, golden ? P.ink : P.paper, 1);
 
         // The map, always one tap or one key away.
         mapButton = { x: viewW - 24, y: 6, w: 18, h: 16 };
@@ -1042,13 +1089,14 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             const label = p.label;
             const key = isTouch() ? TEXT.hint.touch : 'SPACE';
             const w = Math.max(textWidth(label, 1), textWidth(key, 1)) + 10;
-            const bx = Math.round(Math.min(viewW - w - 4, Math.max(4, oscar.x - cam.x - w / 2)));
+            const k = scale / uiDiv;
+            const bx = Math.round(Math.min(viewW - w - 4, Math.max(4, (oscar.x - cam.x) * k - w / 2)));
             // A character standing right beside him would be hidden by the
             // bubble, so cast prompts sit a little higher.
             const lift = p.kind.startsWith('cast:') || p.kind.startsWith('throw:') ? 68 : 54;
             // With a caption showing, the hint goes under him instead: above him
             // is where the caption is, and a hint over his head hides the dog.
-            const oy = Math.round(oscar.y - cam.y);
+            const oy = Math.round((oscar.y - cam.y) * k);
             const by = floaters.length > 0
                 ? Math.round(Math.min(viewH - 42, oy + 4))
                 : Math.round(Math.max(28, oy - lift));
@@ -1061,7 +1109,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         }
 
         if (isTouch()) drawTouchControls();
-        else if (hintT < 9 && mode === 'play') {
+        else if (mode === 'play' && hintT < 30 && !(movedOnce && actedOnce)) {
             // One line only, and clear of the bottom edge of the frame.
             const room = viewW - 40;
             const hint = textWidth(TEXT.hint.keys, 1) <= room ? TEXT.hint.keys : TEXT.hint.keysShort;
@@ -1091,9 +1139,9 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
     // Fit a line inside the canvas: drop the scale first, then break it in two
     // at the word boundary nearest the middle. Nothing is ever clipped.
     function drawFitted(
-        text: string, cx: number, y: number, color: string, maxScale = 1, shadow?: string,
+        text: string, cx: number, y: number, color: string, maxScale = 1, shadow?: string, fitW?: number,
     ): void {
-        const maxW = viewW - 16;
+        const maxW = fitW !== undefined ? fitW : viewW - 16;
         for (let s = maxScale; s >= 1; s--) {
             if (textWidth(text, s) <= maxW) {
                 drawTextCentered(ctx, text, cx, y, color, s, shadow);
@@ -1380,12 +1428,13 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
     function drawTitle(): void {
         const w = viewW;
         const h = viewH;
-        ctx.fillStyle = P.grass2;
+        // A wash over the real scene, heaviest where the type sits.
+        const wash = ctx.createLinearGradient(0, 0, 0, h);
+        wash.addColorStop(0, 'rgba(47,38,32,0.42)');
+        wash.addColorStop(0.45, 'rgba(47,38,32,0.58)');
+        wash.addColorStop(1, 'rgba(47,38,32,0.72)');
+        ctx.fillStyle = wash;
         ctx.fillRect(0, 0, w, h);
-        for (let i = 0; i < 60; i++) {
-            ctx.fillStyle = i % 3 === 0 ? P.grassTuft : P.grass1;
-            ctx.fillRect((i * 37) % w, (i * 53) % h, 2, 2);
-        }
         // The bottom block (start prompt, then the job for the day) is pinned to
         // the bottom, and the title runs down from the portrait. Nothing can
         // collide or fall off, whatever shape the canvas is.
@@ -1420,11 +1469,11 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         const tagTwo = textWidth(tagText, 1) > w - 16;
         const tagBottom = y + (tagTwo ? 12 : 0) + 7;
         if (tagBottom <= startTop - 2) {
-            drawFitted(tagText, w / 2, y, P.inkSoft, 1);
+            drawFitted(tagText, w / 2, y, P.paperEdge, 1, 'rgba(24,17,12,0.7)');
         }
         const blink = Math.sin(t * 3) > -0.3;
         if (blink) {
-            drawFitted(isTouch() ? TEXT.title.startTouch : TEXT.title.startKey, w / 2, startTop, P.ink, 1);
+            drawFitted(isTouch() ? TEXT.title.startTouch : TEXT.title.startKey, w / 2, startTop, P.paper, 1, 'rgba(24,17,12,0.7)');
         }
         drawFitted(goalText, w / 2, goalTop, P.paper, 1, 'rgba(47,38,32,0.6)');
     }
@@ -1435,36 +1484,62 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
     function drawEndCard(): void {
         const w = viewW;
         const h = viewH;
-        ctx.fillStyle = 'rgba(47,38,32,0.55)';
+        ctx.fillStyle = 'rgba(24,17,12,0.62)';
         ctx.fillRect(0, 0, w, h);
-        const pw = Math.min(w - 50, 96);
-        const ph = Math.round(Math.min(pw * 0.78, h * 0.42));
-        const pxx = Math.round((w - pw) / 2);
-        const pyy = Math.max(10, Math.round(h * 0.08));
-        ctx.fillStyle = P.panel;
-        ctx.fillRect(pxx - 4, pyy - 4, pw + 8, ph + 8);
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(pxx, pyy, pw, ph);
-        ctx.clip();
-        ctx.translate(pxx, pyy);
-        drawPortrait(ctx, pw, ph);
-        ctx.restore();
 
-        drawFitted(TEXT.ending.headline, w / 2, pyy + ph + 16, P.paper, 2, 'rgba(47,38,32,0.6)');
-        drawFitted(TEXT.ending.line, w / 2, pyy + ph + 36, P.paper, 1);
-        if (floofed > 0) {
-            drawFitted(TEXT.ending.pillows + ' ' + floofed, w / 2, pyy + ph + 46, P.paperEdge, 1);
+        // A card, not a scatter of lines: the pile he made, then what happened.
+        const cw = Math.min(w - 24, 236);
+        const padX = 12;
+        const inner = cw - padX * 2;
+        let hs = 2;
+        while (hs > 1 && textWidth(TEXT.ending.headline, hs) > inner) hs--;
+        const rows = wrapLine(TEXT.ending.line, inner);
+        const hasPillows = floofed > 0;
+        // Measured, so the last row of the line never lands on the button.
+        const ch = Math.min(h - 16,
+            24 + 7 * hs + 5 + rows.length * 9 + (hasPillows ? 9 : 0) + 8 + 16 + 8);
+        const cx = Math.round((w - cw) / 2);
+        const cy = Math.round((h - ch) / 2);
+        ctx.fillStyle = 'rgba(30,22,16,0.35)';
+        ctx.fillRect(cx + 2, cy + 3, cw, ch);
+        ctx.fillStyle = P.paper;
+        ctx.fillRect(cx, cy, cw, ch);
+        ctx.fillStyle = P.panel;
+        ctx.fillRect(cx, cy, cw, 2);
+        ctx.fillRect(cx, cy + ch - 2, cw, 2);
+        ctx.fillRect(cx, cy, 2, ch);
+        ctx.fillRect(cx + cw - 2, cy, 2, ch);
+
+        // The six things, in a row, where they ended up.
+        const icons = ITEM_IDS.length;
+        const gap = 16;
+        const rx = cx + Math.round((cw - icons * gap) / 2);
+        for (let i = 0; i < icons; i++) {
+            drawItemIcon(ctx, ITEM_IDS[i], rx + i * gap + gap / 2, cy + 12);
         }
-        const bw = Math.min(108, w - 40);
+        ctx.fillStyle = 'rgba(107,86,71,0.25)';
+        ctx.fillRect(cx + padX, cy + 21, inner, 1);
+
+        let y = cy + 27;
+        drawFitted(TEXT.ending.headline, w / 2, y, P.ink, hs, undefined, inner);
+        y += 7 * hs + 5;
+        for (const row of rows) {
+            drawFitted(row, w / 2, y, P.inkSoft, 1, undefined, inner);
+            y += 9;
+        }
+        if (hasPillows) {
+            drawFitted(TEXT.ending.pillows + ' ' + floofed, w / 2, y, P.inkSoft, 1, undefined, inner);
+        }
+
+        const bw = Math.min(cw - 24, 92);
         const bh = 16;
         const bx = Math.round((w - bw) / 2);
-        const by = Math.min(pyy + ph + (floofed > 0 ? 58 : 50), h - bh - 4);
-        ctx.fillStyle = P.paper;
+        const by = cy + ch - bh - 8;
+        ctx.fillStyle = P.ink;
         ctx.fillRect(bx, by, bw, bh);
-        ctx.fillStyle = P.paperEdge;
+        ctx.fillStyle = P.paper;
         ctx.fillRect(bx, by + bh - 2, bw, 2);
-        drawTextCentered(ctx, TEXT.ending.again, w / 2, by + 5, P.ink, 1);
+        drawTextCentered(ctx, TEXT.ending.again, w / 2, by + 5, P.paper, 1);
         lastButton = { x: bx, y: by, w: bw, h: bh };
     }
 
@@ -1594,7 +1669,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             found: foundCount(),
             prompt: currentPrompt() ? currentPrompt()?.label : null,
             golden,
-            view: { w: viewW, h: viewH, scale },
+            view: { w: wvw, h: wvh, scale, uiDiv, uiW: viewW, uiH: viewH },
         }),
         solidAt: (tx: number, ty: number) => isSolid(world, tx * TILE + TILE / 2, ty * TILE + TILE / 2),
         rooms: () => world.rooms.map((r) => ({ id: r.id, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 })),
@@ -1615,8 +1690,8 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
     const ro = new ResizeObserver(() => resize());
     ro.observe(host);
     resize();
-    cam.x = clampCam(oscar.x - viewW / 2, WORLD_W - viewW);
-    cam.y = clampCam(oscar.y - viewH / 2, WORLD_H - viewH);
+    cam.x = clampCam(oscar.x - wvw / 2, WORLD_W - wvw);
+    cam.y = clampCam(oscar.y - wvh / 2, WORLD_H - wvh);
 
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);

@@ -1894,6 +1894,9 @@ var Oscar = (() => {
     let scale = 2;
     let viewW = 160;
     let viewH = 100;
+    let wvw = 160;
+    let wvh = 100;
+    let uiDiv = 3;
     let dpr = 1;
     let mode = "title";
     let t = 0;
@@ -1959,6 +1962,8 @@ var Oscar = (() => {
     const CAPTION_TOP = 42;
     let flash = 0;
     let hintT = 0;
+    let movedOnce = false;
+    let actedOnce = false;
     let endT = 0;
     const keys = /* @__PURE__ */ new Set();
     let actionQueued = false;
@@ -1975,9 +1980,12 @@ var Oscar = (() => {
       cssH = Math.max(180, Math.round(rect.height));
       dpr = Math.min(2, window.devicePixelRatio || 1);
       const shortSide = Math.min(cssW, cssH);
-      scale = shortSide < 560 ? 2 : shortSide < 900 ? 3 : 4;
-      viewW = Math.ceil(cssW / scale);
-      viewH = Math.ceil(cssH / scale);
+      scale = shortSide < 560 ? 4 : shortSide < 800 ? 5 : 6;
+      uiDiv = shortSide < 560 ? 2 : 3;
+      viewW = Math.ceil(cssW / uiDiv);
+      viewH = Math.ceil(cssH / uiDiv);
+      wvw = Math.ceil(cssW / scale);
+      wvh = Math.ceil(cssH / scale);
       canvas.width = Math.round(cssW * dpr);
       canvas.height = Math.round(cssH * dpr);
       canvas.style.width = cssW + "px";
@@ -2360,6 +2368,7 @@ var Oscar = (() => {
         const dy = by - oscar.y;
         const d = Math.hypot(dx, dy);
         if (d > 3) {
+          movedOnce = true;
           oscar.moving = true;
           oscar.dir = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? "right" : "left" : dy > 0 ? "down" : "up";
           oscar.x += dx / d * 46 * dt;
@@ -2374,8 +2383,8 @@ var Oscar = (() => {
             mode = "endcard";
           }
         }
-        cam.x += (clampCam(oscar.x - viewW / 2, WORLD_W - viewW) - cam.x) * Math.min(1, dt * 4);
-        cam.y += (clampCam(oscar.y - viewH / 2, WORLD_H - viewH) - cam.y) * Math.min(1, dt * 4);
+        cam.x += (clampCam(oscar.x - wvw / 2, WORLD_W - wvw) - cam.x) * Math.min(1, dt * 4);
+        cam.y += (clampCam(oscar.y - wvh / 2, WORLD_H - wvh) - cam.y) * Math.min(1, dt * 4);
         updateParticles(dt);
         return;
       }
@@ -2433,6 +2442,7 @@ var Oscar = (() => {
         }
       } else if (mag > 0.1) {
         oscar.pose = "walk";
+        movedOnce = true;
         oscar.moving = true;
         if (Math.abs(mx) > Math.abs(my)) oscar.dir = mx > 0 ? "right" : "left";
         else if (Math.abs(my) > 0.05) oscar.dir = my > 0 ? "down" : "up";
@@ -2463,6 +2473,7 @@ var Oscar = (() => {
         const p = currentPrompt();
         if (p) {
           actionQueued = false;
+          actedOnce = true;
           doAction(p);
         } else if (oscar.poseT <= 0) {
           actionQueued = false;
@@ -2540,8 +2551,8 @@ var Oscar = (() => {
         b.x += b.vx * dt * 10;
         b.y += b.vy * dt * 10;
       }
-      const tx = clampCam(oscar.x - viewW / 2, WORLD_W - viewW);
-      const ty = clampCam(oscar.y - viewH / 2, WORLD_H - viewH);
+      const tx = clampCam(oscar.x - wvw / 2, WORLD_W - wvw);
+      const ty = clampCam(oscar.y - wvh / 2, WORLD_H - wvh);
       cam.x += (tx - cam.x) * Math.min(1, dt * 5);
       cam.y += (ty - cam.y) * Math.min(1, dt * 5);
       updateParticles(dt);
@@ -2579,12 +2590,17 @@ var Oscar = (() => {
       const camX = Math.round(cam.x);
       const camY = Math.round(cam.y);
       if (mode === "title") {
+        ctx.save();
+        ctx.translate(-camX, -camY);
+        ctx.drawImage(world.ground, camX, camY, wvw, wvh, camX, camY, wvw, wvh);
+        ctx.restore();
+        beginUi();
         drawTitle();
         return;
       }
       ctx.save();
       ctx.translate(-camX, -camY);
-      ctx.drawImage(world.ground, camX, camY, viewW, viewH, camX, camY, viewW, viewH);
+      ctx.drawImage(world.ground, camX, camY, wvw, wvh, camX, camY, wvw, wvh);
       const sh = Math.sin(t * 1.4) * 3;
       ctx.fillStyle = P.waterFoam;
       ctx.fillRect(world.pond.x - 20 + sh, world.pond.y - 8, 8, 1);
@@ -2684,15 +2700,30 @@ var Oscar = (() => {
       if (golden) {
         ctx.globalCompositeOperation = "overlay";
         ctx.fillStyle = "rgba(255,186,110,0.45)";
-        ctx.fillRect(0, 0, viewW, viewH);
+        ctx.fillRect(0, 0, wvw, wvh);
         ctx.globalCompositeOperation = "source-over";
         ctx.fillStyle = "rgba(255,196,128,0.10)";
-        ctx.fillRect(0, 0, viewW, viewH);
+        ctx.fillRect(0, 0, wvw, wvh);
       }
       if (flash > 0) {
         ctx.fillStyle = "rgba(255,252,240," + Math.min(0.85, flash * 2).toFixed(2) + ")";
-        ctx.fillRect(0, 0, viewW, viewH);
+        ctx.fillRect(0, 0, wvw, wvh);
       }
+      if (mode === "play" || mode === "ending") {
+        const vig = ctx.createRadialGradient(
+          wvw / 2,
+          wvh / 2,
+          Math.min(wvw, wvh) * 0.32,
+          wvw / 2,
+          wvh / 2,
+          Math.max(wvw, wvh) * 0.72
+        );
+        vig.addColorStop(0, "rgba(30,22,16,0)");
+        vig.addColorStop(1, "rgba(30,22,16,0.34)");
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, wvw, wvh);
+      }
+      beginUi();
       if (mode !== "endcard") drawHud();
       let bandY = CAPTION_TOP;
       for (const f of floaters) {
@@ -2719,13 +2750,17 @@ var Oscar = (() => {
         ctx.globalAlpha = 1;
       }
       if (fade > 0) {
-        ctx.fillStyle = "rgba(251,241,220," + fade.toFixed(2) + ")";
+        ctx.fillStyle = "rgba(24,17,12," + (fade * 0.85).toFixed(2) + ")";
         ctx.fillRect(0, 0, viewW, viewH);
       }
       if (mode === "endcard") {
         drawEndCard();
       }
       if (mapOpen && mode === "play") drawMap();
+    }
+    function beginUi() {
+      ctx.setTransform(uiDiv * dpr, 0, 0, uiDiv * dpr, 0, 0);
+      ctx.imageSmoothingEnabled = false;
     }
     function drawHud() {
       const n = foundCount();
@@ -2750,10 +2785,10 @@ var Oscar = (() => {
       }
       const goalLine = golden ? TEXT.goal.ready : TEXT.goal.lineShort;
       const gw = Math.min(viewW - 12, textWidth(goalLine, 1) + 8);
-      ctx.fillStyle = "rgba(47,38,32,0.55)";
-      ctx.fillRect(Math.round((viewW - gw) / 2) - 1, GOAL_BAND_Y - 1, gw + 2, 11);
+      ctx.fillStyle = "rgba(47,38,32,0.5)";
+      ctx.fillRect(5, GOAL_BAND_Y - 1, gw + 2, 11);
       ctx.fillStyle = golden ? P.sparkle : P.paper;
-      drawFitted(goalLine, viewW / 2, GOAL_BAND_Y, golden ? P.ink : P.paper, 1);
+      drawFitted(goalLine, 6 + gw / 2, GOAL_BAND_Y, golden ? P.ink : P.paper, 1);
       mapButton = { x: viewW - 24, y: 6, w: 18, h: 16 };
       ctx.fillStyle = "rgba(47,38,32,0.55)";
       ctx.fillRect(mapButton.x - 1, mapButton.y - 1, mapButton.w + 2, mapButton.h + 2);
@@ -2772,9 +2807,10 @@ var Oscar = (() => {
         const label = p.label;
         const key = isTouch() ? TEXT.hint.touch : "SPACE";
         const w2 = Math.max(textWidth(label, 1), textWidth(key, 1)) + 10;
-        const bx = Math.round(Math.min(viewW - w2 - 4, Math.max(4, oscar.x - cam.x - w2 / 2)));
+        const k = scale / uiDiv;
+        const bx = Math.round(Math.min(viewW - w2 - 4, Math.max(4, (oscar.x - cam.x) * k - w2 / 2)));
         const lift = p.kind.startsWith("cast:") || p.kind.startsWith("throw:") ? 68 : 54;
-        const oy = Math.round(oscar.y - cam.y);
+        const oy = Math.round((oscar.y - cam.y) * k);
         const by = floaters.length > 0 ? Math.round(Math.min(viewH - 42, oy + 4)) : Math.round(Math.max(28, oy - lift));
         ctx.fillStyle = "rgba(47,38,32,0.8)";
         ctx.fillRect(bx - 1, by - 1, w2 + 2, 21);
@@ -2784,7 +2820,7 @@ var Oscar = (() => {
         drawTextCentered(ctx, key, bx + w2 / 2, by + 11, P.inkSoft, 1);
       }
       if (isTouch()) drawTouchControls();
-      else if (hintT < 9 && mode === "play") {
+      else if (mode === "play" && hintT < 30 && !(movedOnce && actedOnce)) {
         const room = viewW - 40;
         const hint = textWidth(TEXT.hint.keys, 1) <= room ? TEXT.hint.keys : TEXT.hint.keysShort;
         drawFitted(hint, viewW / 2, viewH - 20, P.paper, 1, "rgba(47,38,32,0.65)");
@@ -2807,8 +2843,8 @@ var Oscar = (() => {
       if (cur) lines.push(cur);
       return lines.slice(0, 3);
     }
-    function drawFitted(text, cx, y, color, maxScale = 1, shadow) {
-      const maxW = viewW - 16;
+    function drawFitted(text, cx, y, color, maxScale = 1, shadow, fitW) {
+      const maxW = fitW !== void 0 ? fitW : viewW - 16;
       for (let s = maxScale; s >= 1; s--) {
         if (textWidth(text, s) <= maxW) {
           drawTextCentered(ctx, text, cx, y, color, s, shadow);
@@ -3051,12 +3087,12 @@ var Oscar = (() => {
     function drawTitle() {
       const w2 = viewW;
       const h = viewH;
-      ctx.fillStyle = P.grass2;
+      const wash = ctx.createLinearGradient(0, 0, 0, h);
+      wash.addColorStop(0, "rgba(47,38,32,0.42)");
+      wash.addColorStop(0.45, "rgba(47,38,32,0.58)");
+      wash.addColorStop(1, "rgba(47,38,32,0.72)");
+      ctx.fillStyle = wash;
       ctx.fillRect(0, 0, w2, h);
-      for (let i = 0; i < 60; i++) {
-        ctx.fillStyle = i % 3 === 0 ? P.grassTuft : P.grass1;
-        ctx.fillRect(i * 37 % w2, i * 53 % h, 2, 2);
-      }
       const goalText = TEXT.goal.line;
       const goalTwo = textWidth(goalText, 1) > w2 - 16;
       const goalTop = h - 6 - (goalTwo ? 17 : 7);
@@ -3084,11 +3120,11 @@ var Oscar = (() => {
       const tagTwo = textWidth(tagText, 1) > w2 - 16;
       const tagBottom = y + (tagTwo ? 12 : 0) + 7;
       if (tagBottom <= startTop - 2) {
-        drawFitted(tagText, w2 / 2, y, P.inkSoft, 1);
+        drawFitted(tagText, w2 / 2, y, P.paperEdge, 1, "rgba(24,17,12,0.7)");
       }
       const blink = Math.sin(t * 3) > -0.3;
       if (blink) {
-        drawFitted(isTouch() ? TEXT.title.startTouch : TEXT.title.startKey, w2 / 2, startTop, P.ink, 1);
+        drawFitted(isTouch() ? TEXT.title.startTouch : TEXT.title.startKey, w2 / 2, startTop, P.paper, 1, "rgba(24,17,12,0.7)");
       }
       drawFitted(goalText, w2 / 2, goalTop, P.paper, 1, "rgba(47,38,32,0.6)");
     }
@@ -3097,35 +3133,57 @@ var Oscar = (() => {
     function drawEndCard() {
       const w2 = viewW;
       const h = viewH;
-      ctx.fillStyle = "rgba(47,38,32,0.55)";
+      ctx.fillStyle = "rgba(24,17,12,0.62)";
       ctx.fillRect(0, 0, w2, h);
-      const pw = Math.min(w2 - 50, 96);
-      const ph = Math.round(Math.min(pw * 0.78, h * 0.42));
-      const pxx = Math.round((w2 - pw) / 2);
-      const pyy = Math.max(10, Math.round(h * 0.08));
+      const cw = Math.min(w2 - 24, 236);
+      const padX = 12;
+      const inner = cw - padX * 2;
+      let hs = 2;
+      while (hs > 1 && textWidth(TEXT.ending.headline, hs) > inner) hs--;
+      const rows = wrapLine(TEXT.ending.line, inner);
+      const hasPillows = floofed > 0;
+      const ch = Math.min(
+        h - 16,
+        24 + 7 * hs + 5 + rows.length * 9 + (hasPillows ? 9 : 0) + 8 + 16 + 8
+      );
+      const cx = Math.round((w2 - cw) / 2);
+      const cy = Math.round((h - ch) / 2);
+      ctx.fillStyle = "rgba(30,22,16,0.35)";
+      ctx.fillRect(cx + 2, cy + 3, cw, ch);
+      ctx.fillStyle = P.paper;
+      ctx.fillRect(cx, cy, cw, ch);
       ctx.fillStyle = P.panel;
-      ctx.fillRect(pxx - 4, pyy - 4, pw + 8, ph + 8);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(pxx, pyy, pw, ph);
-      ctx.clip();
-      ctx.translate(pxx, pyy);
-      drawPortrait(ctx, pw, ph);
-      ctx.restore();
-      drawFitted(TEXT.ending.headline, w2 / 2, pyy + ph + 16, P.paper, 2, "rgba(47,38,32,0.6)");
-      drawFitted(TEXT.ending.line, w2 / 2, pyy + ph + 36, P.paper, 1);
-      if (floofed > 0) {
-        drawFitted(TEXT.ending.pillows + " " + floofed, w2 / 2, pyy + ph + 46, P.paperEdge, 1);
+      ctx.fillRect(cx, cy, cw, 2);
+      ctx.fillRect(cx, cy + ch - 2, cw, 2);
+      ctx.fillRect(cx, cy, 2, ch);
+      ctx.fillRect(cx + cw - 2, cy, 2, ch);
+      const icons = ITEM_IDS.length;
+      const gap = 16;
+      const rx = cx + Math.round((cw - icons * gap) / 2);
+      for (let i = 0; i < icons; i++) {
+        drawItemIcon(ctx, ITEM_IDS[i], rx + i * gap + gap / 2, cy + 12);
       }
-      const bw = Math.min(108, w2 - 40);
+      ctx.fillStyle = "rgba(107,86,71,0.25)";
+      ctx.fillRect(cx + padX, cy + 21, inner, 1);
+      let y = cy + 27;
+      drawFitted(TEXT.ending.headline, w2 / 2, y, P.ink, hs, void 0, inner);
+      y += 7 * hs + 5;
+      for (const row of rows) {
+        drawFitted(row, w2 / 2, y, P.inkSoft, 1, void 0, inner);
+        y += 9;
+      }
+      if (hasPillows) {
+        drawFitted(TEXT.ending.pillows + " " + floofed, w2 / 2, y, P.inkSoft, 1, void 0, inner);
+      }
+      const bw = Math.min(cw - 24, 92);
       const bh = 16;
       const bx = Math.round((w2 - bw) / 2);
-      const by = Math.min(pyy + ph + (floofed > 0 ? 58 : 50), h - bh - 4);
-      ctx.fillStyle = P.paper;
+      const by = cy + ch - bh - 8;
+      ctx.fillStyle = P.ink;
       ctx.fillRect(bx, by, bw, bh);
-      ctx.fillStyle = P.paperEdge;
+      ctx.fillStyle = P.paper;
       ctx.fillRect(bx, by + bh - 2, bw, 2);
-      drawTextCentered(ctx, TEXT.ending.again, w2 / 2, by + 5, P.ink, 1);
+      drawTextCentered(ctx, TEXT.ending.again, w2 / 2, by + 5, P.paper, 1);
       lastButton = { x: bx, y: by, w: bw, h: bh };
     }
     function toGame(ev) {
@@ -3241,7 +3299,7 @@ var Oscar = (() => {
         found: foundCount(),
         prompt: currentPrompt() ? currentPrompt()?.label : null,
         golden,
-        view: { w: viewW, h: viewH, scale }
+        view: { w: wvw, h: wvh, scale, uiDiv, uiW: viewW, uiH: viewH }
       }),
       solidAt: (tx, ty) => isSolid(world, tx * TILE + TILE / 2, ty * TILE + TILE / 2),
       rooms: () => world.rooms.map((r) => ({ id: r.id, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 })),
@@ -3266,8 +3324,8 @@ var Oscar = (() => {
     const ro = new ResizeObserver(() => resize());
     ro.observe(host);
     resize();
-    cam.x = clampCam(oscar.x - viewW / 2, WORLD_W - viewW);
-    cam.y = clampCam(oscar.y - viewH / 2, WORLD_H - viewH);
+    cam.x = clampCam(oscar.x - wvw / 2, WORLD_W - wvw);
+    cam.y = clampCam(oscar.y - wvh / 2, WORLD_H - wvh);
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerUp);
