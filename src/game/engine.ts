@@ -264,6 +264,12 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         lineQueue.push(f);
     }
 
+    /** A beat can carry a few ways of saying the same thing; take one. */
+    function pick(v: string | string[] | undefined): string | undefined {
+        if (!v) return undefined;
+        return Array.isArray(v) ? v[Math.floor(Math.random() * v.length)] : v;
+    }
+
     function say(
         text: string, x: number, y: number, color: string, life = 1.8,
         who = 'OSCAR', think = true,
@@ -368,13 +374,15 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             a.tx = a.x + beat.theyWalk.dx * TILE;
             a.ty = a.y + beat.theyWalk.dy * TILE;
         }
-        if (by === 'them' && beat.theyStart) {
-            say(beat.theyStart, a.x, a.y - 40, P.paper, 1.1, a.def.name.toUpperCase(), false);
+        const theyStart = pick(beat.theyStart);
+        const ask = pick(beat.ask);
+        if (by === 'them' && theyStart) {
+            say(theyStart, a.x, a.y - 40, P.paper, 1.1, a.def.name.toUpperCase(), false);
         }
-        if (by === 'oscar' && beat.ask) {
-            say(beat.ask, oscar.x, oscar.y - 30, P.paper, 1, 'OSCAR', false);
+        if (by === 'oscar' && ask) {
+            say(ask, oscar.x, oscar.y - 30, P.paper, 1, 'OSCAR', false);
         }
-        const delay = by === 'oscar' && beat.ask ? 400 : 120;
+        const delay = by === 'oscar' && ask ? 400 : 120;
         window.setTimeout(() => {
             if (mode !== 'play') return;
             // When they start it themselves Oscar keeps his feet: the player
@@ -382,11 +390,13 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             if (by === 'oscar') startPose(beat.pose, beat.duration);
             oscar.happy = Math.max(oscar.happy, beat.duration);
             castEffect(beat.effect);
-            if (beat.line) say(beat.line, a.x, a.y - 40, P.paper, 1.2, a.def.name.toUpperCase(), false);
+            const line = pick(beat.line);
+            if (line) say(line, a.x, a.y - 40, P.paper, 1.2, a.def.name.toUpperCase(), false);
             const ox = oscar.x;
             const oy = oscar.y;
             window.setTimeout(() => {
-                if (mode === 'play') say(beat.caption, ox, oy - 30, P.paper, 1.8, 'OSCAR', true);
+                const caption = pick(beat.caption);
+                if (mode === 'play' && caption) say(caption, ox, oy - 30, P.paper, 1.8, 'OSCAR', true);
             }, 430);
         }, delay);
         if (first) {

@@ -24,14 +24,14 @@ export interface Beat {
     who?: 'oscar' | 'them' | 'both';
     /** The prompt over Oscar when he can start this one. */
     prompt: string;
-    /** What Oscar says as he starts it. */
-    ask?: string;
+    /** What Oscar says as he starts it. One string, or a few to vary. */
+    ask?: string | string[];
     /** What they say when they start it themselves. */
-    theyStart?: string;
+    theyStart?: string | string[];
     /** Oscar's line once it is happening. */
-    caption: string;
+    caption: string | string[];
     /** Their line. */
-    line?: string;
+    line?: string | string[];
     /** What Oscar does. */
     pose: Pose;
     /** Whether they crouch down for it. */
@@ -43,8 +43,8 @@ export interface Beat {
     /** A second stage, offered once the beat has landed. */
     again?: {
         prompt: string;
-        caption: string;
-        line?: string;
+        caption: string | string[];
+        line?: string | string[];
         pose: Pose;
         duration: number;
         effect?: Effect;
@@ -84,17 +84,22 @@ export const CAST: Character[] = [
         beats: [
             {
                 prompt: 'LEAN ON HIM',
-                ask: 'LEAN. LEAN.',
-                caption: 'LEANED. EXCELLENT.',
-                line: 'STEADY ON, OSCAR.',
+                ask: ['LEAN? LEAN?', 'LEAN. JUST LEAN.', 'I AM LEANING.'],
+                caption: ['LEANED. EXCELLENT.', 'HE IS WARM. I AM LEANING.', 'STILL LEANING.'],
+                line: [
+                    'Oi. Oi. Look at him. He knows.',
+                    'Arre, chalo. Sit. Sit.',
+                    'Shabash. Now let me sit.',
+                    'You are heavy, you know that?',
+                ],
                 pose: 'sit',
                 crouch: true,
                 duration: 2,
                 effect: 'hearts',
                 again: {
                     prompt: 'EXTRA LOVE',
-                    caption: 'EXTRA LOVE. WORTH IT.',
-                    line: 'ALRIGHT. ENOUGH NOW.',
+                    caption: ['EXTRA LOVE. WORTH IT.', 'NOT MOVING. HE CAN CARRY ME.'],
+                    line: ['Arre, bas, bas.', 'Alright. Enough now. Enough.'],
                     pose: 'sit',
                     duration: 2.4,
                     effect: 'hearts',
@@ -116,10 +121,14 @@ export const CAST: Character[] = [
         beats: [
             {
                 prompt: 'CUDDLE',
-                ask: 'CUDDLE?',
-                theyStart: 'OI. COME HERE.',
-                caption: 'CUDDLE. YES.',
-                line: 'COME HERE THEN.',
+                ask: ['CUDDLE? CUDDLE?', 'CUDDLE. PLEASE.'],
+                theyStart: ['Who is this? Who is this little man?', 'Arre, come here. Come.'],
+                caption: ['CUDDLE. YES.', 'BEST PART OF THE DAY.'],
+                line: [
+                    'Come here. Come here. Yes. There.',
+                    'Look at your face. Look at it.',
+                    'My baby. My big baby.',
+                ],
                 pose: 'sit',
                 crouch: true,
                 duration: 2.6,
@@ -144,10 +153,15 @@ export const CAST: Character[] = [
         beats: [
             {
                 prompt: 'ASK TO PLAY',
-                ask: 'PLAY? PLAY? PLAY?',
-                theyStart: 'OI. COME HERE.',
-                caption: 'WRESTLE. YES.',
-                line: 'YOU ASKED FOR THIS.',
+                ask: ['PLAY? PLAY? PLAY?', 'BALL. BALL. BALL.'],
+                theyStart: ['Oi. Want to play?', 'Come here. Get this.'],
+                caption: ['WRESTLE. YES.', 'HE STARTED IT.'],
+                line: [
+                    'Go on then. Bet you do not get it.',
+                    'Ha. Again? Again.',
+                    'Shabash. Now give it back.',
+                    'Come on. Come on. Get it.',
+                ],
                 pose: 'sit',
                 duration: 2.4,
                 effect: 'sparkles',
@@ -169,18 +183,18 @@ export const CAST: Character[] = [
         beats: [
             {
                 prompt: 'CUDDLE',
-                ask: 'CUDDLE?',
-                theyStart: 'COME HERE, YOU.',
-                caption: 'CUDDLE. GOOD.',
-                line: 'ALRIGHT, ALRIGHT.',
+                ask: ['CUDDLE? CUDDLE?', 'A LITTLE CUDDLE?'],
+                theyStart: ['Come here. Come. Sit properly.', 'Arre, come. Come to me.'],
+                caption: ['CUDDLE. GOOD.', 'SHE PUT THE THING DOWN.'],
+                line: ['Look at him. Nothing on him.', 'Bas, bas. Sit.', 'Are you cold? You are cold.'],
                 pose: 'sit',
                 crouch: true,
                 duration: 2.4,
                 effect: 'hearts',
                 again: {
                     prompt: 'EXTRA LOVE',
-                    caption: 'EXTRA LOVE. OBVIOUSLY.',
-                    line: 'THAT IS ENOUGH NOW.',
+                    caption: ['EXTRA LOVE. OBVIOUSLY.', 'ONE MORE. SHE SAID ONE MORE.'],
+                    line: ['That is enough now. Enough.', 'Haan, haan. Now go and run.'],
                     pose: 'sit',
                     duration: 2.4,
                     effect: 'hearts',
@@ -188,10 +202,14 @@ export const CAST: Character[] = [
             },
             {
                 prompt: 'ASK FOR FOOD',
-                ask: 'FOOD? FOOD?',
-                theyStart: 'DINNER, OSCAR.',
-                caption: 'IT WAS FOOD.',
-                line: 'SIT. WAIT. FINE.',
+                ask: ['FOOD? FOOD?', 'I SMELL SOMETHING.'],
+                theyStart: ['Sit. Sit properly.', 'Hungry? Come.'],
+                caption: ['IT WAS FOOD.', 'FOOD. FOR ME.'],
+                line: [
+                    'Are you hungry? Eat. Eat.',
+                    'Haan, finish it. All of it.',
+                    'There. Now go and drink some water.',
+                ],
                 pose: 'sniff',
                 crouch: true,
                 duration: 2.2,
@@ -215,9 +233,9 @@ export const CAST: Character[] = [
         beats: [
             {
                 prompt: 'FOLLOW HER',
-                ask: 'I AM HELPING',
-                caption: 'STILL HELPING.',
-                line: 'OUT OF MY WAY, YOU.',
+                ask: ['I AM HELPING.', 'WITH YOU. I AM WITH YOU.'],
+                caption: ['STILL HELPING.', 'I AM HELPING.'],
+                line: ['You again.', 'Under my feet all morning.', 'Out of the way. Arre.', 'Do you have nothing to do?'],
                 pose: 'walk',
                 duration: 2.6,
                 effect: 'hearts',
@@ -228,9 +246,9 @@ export const CAST: Character[] = [
                 // for him.
                 who: 'them',
                 prompt: 'ASK FOR FOOD',
-                theyStart: 'HERE. QUICKLY.',
-                caption: 'FOR ME. SPECIFICALLY.',
-                line: 'DON\'T TELL ANYONE.',
+                theyStart: ['Here. Quick.', 'Oi. Come here.'],
+                caption: ['FOR ME. SPECIFICALLY.', 'THAT WAS FOR ME.'],
+                line: ['Eat. Do not tell anyone.', 'Quickly. Before someone sees.', 'Bas. That is all. Go.'],
                 pose: 'sniff',
                 duration: 2.2,
                 effect: 'sparkles',
@@ -250,9 +268,14 @@ export const CAST: Character[] = [
         beats: [
             {
                 prompt: 'SAY HI',
-                ask: 'NANU. NANU. NANU.',
-                caption: 'NANU IS HERE. BEST DAY.',
-                line: 'GO AWAY, OSCAR.',
+                ask: ['NANU. NANU. NANU.', 'NANU. I AM HERE.'],
+                caption: ['NANU IS HERE. BEST DAY.', 'HE SAID MY NAME.'],
+                line: [
+                    'Arre. Move.',
+                    'Move. I said move.',
+                    'I am not getting up. You move.',
+                    'Haan, haan. Sit there then.',
+                ],
                 pose: 'sit',
                 duration: 2,
                 effect: 'hearts',

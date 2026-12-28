@@ -1594,17 +1594,22 @@ var Oscar = (() => {
       beats: [
         {
           prompt: "LEAN ON HIM",
-          ask: "LEAN. LEAN.",
-          caption: "LEANED. EXCELLENT.",
-          line: "STEADY ON, OSCAR.",
+          ask: ["LEAN? LEAN?", "LEAN. JUST LEAN.", "I AM LEANING."],
+          caption: ["LEANED. EXCELLENT.", "HE IS WARM. I AM LEANING.", "STILL LEANING."],
+          line: [
+            "Oi. Oi. Look at him. He knows.",
+            "Arre, chalo. Sit. Sit.",
+            "Shabash. Now let me sit.",
+            "You are heavy, you know that?"
+          ],
           pose: "sit",
           crouch: true,
           duration: 2,
           effect: "hearts",
           again: {
             prompt: "EXTRA LOVE",
-            caption: "EXTRA LOVE. WORTH IT.",
-            line: "ALRIGHT. ENOUGH NOW.",
+            caption: ["EXTRA LOVE. WORTH IT.", "NOT MOVING. HE CAN CARRY ME."],
+            line: ["Arre, bas, bas.", "Alright. Enough now. Enough."],
             pose: "sit",
             duration: 2.4,
             effect: "hearts"
@@ -1630,10 +1635,14 @@ var Oscar = (() => {
       beats: [
         {
           prompt: "CUDDLE",
-          ask: "CUDDLE?",
-          theyStart: "OI. COME HERE.",
-          caption: "CUDDLE. YES.",
-          line: "COME HERE THEN.",
+          ask: ["CUDDLE? CUDDLE?", "CUDDLE. PLEASE."],
+          theyStart: ["Who is this? Who is this little man?", "Arre, come here. Come."],
+          caption: ["CUDDLE. YES.", "BEST PART OF THE DAY."],
+          line: [
+            "Come here. Come here. Yes. There.",
+            "Look at your face. Look at it.",
+            "My baby. My big baby."
+          ],
           pose: "sit",
           crouch: true,
           duration: 2.6,
@@ -1663,10 +1672,15 @@ var Oscar = (() => {
       beats: [
         {
           prompt: "ASK TO PLAY",
-          ask: "PLAY? PLAY? PLAY?",
-          theyStart: "OI. COME HERE.",
-          caption: "WRESTLE. YES.",
-          line: "YOU ASKED FOR THIS.",
+          ask: ["PLAY? PLAY? PLAY?", "BALL. BALL. BALL."],
+          theyStart: ["Oi. Want to play?", "Come here. Get this."],
+          caption: ["WRESTLE. YES.", "HE STARTED IT."],
+          line: [
+            "Go on then. Bet you do not get it.",
+            "Ha. Again? Again.",
+            "Shabash. Now give it back.",
+            "Come on. Come on. Get it."
+          ],
           pose: "sit",
           duration: 2.4,
           effect: "sparkles"
@@ -1693,18 +1707,18 @@ var Oscar = (() => {
       beats: [
         {
           prompt: "CUDDLE",
-          ask: "CUDDLE?",
-          theyStart: "COME HERE, YOU.",
-          caption: "CUDDLE. GOOD.",
-          line: "ALRIGHT, ALRIGHT.",
+          ask: ["CUDDLE? CUDDLE?", "A LITTLE CUDDLE?"],
+          theyStart: ["Come here. Come. Sit properly.", "Arre, come. Come to me."],
+          caption: ["CUDDLE. GOOD.", "SHE PUT THE THING DOWN."],
+          line: ["Look at him. Nothing on him.", "Bas, bas. Sit.", "Are you cold? You are cold."],
           pose: "sit",
           crouch: true,
           duration: 2.4,
           effect: "hearts",
           again: {
             prompt: "EXTRA LOVE",
-            caption: "EXTRA LOVE. OBVIOUSLY.",
-            line: "THAT IS ENOUGH NOW.",
+            caption: ["EXTRA LOVE. OBVIOUSLY.", "ONE MORE. SHE SAID ONE MORE."],
+            line: ["That is enough now. Enough.", "Haan, haan. Now go and run."],
             pose: "sit",
             duration: 2.4,
             effect: "hearts"
@@ -1712,10 +1726,14 @@ var Oscar = (() => {
         },
         {
           prompt: "ASK FOR FOOD",
-          ask: "FOOD? FOOD?",
-          theyStart: "DINNER, OSCAR.",
-          caption: "IT WAS FOOD.",
-          line: "SIT. WAIT. FINE.",
+          ask: ["FOOD? FOOD?", "I SMELL SOMETHING."],
+          theyStart: ["Sit. Sit properly.", "Hungry? Come."],
+          caption: ["IT WAS FOOD.", "FOOD. FOR ME."],
+          line: [
+            "Are you hungry? Eat. Eat.",
+            "Haan, finish it. All of it.",
+            "There. Now go and drink some water."
+          ],
           pose: "sniff",
           crouch: true,
           duration: 2.2,
@@ -1744,9 +1762,9 @@ var Oscar = (() => {
       beats: [
         {
           prompt: "FOLLOW HER",
-          ask: "I AM HELPING",
-          caption: "STILL HELPING.",
-          line: "OUT OF MY WAY, YOU.",
+          ask: ["I AM HELPING.", "WITH YOU. I AM WITH YOU."],
+          caption: ["STILL HELPING.", "I AM HELPING."],
+          line: ["You again.", "Under my feet all morning.", "Out of the way. Arre.", "Do you have nothing to do?"],
           pose: "walk",
           duration: 2.6,
           effect: "hearts",
@@ -1757,9 +1775,9 @@ var Oscar = (() => {
           // for him.
           who: "them",
           prompt: "ASK FOR FOOD",
-          theyStart: "HERE. QUICKLY.",
-          caption: "FOR ME. SPECIFICALLY.",
-          line: "DON'T TELL ANYONE.",
+          theyStart: ["Here. Quick.", "Oi. Come here."],
+          caption: ["FOR ME. SPECIFICALLY.", "THAT WAS FOR ME."],
+          line: ["Eat. Do not tell anyone.", "Quickly. Before someone sees.", "Bas. That is all. Go."],
           pose: "sniff",
           duration: 2.2,
           effect: "sparkles"
@@ -1785,9 +1803,14 @@ var Oscar = (() => {
       beats: [
         {
           prompt: "SAY HI",
-          ask: "NANU. NANU. NANU.",
-          caption: "NANU IS HERE. BEST DAY.",
-          line: "GO AWAY, OSCAR.",
+          ask: ["NANU. NANU. NANU.", "NANU. I AM HERE."],
+          caption: ["NANU IS HERE. BEST DAY.", "HE SAID MY NAME."],
+          line: [
+            "Arre. Move.",
+            "Move. I said move.",
+            "I am not getting up. You move.",
+            "Haan, haan. Sit there then."
+          ],
           pose: "sit",
           duration: 2,
           effect: "hearts"
@@ -1844,13 +1867,13 @@ var Oscar = (() => {
     },
     floaters: {
       something: "SOMETHING HERE",
-      allSix: "THAT IS ALL SIX.",
+      allSix: "SIX. ALL SIX.",
       nap: "ZZZ",
       drink: "SLURP",
       give: "GO ON THEN",
       splash: "SPLASH",
-      pillow: "PILLOW.",
-      pillow2: "I LIVE HERE NOW.",
+      pillow: "PILLOW. MINE.",
+      pillow2: "NOT MOVING. EVER.",
       pile: "SIX THINGS. ONE PILE."
     },
     ending: {
@@ -2044,6 +2067,10 @@ var Oscar = (() => {
       if (lineQueue.length >= 3) lineQueue.shift();
       lineQueue.push(f);
     }
+    function pick(v) {
+      if (!v) return void 0;
+      return Array.isArray(v) ? v[Math.floor(Math.random() * v.length)] : v;
+    }
     function say(text, x, y, color, life = 1.8, who = "OSCAR", think = true) {
       emit({ x, y, text, color, who, think });
     }
@@ -2136,23 +2163,27 @@ var Oscar = (() => {
         a.tx = a.x + beat.theyWalk.dx * TILE;
         a.ty = a.y + beat.theyWalk.dy * TILE;
       }
-      if (by === "them" && beat.theyStart) {
-        say(beat.theyStart, a.x, a.y - 40, P.paper, 1.1, a.def.name.toUpperCase(), false);
+      const theyStart = pick(beat.theyStart);
+      const ask = pick(beat.ask);
+      if (by === "them" && theyStart) {
+        say(theyStart, a.x, a.y - 40, P.paper, 1.1, a.def.name.toUpperCase(), false);
       }
-      if (by === "oscar" && beat.ask) {
-        say(beat.ask, oscar.x, oscar.y - 30, P.paper, 1, "OSCAR", false);
+      if (by === "oscar" && ask) {
+        say(ask, oscar.x, oscar.y - 30, P.paper, 1, "OSCAR", false);
       }
-      const delay = by === "oscar" && beat.ask ? 400 : 120;
+      const delay = by === "oscar" && ask ? 400 : 120;
       window.setTimeout(() => {
         if (mode !== "play") return;
         if (by === "oscar") startPose(beat.pose, beat.duration);
         oscar.happy = Math.max(oscar.happy, beat.duration);
         castEffect(beat.effect);
-        if (beat.line) say(beat.line, a.x, a.y - 40, P.paper, 1.2, a.def.name.toUpperCase(), false);
+        const line = pick(beat.line);
+        if (line) say(line, a.x, a.y - 40, P.paper, 1.2, a.def.name.toUpperCase(), false);
         const ox = oscar.x;
         const oy = oscar.y;
         window.setTimeout(() => {
-          if (mode === "play") say(beat.caption, ox, oy - 30, P.paper, 1.8, "OSCAR", true);
+          const caption = pick(beat.caption);
+          if (mode === "play" && caption) say(caption, ox, oy - 30, P.paper, 1.8, "OSCAR", true);
         }, 430);
       }, delay);
       if (first) {

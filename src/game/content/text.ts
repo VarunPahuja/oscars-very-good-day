@@ -46,13 +46,13 @@ export const TEXT = {
     },
     floaters: {
         something: 'SOMETHING HERE',
-        allSix: 'THAT IS ALL SIX.',
+        allSix: 'SIX. ALL SIX.',
         nap: 'ZZZ',
         drink: 'SLURP',
         give: 'GO ON THEN',
         splash: 'SPLASH',
-        pillow: 'PILLOW.',
-        pillow2: 'I LIVE HERE NOW.',
+        pillow: 'PILLOW. MINE.',
+        pillow2: 'NOT MOVING. EVER.',
         pile: 'SIX THINGS. ONE PILE.',
     },
     ending: {
