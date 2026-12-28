@@ -138,6 +138,10 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
     const CAPTION_TOP = 42;
     let flash = 0;
     let hintT = 0;
+    // The day: twelve real minutes, two game minutes a second, from eight in
+    // the morning. The same numbers as the 3D build, so the two agree.
+    const MINUTES_PER_SECOND = 2;
+    let dayMinutes = 8 * 60;
     // The keys hint is for the first minute only: once he has walked and used
     // the action once, it stops taking up a line over the art.
     let movedOnce = false;
@@ -209,6 +213,21 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         return Math.hypot(oscar.x - x, oscar.y - y) < r;
     }
 
+    /** Is this character in the house at this hour? */
+    function around(def: { hours?: [number, number] }): boolean {
+        if (!def.hours) return true;
+        const h = dayMinutes / 60;
+        return h >= def.hours[0] && h < def.hours[1];
+    }
+
+    function clockText(): string {
+        const m = Math.floor(dayMinutes) % 1440;
+        const h24 = Math.floor(m / 60);
+        const mm = m % 60;
+        const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+        return h12 + ':' + (mm < 10 ? '0' : '') + mm + (h24 < 12 ? ' AM' : ' PM');
+    }
+
     function currentPrompt(): Prompt | null {
         if (mode !== 'play' || oscar.poseT > 0) return null;
         // Six things.
@@ -231,6 +250,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         if (near(world.bedSpot.x, world.bedSpot.y, 26)) return { label: TEXT.prompts.nap, kind: 'nap' };
         if (near(world.bowlSpot.x, world.bowlSpot.y, 22)) return { label: TEXT.prompts.drink, kind: 'drink' };
         for (const a of actors) {
+            if (!around(a.def)) continue;
             if (a.def.playsBall && oscar.carry && a.busy <= 0 && near(a.x, a.y, 30)) {
                 return { label: TEXT.prompts.give, kind: 'throw:' + a.def.id };
             }
@@ -618,6 +638,8 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
 
         // Play.
         if (fade > 0) fade = Math.max(0, fade - dt * 2.2);
+        // The clock never ends the day on him: at midnight it turns over.
+        dayMinutes = (dayMinutes + dt * MINUTES_PER_SECOND) % 1440;
         if (mapOpen) {
             updateParticles(dt);
             return;
@@ -897,6 +919,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         }
 
         for (const a of actors) {
+            if (!around(a.def)) continue;
             list.push({
                 y: a.y,
                 draw: () => {
@@ -968,6 +991,27 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         if (flash > 0) {
             ctx.fillStyle = 'rgba(255,252,240,' + Math.min(0.85, flash * 2).toFixed(2) + ')';
             ctx.fillRect(0, 0, wvw, wvh);
+        }
+
+        // The light, as a tint over the world. The 2D build has no sun, so the
+        // hour is a colour: warm at the ends of the day, neutral at noon, blue
+        // at night but never dark enough to lose him.
+        {
+            const hour = dayMinutes / 60;
+            let tint = '';
+            let alpha = 0;
+            if (hour < 7) { tint = '#3d4a72'; alpha = 0.34; }
+            else if (hour < 9) { tint = '#ffcf9a'; alpha = 0.26 * (1 - (hour - 7) / 2) + 0.1; }
+            else if (hour < 16) { tint = '#fff2d0'; alpha = 0.06; }
+            else if (hour < 19) { tint = '#ffb877'; alpha = 0.1 + (hour - 16) / 3 * 0.2; }
+            else if (hour < 20.5) { tint = '#c98a6a'; alpha = 0.26; }
+            else { tint = '#3d4a72'; alpha = 0.34; }
+            ctx.globalCompositeOperation = 'multiply';
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = tint;
+            ctx.fillRect(0, 0, wvw, wvh);
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = 'source-over';
         }
 
         // A soft vignette so the edges sit back and the eye stays on him.
@@ -1083,6 +1127,17 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         ctx.fillStyle = P.wallShade;
         ctx.fillRect(mapButton.x + 5, mapButton.y + 3, 1, 10);
         ctx.fillRect(mapButton.x + 12, mapButton.y + 3, 1, 10);
+
+        // The clock, tucked under the map button: small, quiet, out of the way.
+        {
+            const label = clockText();
+            const cw2 = textWidth(label, 1);
+            const cx2 = viewW - cw2 - 7;
+            const cy2 = 26;
+            ctx.fillStyle = 'rgba(47,38,32,0.5)';
+            ctx.fillRect(cx2 - 3, cy2 - 1, cw2 + 6, 11);
+            drawText(ctx, label, cx2, cy2 + 1, P.paper, 1, 'rgba(24,17,12,0.5)');
+        }
 
         const p = currentPrompt();
         if (p) {
@@ -1670,9 +1725,12 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             prompt: currentPrompt() ? currentPrompt()?.label : null,
             golden,
             view: { w: wvw, h: wvh, scale, uiDiv, uiW: viewW, uiH: viewH },
+            clock: clockText(),
+            dayMinutes,
         }),
         solidAt: (tx: number, ty: number) => isSolid(world, tx * TILE + TILE / 2, ty * TILE + TILE / 2),
         rooms: () => world.rooms.map((r) => ({ id: r.id, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 })),
+        setClock: (m: number) => { dayMinutes = m; },
         teleport: (x: number, y: number) => {
             oscar.x = x;
             oscar.y = y;

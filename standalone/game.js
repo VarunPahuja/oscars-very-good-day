@@ -1747,6 +1747,7 @@ var Oscar = (() => {
       // them means it or minds it.
       id: "mausi",
       name: "Mausi",
+      hours: [10, 17],
       at: { x: 22.6, y: 19.4 },
       look: {
         shirt: "#8a5a6b",
@@ -1962,6 +1963,8 @@ var Oscar = (() => {
     const CAPTION_TOP = 42;
     let flash = 0;
     let hintT = 0;
+    const MINUTES_PER_SECOND = 2;
+    let dayMinutes = 8 * 60;
     let movedOnce = false;
     let actedOnce = false;
     let endT = 0;
@@ -2014,6 +2017,18 @@ var Oscar = (() => {
     function near(x, y, r) {
       return Math.hypot(oscar.x - x, oscar.y - y) < r;
     }
+    function around(def) {
+      if (!def.hours) return true;
+      const h = dayMinutes / 60;
+      return h >= def.hours[0] && h < def.hours[1];
+    }
+    function clockText() {
+      const m = Math.floor(dayMinutes) % 1440;
+      const h24 = Math.floor(m / 60);
+      const mm = m % 60;
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      return h12 + ":" + (mm < 10 ? "0" : "") + mm + (h24 < 12 ? " AM" : " PM");
+    }
     function currentPrompt() {
       if (mode !== "play" || oscar.poseT > 0) return null;
       for (let i = 0; i < world.spots.length; i++) {
@@ -2033,6 +2048,7 @@ var Oscar = (() => {
       if (near(world.bedSpot.x, world.bedSpot.y, 26)) return { label: TEXT.prompts.nap, kind: "nap" };
       if (near(world.bowlSpot.x, world.bowlSpot.y, 22)) return { label: TEXT.prompts.drink, kind: "drink" };
       for (const a of actors) {
+        if (!around(a.def)) continue;
         if (a.def.playsBall && oscar.carry && a.busy <= 0 && near(a.x, a.y, 30)) {
           return { label: TEXT.prompts.give, kind: "throw:" + a.def.id };
         }
@@ -2393,6 +2409,7 @@ var Oscar = (() => {
         return;
       }
       if (fade > 0) fade = Math.max(0, fade - dt * 2.2);
+      dayMinutes = (dayMinutes + dt * MINUTES_PER_SECOND) % 1440;
       if (mapOpen) {
         updateParticles(dt);
         return;
@@ -2649,6 +2666,7 @@ var Oscar = (() => {
         });
       }
       for (const a of actors) {
+        if (!around(a.def)) continue;
         list.push({
           y: a.y,
           draw: () => {
@@ -2708,6 +2726,36 @@ var Oscar = (() => {
       if (flash > 0) {
         ctx.fillStyle = "rgba(255,252,240," + Math.min(0.85, flash * 2).toFixed(2) + ")";
         ctx.fillRect(0, 0, wvw, wvh);
+      }
+      {
+        const hour = dayMinutes / 60;
+        let tint = "";
+        let alpha = 0;
+        if (hour < 7) {
+          tint = "#3d4a72";
+          alpha = 0.34;
+        } else if (hour < 9) {
+          tint = "#ffcf9a";
+          alpha = 0.26 * (1 - (hour - 7) / 2) + 0.1;
+        } else if (hour < 16) {
+          tint = "#fff2d0";
+          alpha = 0.06;
+        } else if (hour < 19) {
+          tint = "#ffb877";
+          alpha = 0.1 + (hour - 16) / 3 * 0.2;
+        } else if (hour < 20.5) {
+          tint = "#c98a6a";
+          alpha = 0.26;
+        } else {
+          tint = "#3d4a72";
+          alpha = 0.34;
+        }
+        ctx.globalCompositeOperation = "multiply";
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = tint;
+        ctx.fillRect(0, 0, wvw, wvh);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "source-over";
       }
       if (mode === "play" || mode === "ending") {
         const vig = ctx.createRadialGradient(
@@ -2802,6 +2850,15 @@ var Oscar = (() => {
       ctx.fillStyle = P.wallShade;
       ctx.fillRect(mapButton.x + 5, mapButton.y + 3, 1, 10);
       ctx.fillRect(mapButton.x + 12, mapButton.y + 3, 1, 10);
+      {
+        const label = clockText();
+        const cw2 = textWidth(label, 1);
+        const cx2 = viewW - cw2 - 7;
+        const cy2 = 26;
+        ctx.fillStyle = "rgba(47,38,32,0.5)";
+        ctx.fillRect(cx2 - 3, cy2 - 1, cw2 + 6, 11);
+        drawText(ctx, label, cx2, cy2 + 1, P.paper, 1, "rgba(24,17,12,0.5)");
+      }
       const p = currentPrompt();
       if (p) {
         const label = p.label;
@@ -3299,10 +3356,15 @@ var Oscar = (() => {
         found: foundCount(),
         prompt: currentPrompt() ? currentPrompt()?.label : null,
         golden,
-        view: { w: wvw, h: wvh, scale, uiDiv, uiW: viewW, uiH: viewH }
+        view: { w: wvw, h: wvh, scale, uiDiv, uiW: viewW, uiH: viewH },
+        clock: clockText(),
+        dayMinutes
       }),
       solidAt: (tx, ty) => isSolid(world, tx * TILE + TILE / 2, ty * TILE + TILE / 2),
       rooms: () => world.rooms.map((r) => ({ id: r.id, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 })),
+      setClock: (m) => {
+        dayMinutes = m;
+      },
       teleport: (x, y) => {
         oscar.x = x;
         oscar.y = y;
