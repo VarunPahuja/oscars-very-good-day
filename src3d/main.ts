@@ -13,14 +13,16 @@ import {
 import { TEXT } from '../src/game/content/text';
 import { ITEM_IDS } from '../src/game/content/items';
 import {
-    hudLayout, measureList, drawChecklist, drawClock, drawMapButton, drawPlate, drawEndCard, type HudState,
+    hudLayout, measureList, drawChecklist, drawClock, drawMapButton, drawPlate, drawEndCard,
+    drawPrompt, type HudState,
 } from '../src/shared/hud';
 import { P } from '../src/game/palette';
 import { drawText, textWidth } from '../src/game/font';
 import { buildProps, oneProp } from './props';
 import { DIG_SPOTS } from '../src/game/content/layout';
 import { buildHuman, buildChair, Look } from './people';
-import { CAST } from '../src/game/content/people';
+import { CAST, type Character } from '../src/game/content/people';
+import { beginBeat, castPrompt, finishBeat, newBeatState, tickBeat, type BeatEvent, type BeatState } from '../src/shared/beats';
 
 /**
  * Mount the three-dimensional build into a host element. The shell owns the
@@ -657,7 +659,8 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         x: number;
         z: number;
         group: THREE.Group;
-        lines: string[];
+        def: Character;
+        beats: BeatState;
         shirt: string;
         hours?: [number, number];
     }
@@ -667,14 +670,9 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         g.position.set(wx(c.at.x), 0, wz(c.at.y));
         g.rotation.y = Math.PI;
         scene.add(g);
-        const lines: string[] = [];
-        for (const b of c.beats) {
-            const l = (b as { line?: string | string[] }).line;
-            if (Array.isArray(l)) lines.push(...l);
-            else if (l) lines.push(l);
-        }
         return {
-            id: c.id, name: c.name, x: wx(c.at.x), z: wz(c.at.y), group: g, lines,
+            id: c.id, name: c.name, x: wx(c.at.x), z: wz(c.at.y), group: g,
+            def: c, beats: newBeatState(),
             shirt: c.look.shirt,
             hours: (c as { hours?: [number, number] }).hours,
         };
@@ -752,6 +750,13 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
                 return;
             }
         }
+        const best = nearestPerson();
+        if (best && castPrompt(best.def, best.beats)) {
+            runBeat(best, 'oscar');
+        }
+    }
+
+    function nearestPerson(): FamilyMember | null {
         let best: FamilyMember | null = null;
         let bestD = 3.2;
         for (const m of family) {
@@ -759,8 +764,61 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             const d = Math.hypot(m.x - player.x, m.z - player.z);
             if (d < bestD) { bestD = d; best = m; }
         }
-        if (best && best.lines.length > 0) {
-            say(best.name, best.lines[Math.floor(Math.random() * best.lines.length)]);
+        return best;
+    }
+
+    /** What pressing the paw would do right now, for the HUD to show. */
+    function currentPrompt(): string | null {
+        const m = nearestPerson();
+        return m ? castPrompt(m.def, m.beats) : null;
+    }
+
+    /**
+     * Run one of their beats. The runner hands back every line and every action
+     * with the time it happens at; all this has to do is say them.
+     */
+    function runBeat(m: FamilyMember, by: 'oscar' | 'them', first = true): void {
+        const { events }: { events: BeatEvent[] } = beginBeat(m.def, m.beats, by, first);
+        for (const ev of events) {
+            window.setTimeout(() => {
+                switch (ev.kind) {
+                    case 'they-say':
+                    case 'their-line':
+                        say(ev.who, ev.text);
+                        break;
+                    case 'oscar-ask':
+                    case 'oscar-caption':
+                        say('OSCAR', ev.text);
+                        break;
+                    case 'effect':
+                        puff(ev.effect);
+                        break;
+                    case 'finish':
+                        finishBeat(m.def, m.beats, ev.beat);
+                        break;
+                    default:
+                        break;
+                }
+            }, ev.at);
+        }
+    }
+
+    /** A little something in the air, so a pat is not just words. */
+    const puffs: { mesh: THREE.Mesh; vy: number; life: number }[] = [];
+    function puff(kind: string): void {
+        const colour = kind === 'hearts' ? '#e78f8f' : kind === 'droplets' ? '#8ecad6' : '#ffe9a8';
+        for (let i = 0; i < 5; i++) {
+            const m = new THREE.Mesh(
+                new THREE.BoxGeometry(0.1, 0.1, 0.1),
+                new THREE.MeshBasicMaterial({ color: colour, transparent: true }),
+            );
+            m.position.set(
+                player.x + (Math.random() - 0.5) * 0.5,
+                1.0 + Math.random() * 0.2,
+                player.z + (Math.random() - 0.5) * 0.5,
+            );
+            scene.add(m);
+            puffs.push({ mesh: m, vy: 0.5 + Math.random() * 0.4, life: 0.9 });
         }
     }
 
@@ -1275,6 +1333,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             found: Object.fromEntries(spots.map((sp) => [sp.item, sp.found])),
             clock: clockText(),
             goal: null,
+            prompt: currentPrompt(),
             plate: plate
                 ? { who: plate.who, text: plate.text, think: false, alpha: Math.min(1, plate.life / 0.35) }
                 : null,
@@ -1286,7 +1345,11 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         drawClock(hctx, internalW, at, state, u);
         mapButton = drawMapButton(hctx, at, u);
         if (state.end) drawEndCard(hctx, internalW, internalH, state.end, u);
-        if (state.plate) drawPlate(hctx, internalW, internalH - 5 * u, state.plate, u);
+        let plateH = 0;
+        if (state.plate) plateH = drawPlate(hctx, internalW, internalH - 5 * u, state.plate, u);
+        if (state.prompt) {
+            drawPrompt(hctx, internalW, internalH - 8 * u - plateH - 13 * u, state.prompt, u);
+        }
     }
 
     /* --------------------------------------------------------------------- loop */
@@ -1359,7 +1422,22 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         // the morning comes round again, and the ending is still the pile on the bed.
         dayMinutes = (dayMinutes + dt * MINUTES_PER_SECOND) % 1440;
         updateLight();
-        for (const m of family) m.group.visible = present(m);
+        for (const m of family) {
+            m.group.visible = present(m);
+            tickBeat(m.beats, dt);
+        }
+        for (let i = puffs.length - 1; i >= 0; i--) {
+            const p = puffs[i];
+            p.life -= dt;
+            p.mesh.position.y += p.vy * dt;
+            (p.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, p.life);
+            if (p.life <= 0) {
+                scene.remove(p.mesh);
+                p.mesh.geometry.dispose();
+                (p.mesh.material as THREE.MeshBasicMaterial).dispose();
+                puffs.splice(i, 1);
+            }
+        }
         if (plate) {
             plate.life -= dt;
             if (plate.life <= 0) plate = null;

@@ -12,6 +12,7 @@ import { BUTTERFLIES, GARDEN, HOUSE, PATHS, POND, TREES } from './content/layout
 import { AGENDA } from './content/agenda';
 import { CALLER_ID, CAST, MEETING_SPOT, type Beat, type Character, type Effect } from './content/people';
 import { TEXT } from './content/text';
+import { beginBeat, castPrompt as sharedPrompt, finishBeat, type BeatEvent } from '../shared/beats';
 import { hudLayout, measureList, drawChecklist, drawGoal, drawClock, drawMapButton, type HudState } from '../shared/hud';
 
 type Mode = 'title' | 'play' | 'ending' | 'endcard';
@@ -344,47 +345,63 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         oscar.happy = 2;
     }
 
-    // What the prompt over Oscar should say for this character right now, or
-    // null when Oscar may not start anything with them.
-    // A beat can carry its own `who`; otherwise the character's applies.
-    function canStart(a: Actor, beat: Beat, by: 'oscar' | 'them'): boolean {
-        const who = beat.who || a.def.who;
-        return who === 'both' || who === by;
-    }
-
-    // The next beat in the rotation that this side is allowed to start.
-    function pickBeat(a: Actor, by: 'oscar' | 'them'): Beat | null {
-        const beats = a.def.beats;
-        for (let i = 0; i < beats.length; i++) {
-            const b = beats[(a.beatIndex + i) % beats.length];
-            if (canStart(a, b, by)) return b;
-        }
-        return null;
-    }
-
+    // The prompt over Oscar, from the shared beat rules.
     function castPrompt(a: Actor): string | null {
-        if (a.busy > 0) return null;
-        if (a.armed && a.armedAgain > 0 && a.armed.again) return a.armed.again.prompt;
-        const beat = pickBeat(a, 'oscar');
-        return beat ? beat.prompt : null;
+        return sharedPrompt(a.def, a);
     }
 
     // The player pressed the action key next to them.
     function startCast(a: Actor, by: 'oscar' | 'them'): void {
         if (a.busy > 0) return;
-        if (by === 'oscar' && a.armed && a.armedAgain > 0 && a.armed.again) {
-            const again = a.armed.again;
-            a.armed = null;
-            a.armedAgain = 0;
-            runStage(a, again, by, false);
-            a.beatIndex = (a.beatIndex + 1) % a.def.beats.length;
-            return;
+        const { beat, events } = beginBeat(a.def, a, by, true);
+        if (!beat) return;
+        if (beat.crouch) a.crouchT = beat.duration;
+        if (beat.theyWalk) {
+            a.tx = a.x + beat.theyWalk.dx * TILE;
+            a.ty = a.y + beat.theyWalk.dy * TILE;
         }
-        const next = pickBeat(a, by);
-        if (!next) return;
-        a.armed = null;
-        a.armedAgain = 0;
-        runStage(a, next, by, true);
+        const ox = oscar.x;
+        const oy = oscar.y;
+        for (const ev of events) {
+            window.setTimeout(() => {
+                if (mode !== 'play') return;
+                applyBeatEvent(a, ev, ox, oy, beat);
+            }, ev.at);
+        }
+    }
+
+    /** One thing a beat does, at the moment the runner says it happens. */
+    function applyBeatEvent(a: Actor, ev: BeatEvent, ox: number, oy: number, beat: Beat): void {
+        switch (ev.kind) {
+            case 'they-say':
+                say(ev.text, a.x, a.y - 40, P.paper, 1.1, ev.who, false);
+                break;
+            case 'oscar-ask':
+                say(ev.text, oscar.x, oscar.y - 30, P.paper, 1, 'OSCAR', false);
+                break;
+            case 'their-line':
+                say(ev.text, a.x, a.y - 40, P.paper, 1.2, ev.who, false);
+                break;
+            case 'oscar-caption':
+                say(ev.text, ox, oy - 30, P.paper, 1.8, 'OSCAR', true);
+                break;
+            case 'oscar-pose':
+                startPose(ev.pose, ev.duration);
+                oscar.happy = Math.max(oscar.happy, ev.duration);
+                break;
+            case 'effect':
+                castEffect(ev.effect);
+                break;
+            case 'finish':
+                finishBeat(a.def, a, ev.beat);
+                if (beat.theyWalk) {
+                    a.tx = a.def.at.x * TILE;
+                    a.ty = a.def.at.y * TILE;
+                }
+                break;
+            default:
+                break;
+        }
     }
 
     function castEffect(kind: Effect | undefined): void {
@@ -403,58 +420,6 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             addParticles(oscar.x, oscar.y - 14, 6, [P.paper, P.sparkle2], 10, 12, -3);
         } else if (kind === 'droplets') {
             addParticles(oscar.x, oscar.y - 12, 12, [P.waterShallow, P.waterFoam], 18, 14, 30);
-        }
-    }
-
-    // One stage of a beat. `first` is false for the second stage, which does not
-    // re-arm anything.
-    function runStage(a: Actor, beat: Beat, by: 'oscar' | 'them', first: boolean): void {
-        a.busy = beat.duration;
-        a.crouchT = beat.crouch ? beat.duration : 0;
-        if (beat.theyWalk) {
-            a.tx = a.x + beat.theyWalk.dx * TILE;
-            a.ty = a.y + beat.theyWalk.dy * TILE;
-        }
-        const theyStart = pick(beat.theyStart);
-        const ask = pick(beat.ask);
-        if (by === 'them' && theyStart) {
-            say(theyStart, a.x, a.y - 40, P.paper, 1.1, a.def.name.toUpperCase(), false);
-        }
-        if (by === 'oscar' && ask) {
-            say(ask, oscar.x, oscar.y - 30, P.paper, 1, 'OSCAR', false);
-        }
-        const delay = by === 'oscar' && ask ? 400 : 120;
-        window.setTimeout(() => {
-            if (mode !== 'play') return;
-            // When they start it themselves Oscar keeps his feet: the player
-            // never loses control of him to a character's own initiative.
-            if (by === 'oscar') startPose(beat.pose, beat.duration);
-            oscar.happy = Math.max(oscar.happy, beat.duration);
-            castEffect(beat.effect);
-            const line = pick(beat.line);
-            if (line) say(line, a.x, a.y - 40, P.paper, 1.2, a.def.name.toUpperCase(), false);
-            const ox = oscar.x;
-            const oy = oscar.y;
-            window.setTimeout(() => {
-                const caption = pick(beat.caption);
-                if (mode === 'play' && caption) say(caption, ox, oy - 30, P.paper, 1.8, 'OSCAR', true);
-            }, 430);
-        }, delay);
-        if (first) {
-            window.setTimeout(() => {
-                if (mode !== 'play') return;
-                const at = a.def.beats.indexOf(beat);
-                if (at >= 0) a.beatIndex = (at + 1) % a.def.beats.length;
-                if (beat.again) {
-                    a.armed = beat;
-                    a.armedAgain = 7;
-                }
-                // Back to where they belong once the beat is over.
-                if (beat.theyWalk) {
-                    a.tx = a.def.at.x * TILE;
-                    a.ty = a.def.at.y * TILE;
-                }
-            }, Math.round(beat.duration * 1000) + 500);
         }
     }
 

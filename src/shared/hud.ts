@@ -34,6 +34,8 @@ export interface HudState {
     plate?: PlateLine | null;
     /** The ending, if the day is done. */
     end?: { headline: string; sub: string } | null;
+    /** What pressing the paw would do right now. */
+    prompt?: string | null;
 }
 
 export interface HudLayout {
@@ -78,7 +80,9 @@ export function hudLayout(w: number, u: number, list: { w: number; h: number }):
     const clock = narrow
         ? { x: 6 * u, y: slots.y + slots.h + 3 * u }
         : { x: 0, y: map.y + map.h + 4 * u };
-    const goalY = narrow ? clock.y + 12 * u : slots.y + slots.h + 3 * u;
+    // The goal line gets its own air under the panel; on a phone the panel
+    // already says the same thing, so it is left off there entirely.
+    const goalY = narrow ? clock.y + 12 * u : slots.y + slots.h + 8 * u;
     return { slots, clock, map, goalY, narrow };
 }
 
@@ -166,7 +170,7 @@ export function drawChecklist(
 export function drawGoal(
     ctx: CanvasRenderingContext2D, w: number, at: HudLayout, state: HudState, u: number,
 ): void {
-    if (!state.goal) return;
+    if (!state.goal || at.narrow) return;
     const text = state.goal.text.toUpperCase();
     const tw = textWidth(text, 1) * u;
     const gw = Math.min(w - 12 * u, tw + 8 * u);
@@ -252,6 +256,24 @@ export function drawPlate(
     });
     ctx.globalAlpha = 1;
     return boxH;
+}
+
+/** The prompt: what pressing the paw does here, just above the plate. */
+export function drawPrompt(
+    ctx: CanvasRenderingContext2D, w: number, y: number, text: string, u: number,
+): void {
+    const tw = textWidth(text, 1) * u;
+    const pw = tw + 10 * u;
+    const x = Math.round((w - pw) / 2);
+    ctx.fillStyle = 'rgba(24,17,12,0.8)';
+    ctx.fillRect(x - u, y - u, pw + 2 * u, 13 * u);
+    ctx.fillStyle = P.paper;
+    ctx.fillRect(x, y, pw, 11 * u);
+    ctx.save();
+    ctx.translate(x + 5 * u, y + 2 * u);
+    ctx.scale(u, u);
+    drawText(ctx, text, 0, 0, P.ink, 1);
+    ctx.restore();
 }
 
 /** The end card: a band across the middle, the headline and one line under it. */
