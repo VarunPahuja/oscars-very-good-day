@@ -31333,7 +31333,7 @@ void main() {
         const tx = Math.max(-MAP_W / 2 + 1, Math.min(MAP_W / 2 - 1, hit.x));
         const tz = Math.max(-MAP_H / 2 + 1, Math.min(MAP_H / 2 - 1, hit.z));
         walkTo = { x: tx, z: tz };
-        marker.position.set(tx, 0.03, tz);
+        marker.position.set(tx, 0.08, tz);
         marker.visible = true;
       }
     };
@@ -31355,8 +31355,8 @@ void main() {
     canvas.addEventListener("pointercancel", onPointerUp);
     canvas.addEventListener("pointermove", onPointerMove);
     const marker = new Mesh(
-      new RingGeometry(0.18, 0.26, 20),
-      new MeshBasicMaterial({ color: c(feather), transparent: true, opacity: 0.85, side: DoubleSide })
+      new RingGeometry(0.34, 0.5, 24),
+      new MeshBasicMaterial({ color: c(feather), transparent: true, opacity: 0.95, side: DoubleSide, depthWrite: false })
     );
     marker.rotation.x = -Math.PI / 2;
     marker.visible = false;
@@ -31853,6 +31853,8 @@ void main() {
           playerTile: tile(player.x, player.z),
           playerInHouse: inHouse(player.x, player.z),
           room: camRoom ? camRoom.id : null,
+          walkTo: walkTo ? [Math.round(walkTo.x * 100) / 100, Math.round(walkTo.z * 100) / 100] : null,
+          marker: marker.visible,
           house: [HOUSE.x0, HOUSE.y0, HOUSE.x1, HOUSE.y1]
         };
       },

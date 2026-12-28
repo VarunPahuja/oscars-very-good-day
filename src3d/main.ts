@@ -993,7 +993,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             const tx = Math.max(-MAP_W / 2 + 1, Math.min(MAP_W / 2 - 1, hit.x));
             const tz = Math.max(-MAP_H / 2 + 1, Math.min(MAP_H / 2 - 1, hit.z));
             walkTo = { x: tx, z: tz };
-            marker.position.set(tx, 0.03, tz);
+            marker.position.set(tx, 0.08, tz);
             marker.visible = true;
         }
     };
@@ -1019,8 +1019,8 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
 
     /** A ring on the ground where a click asked him to go. */
     const marker = new THREE.Mesh(
-        new THREE.RingGeometry(0.18, 0.26, 20),
-        new THREE.MeshBasicMaterial({ color: c(feather), transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+        new THREE.RingGeometry(0.34, 0.5, 24),
+        new THREE.MeshBasicMaterial({ color: c(feather), transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }),
     );
     marker.rotation.x = -Math.PI / 2;
     marker.visible = false;
@@ -1615,6 +1615,8 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
                 playerTile: tile(player.x, player.z),
                 playerInHouse: inHouse(player.x, player.z),
                 room: camRoom ? camRoom.id : null,
+                walkTo: walkTo ? [Math.round(walkTo.x * 100) / 100, Math.round(walkTo.z * 100) / 100] : null,
+                marker: marker.visible,
                 house: [HOUSE.x0, HOUSE.y0, HOUSE.x1, HOUSE.y1],
             };
         },
