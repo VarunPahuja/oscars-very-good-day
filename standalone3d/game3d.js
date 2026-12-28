@@ -28696,6 +28696,7 @@ void main() {
   var WORLD_W = MAP_W * TILE;
   var WORLD_H = MAP_H * TILE;
   var HOUSE = { x0: 6, y0: 4, x1: 29, y1: 24, door: [[17, 24], [18, 24]] };
+  var GARDEN = { x0: 36, y0: 6, x1: 52, y1: 20, door: [[43, 20], [44, 20]] };
   var ROOMS = [
     { id: "entertainment", name: "ENTERTAINMENT ROOM", x0: 7, y0: 5, x1: 14, y1: 14, floor: "carpet", rug: "blue" },
     { id: "ani-varun", name: "ANI AND VARUN'S ROOM", x0: 14, y0: 5, x1: 21, y1: 14, floor: "wood", rug: "red" },
@@ -29042,11 +29043,82 @@ void main() {
     { kind: "bench", x: 152, y: 30.4 },
     { kind: "lamp", x: 132, y: 86 }
   ];
+  var DIG_SPOTS = [
+    { item: "sock", x: 12.4, y: 11.6 },
+    { item: "bone", x: 44, y: 10.5 },
+    { item: "stick", x: 130, y: 100 },
+    { item: "pinecone", x: 24, y: 108 },
+    { item: "toast", x: 24.6, y: 26.5 },
+    { item: "ball", x: 160, y: 34 }
+  ];
   var LANDMARKS = {
     bedSpot: { x: 16.4, y: 9.4 },
     bowlSpot: { x: 22.2, y: 19.4 },
     ballHome: { x: 58, y: 46 },
     houseDoor: { x: 17.5, y: 25.4 }
+  };
+
+  // src/game/content/text.ts
+  var TEXT = {
+    title: {
+      line1: "OSCAR'S",
+      line2: "VERY GOOD DAY",
+      startTouch: "TAP TO START",
+      startKey: "PRESS ANY KEY",
+      tagline: "A LITTLE WORLD FOR A GOOD BOY"
+    },
+    hint: {
+      keys: "ARROWS OR WASD TO WANDER  -  SPACE TO ACT  -  M FOR THE MAP",
+      keysShort: "WASD  -  SPACE  -  M FOR MAP",
+      touch: "PAW"
+    },
+    /** The day's job, said once at the start and kept in the corner. */
+    goal: {
+      title: "TODAY",
+      line: "SIX THINGS. ONE PILE. LIE DOWN.",
+      lineShort: "SIX THINGS. ONE PILE.",
+      progress: "OF SIX",
+      ready: "THE PILE IS READY",
+      atBed: "PILE ON THE BED"
+    },
+    map: {
+      title: "THE NEIGHBOURHOOD",
+      close: "CLOSE",
+      key: "M",
+      here: "YOU ARE HERE",
+      found: "FOUND",
+      missing: "STILL OUT THERE"
+    },
+    prompts: {
+      home: "HEAD IN",
+      sniff: "SNIFF",
+      dig: "DIG",
+      nap: "NAP",
+      drink: "DRINK",
+      give: "GIVE BALL",
+      pick: "PICK UP",
+      pat: "GET PATTED",
+      paddle: "PADDLE",
+      pillow: "PILLOW",
+      pile: "PILE UP"
+    },
+    floaters: {
+      something: "SOMETHING HERE",
+      allSix: "SIX. ALL SIX.",
+      nap: "ZZZ",
+      drink: "SLURP",
+      give: "GO ON THEN",
+      splash: "SPLASH",
+      pillow: "PILLOW. MINE.",
+      pillow2: "NOT MOVING. EVER.",
+      pile: "SIX THINGS. ONE PILE."
+    },
+    ending: {
+      headline: "THAT WAS A GOOD DAY",
+      line: "SIX LITTLE THINGS. ONE PILE. ONE GOOD BOY.",
+      again: "WANDER AGAIN",
+      pillows: "PILLOWS FLOOFED"
+    }
   };
 
   // src/game/palette.ts
@@ -29502,7 +29574,7 @@ void main() {
       // Him. Physical stuff only: rough play and wrestling, no cuddles. He
       // starts it, or Oscar asks him to play.
       id: "human",
-      name: "Human",
+      name: "Varun",
       at: { x: 16.6, y: 19.4 },
       look: {
         shirt: "#7b8794",
@@ -29674,6 +29746,7 @@ void main() {
   var MINUTES_PER_SECOND = 1440 / DAY_SECONDS;
   var DAY_START = 8 * 60;
   var c = (hex) => new Color(hex);
+  var TOUCH2 = "ontouchstart" in window || (navigator.maxTouchPoints || 0) > 0;
   var canvas = document.getElementById("view");
   var renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
   renderer.setPixelRatio(1);
@@ -30236,6 +30309,7 @@ void main() {
       z: wz(c2.at.y),
       group: g,
       lines,
+      shirt: c2.look.shirt,
       hours: c2.hours
     };
   });
@@ -30244,7 +30318,30 @@ void main() {
     const h = dayMinutes / 60;
     return h >= m.hours[0] && h < m.hours[1];
   }
+  var spots = DIG_SPOTS.map((d) => {
+    const mound = new Mesh(new BoxGeometry(0.6, 0.12, 0.6), mat2(P.soil2));
+    mound.position.set(wx(d.x), 0.06, wz(d.y));
+    mound.receiveShadow = true;
+    scene.add(mound);
+    return { item: d.item, x: wx(d.x), z: wz(d.y), mound, found: false };
+  });
+  function foundCount() {
+    return spots.filter((s) => s.found).length;
+  }
+  var ended = false;
+  var bedX = wx(16.4);
+  var bedZ = wz(9.4);
+  function makePile() {
+    const colours = ["#f2d29a", "#d8d2c4", "#a9855c", "#8a6a4a", "#e0b46a", "#c96a5c"];
+    spots.forEach((sp, i) => {
+      const bit = new Mesh(new BoxGeometry(0.26, 0.26, 0.26), mat2(colours[i % colours.length]));
+      bit.position.set(bedX + (i % 3 - 1) * 0.3, 0.95 + Math.floor(i / 3) * 0.26, bedZ + 0.1);
+      bit.castShadow = true;
+      scene.add(bit);
+    });
+  }
   var plate = null;
+  var mapOpen = false;
   function dwellFor(text) {
     return Math.max(1.2, Math.min(4, 0.6 + text.length * 0.048));
   }
@@ -30252,6 +30349,23 @@ void main() {
     plate = { who, text, life: dwellFor(text) };
   }
   function tryTalk() {
+    for (const sp of spots) {
+      if (sp.found) continue;
+      if (Math.hypot(sp.x - player.x, sp.z - player.z) < 1.8) {
+        sp.found = true;
+        sp.mound.visible = false;
+        say("OSCAR", "GOT ONE.");
+        return;
+      }
+    }
+    if (foundCount() === spots.length && !ended) {
+      if (Math.hypot(bedX - player.x, bedZ - player.z) < 2.4) {
+        ended = true;
+        makePile();
+        say("OSCAR", "ALL SIX. ON THE BED.");
+        return;
+      }
+    }
     let best = null;
     let bestD = 3.2;
     for (const m of family) {
@@ -30269,6 +30383,16 @@ void main() {
   var keys = /* @__PURE__ */ new Set();
   window.addEventListener("keydown", (e) => {
     keys.add(e.key.toLowerCase());
+    if (e.key.toLowerCase() === "m") {
+      mapOpen = !mapOpen;
+      e.preventDefault();
+      return;
+    }
+    if (e.key === "Escape" && mapOpen) {
+      mapOpen = false;
+      return;
+    }
+    if (mapOpen) return;
     if (e.key === " " || e.key === "Enter") tryTalk();
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(e.key.toLowerCase())) e.preventDefault();
   });
@@ -30276,7 +30400,18 @@ void main() {
   var yaw = 0;
   var dragging = false;
   var lastX = 0;
+  var mapButton = null;
   canvas.addEventListener("pointerdown", (e) => {
+    const ix = e.clientX / Math.max(1, window.innerWidth) * internalW;
+    const iy = e.clientY / Math.max(1, window.innerHeight) * internalH;
+    if (mapOpen) {
+      mapOpen = false;
+      return;
+    }
+    if (mapButton && ix > mapButton.x - 3 && ix < mapButton.x + mapButton.w + 3 && iy > mapButton.y - 3 && iy < mapButton.y + mapButton.h + 3) {
+      mapOpen = true;
+      return;
+    }
     dragging = true;
     lastX = e.clientX;
   });
@@ -30424,32 +30559,248 @@ void main() {
     if (row) rows.push(row);
     return rows;
   }
+  function drawMap() {
+    const w = internalW;
+    const h = internalH;
+    hctx.clearRect(0, 0, w, h);
+    hctx.fillStyle = P.ink;
+    hctx.fillRect(0, 0, w, h);
+    const titleRows = wrap(TEXT.map.title, w - 10);
+    let ty0 = 4;
+    for (const row of titleRows) {
+      drawText(hctx, row, Math.round((w - textWidth(row, 1)) / 2), ty0, P.paper, 1);
+      ty0 += 9;
+    }
+    const stripH = 18;
+    const narrow = w < 170;
+    const pad = 6;
+    const top = ty0 + 2 + (narrow ? stripH : 0);
+    const availW = w - pad * 2;
+    const availH = h - top - 13;
+    const k = Math.min(availW / MAP_W, availH / MAP_H);
+    const mw = Math.max(8, Math.round(MAP_W * k));
+    const mh = Math.max(6, Math.round(MAP_H * k));
+    const ox = Math.round((w - mw) / 2);
+    const oy = top + Math.round((availH - mh) / 2);
+    const detailed = mw >= 120;
+    if (narrow) {
+      const slot = 10;
+      const stripW = spots.length * slot + 4;
+      const sx = Math.round((w - stripW) / 2);
+      const sy = ty0 + 2;
+      hctx.fillStyle = "rgba(251,241,220,0.12)";
+      hctx.fillRect(sx, sy, stripW, 14);
+      spots.forEach((sp, i) => {
+        hctx.fillStyle = sp.found ? P.paper : "rgba(251,241,220,0.25)";
+        hctx.fillRect(sx + 3 + i * slot, sy + 3, slot - 3, 8);
+      });
+    }
+    hctx.fillStyle = P.paperEdge;
+    hctx.fillRect(ox - 2, oy - 2, mw + 4, mh + 4);
+    hctx.fillStyle = P.grass1;
+    hctx.fillRect(ox, oy, mw, mh);
+    const X = (tx) => Math.round(ox + tx * k);
+    const Y = (ty) => Math.round(oy + ty * k);
+    const box2 = (x0, y0, x1, y1, col) => {
+      hctx.fillStyle = col;
+      hctx.fillRect(X(x0), Y(y0), Math.max(1, X(x1) - X(x0)), Math.max(1, Y(y1) - Y(y0)));
+    };
+    for (const t of TREES) {
+      const r = Math.max(1, Math.round(k * 0.9));
+      hctx.fillStyle = P.leaf2;
+      hctx.fillRect(X(t[0] + 0.5) - r, Y(t[1] + 0.5) - r, r * 2 + 1, r * 2 + 1);
+    }
+    hctx.strokeStyle = P.path;
+    hctx.lineWidth = Math.max(1, Math.round(k * 1.6));
+    hctx.lineCap = "round";
+    for (const seg of PATHS) {
+      hctx.beginPath();
+      seg.forEach((pt, i) => {
+        if (i === 0) hctx.moveTo(X(pt[0]), Y(pt[1]));
+        else hctx.lineTo(X(pt[0]), Y(pt[1]));
+      });
+      hctx.stroke();
+    }
+    hctx.lineWidth = 1;
+    hctx.fillStyle = P.water;
+    hctx.beginPath();
+    hctx.ellipse(X(POND.tx), Y(POND.ty), Math.max(2, POND.rx * k), Math.max(1, POND.ry * k), 0, 0, Math.PI * 2);
+    hctx.fill();
+    box2(GARDEN.x0, GARDEN.y0, GARDEN.x1 + 1, GARDEN.y1 + 1, P.leaf3);
+    box2(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.wall);
+    if (detailed) {
+      for (const room of ROOMS) box2(room.x0, room.y0, room.x1, room.y1, P.floor2);
+      for (const room of ROOMS) {
+        hctx.fillStyle = P.wallShade;
+        const x0 = X(room.x0);
+        const y0 = Y(room.y0);
+        const x1 = X(room.x1);
+        const y1 = Y(room.y1);
+        hctx.fillRect(x0, y0, Math.max(1, x1 - x0), 1);
+        hctx.fillRect(x0, y1 - 1, Math.max(1, x1 - x0), 1);
+        hctx.fillRect(x0, y0, 1, Math.max(1, y1 - y0));
+        hctx.fillRect(x1 - 1, y0, 1, Math.max(1, y1 - y0));
+      }
+    } else {
+      box2(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.floor2);
+      box2(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y0 + 1, P.roof);
+    }
+    const dot = Math.max(2, Math.round(w / 90));
+    const markers = [];
+    const mark2 = (px, py, half) => {
+      markers.push({ x: px - half - 1, y: py - half - 1, w: half * 2 + 3, h: half * 2 + 3 });
+    };
+    for (const sp of spots) mark2(X(sp.x + MAP_W / 2), Y(sp.z + MAP_H / 2), dot + 1);
+    for (const m of family) if (present(m)) mark2(X(m.x + MAP_W / 2), Y(m.z + MAP_H / 2), dot);
+    mark2(X(player.x + MAP_W / 2), Y(player.z + MAP_H / 2), dot + 2);
+    if (detailed) {
+      const placed = [];
+      const clash = (r) => placed.some((p) => r.x < p.x + p.w + 2 && r.x + r.w > p.x - 2 && r.y < p.y + p.h + 2 && r.y + r.h > p.y - 2) || markers.some((m) => r.x < m.x + m.w + 1 && r.x + r.w > m.x - 1 && r.y < m.y + m.h + 1 && r.y + r.h > m.y - 1);
+      const name = (text, tx, ty, plate2) => {
+        const tw = textWidth(text, 1);
+        const lx = X(tx);
+        const ly = Y(ty);
+        const tries = [
+          [0, 0],
+          [0, 10],
+          [0, -10],
+          [0, 20],
+          [0, -20],
+          [-(tw + 6), 0],
+          [6, 0],
+          [-(tw + 6), 10],
+          [6, 10],
+          [-(tw + 6), -10],
+          [6, -10]
+        ];
+        for (const [dx, dy] of tries) {
+          const px = lx + dx;
+          const py = ly + dy;
+          if (px < ox + 2 || px + tw + 2 > ox + mw - 2) continue;
+          if (py < oy + 2 || py + 9 > oy + mh - 2) continue;
+          if (clash({ x: px - 2, y: py - 1, w: tw + 4, h: 9 })) continue;
+          placed.push({ x: px - 2, y: py - 1, w: tw + 4, h: 9 });
+          if (plate2) {
+            hctx.fillStyle = "rgba(47,38,32,0.6)";
+            hctx.fillRect(px - 2, py - 1, tw + 4, 9);
+            drawText(hctx, text, px, py, P.paper, 1);
+          } else {
+            drawText(hctx, text, px, py, P.paperEdge, 1, "rgba(47,38,32,0.75)");
+          }
+          return;
+        }
+      };
+      name("HOUSE", HOUSE.x0, HOUSE.y1 + 1.4, true);
+      name("GARDEN", GARDEN.x0, GARDEN.y1 + 1.4, true);
+      name("POND", POND.tx - 3, POND.ty - POND.ry - 4.4, false);
+    }
+    for (const sp of spots) {
+      const px = X(sp.x + MAP_W / 2);
+      const py = Y(sp.z + MAP_H / 2);
+      const s2 = dot + 1;
+      hctx.fillStyle = P.panel;
+      hctx.fillRect(px - s2, py - s2, s2 * 2 + 1, s2 * 2 + 1);
+      if (sp.found) {
+        hctx.fillStyle = P.sparkle;
+        hctx.fillRect(px - s2 + 1, py - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
+      } else {
+        hctx.fillStyle = P.paper;
+        hctx.fillRect(px - s2 + 1, py - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
+        hctx.fillStyle = P.inkSoft;
+        hctx.fillRect(px, py, 1, 1);
+      }
+    }
+    for (const m of family) {
+      if (!present(m)) continue;
+      const ax = X(m.x + MAP_W / 2);
+      const ay = Y(m.z + MAP_H / 2);
+      hctx.fillStyle = P.panel;
+      hctx.fillRect(ax - dot, ay - dot, dot * 2 + 1, dot * 2 + 1);
+      hctx.fillStyle = m.shirt;
+      hctx.fillRect(ax - dot + 1, ay - dot + 1, dot * 2 - 1, dot * 2 - 1);
+    }
+    const hx = X(player.x + MAP_W / 2);
+    const hy = Y(player.z + MAP_H / 2);
+    const hd = dot + 2;
+    hctx.fillStyle = P.panel;
+    hctx.fillRect(hx - hd, hy - hd, hd * 2 + 1, hd * 2 + 1);
+    hctx.fillStyle = Math.sin(performance.now() / 180) > 0 ? P.coatHi : P.fur;
+    hctx.fillRect(hx - hd + 1, hy - hd + 1, hd * 2 - 1, hd * 2 - 1);
+    hctx.fillStyle = P.furDeep;
+    hctx.fillRect(hx - 1, hy - 1, 3, 3);
+    hctx.fillStyle = P.paper;
+    hctx.fillRect(hx - 1, hy - 1, 1, 1);
+    const hint = TOUCH2 ? TEXT.map.close : TEXT.map.key + " TO CLOSE";
+    drawText(hctx, hint, Math.round((w - textWidth(hint, 1)) / 2), h - 11, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+  }
   function drawHud() {
     hctx.clearRect(0, 0, internalW, internalH);
+    if (mapOpen) {
+      drawMap();
+      return;
+    }
+    {
+      const slot = 10;
+      const stripW = spots.length * slot + 4;
+      hctx.fillStyle = "rgba(24,17,12,0.55)";
+      hctx.fillRect(3, 3, stripW, 14);
+      spots.forEach((sp, i) => {
+        hctx.fillStyle = sp.found ? P.paper : "rgba(251,241,220,0.25)";
+        hctx.fillRect(6 + i * slot, 6, slot - 3, 8);
+      });
+    }
+    if (ended) {
+      const line = "THAT WAS A GOOD DAY";
+      const sub = "SIX LITTLE THINGS. ONE PILE.";
+      const sc = textWidth(line, 2) <= internalW - 10 ? 2 : 1;
+      const headRows = wrap(line, internalW - 12);
+      const subRows = wrap(sub, internalW - 12);
+      const bandH = headRows.length * (7 * sc + 3) + subRows.length * 9 + 8;
+      const top = Math.round(internalH / 2 - bandH / 2);
+      hctx.fillStyle = "rgba(24,17,12,0.72)";
+      hctx.fillRect(0, top, internalW, bandH);
+      let y2 = top + 5;
+      for (const row of headRows) {
+        drawText(hctx, row, Math.round((internalW - textWidth(row, sc)) / 2), y2, P.paper, sc);
+        y2 += 7 * sc + 3;
+      }
+      for (const row of subRows) {
+        drawText(hctx, row, Math.round((internalW - textWidth(row, 1)) / 2), y2, P.paperEdge, 1);
+        y2 += 9;
+      }
+    }
     if (plate) {
+      const padX = 5;
+      const bandW = internalW - 12;
       const nameW = textWidth(plate.who, 1) + 4;
-      const room = internalW - 14 - nameW;
-      const words = wrap(plate.text, room);
-      const boxW = Math.min(
-        internalW - 8,
-        nameW + Math.max(...words.map((w2) => textWidth(w2, 1))) + 6
-      );
-      const boxH = words.length * 9 + 4;
-      const bx2 = Math.round((internalW - boxW) / 2);
-      const by = internalH - boxH - 6;
+      const words = wrap(plate.text, bandW - padX * 2);
+      const boxH = 6 + words.length * 9 + 3;
+      const bx2 = 6;
+      const by = internalH - boxH - 5;
       hctx.globalAlpha = Math.min(1, plate.life / 0.35);
-      hctx.fillStyle = "rgba(47,38,32,0.78)";
-      hctx.fillRect(bx2 - 2, by - 2, boxW + 4, boxH + 4);
+      hctx.fillStyle = "rgba(24,17,12,0.72)";
+      hctx.fillRect(bx2 - 2, by - 2, bandW + 4, boxH + 4);
       hctx.fillStyle = P.paper;
       hctx.fillRect(bx2, by, nameW, 9);
       drawText(hctx, plate.who, bx2 + 2, by + 1, P.ink, 1);
-      words.forEach((w2, i) => drawText(hctx, w2, bx2 + nameW + 3, by + 1 + i * 9, P.paper, 1));
+      words.forEach((w2, i) => drawText(hctx, w2, bx2 + padX, by + 12 + i * 9, P.paper, 1));
       hctx.globalAlpha = 1;
     }
+    const mbW = 18;
+    const mbH = 16;
+    mapButton = { x: internalW - mbW - 4, y: 3, w: mbW, h: mbH };
+    hctx.fillStyle = "rgba(24,17,12,0.55)";
+    hctx.fillRect(mapButton.x, mapButton.y, mbW, mbH);
+    hctx.fillStyle = P.paper;
+    hctx.fillRect(mapButton.x + 2, mapButton.y + 3, 14, 10);
+    hctx.fillStyle = P.paperEdge;
+    hctx.fillRect(mapButton.x + 8, mapButton.y + 3, 2, 10);
+    hctx.fillRect(mapButton.x + 5, mapButton.y + 3, 1, 10);
+    hctx.fillRect(mapButton.x + 12, mapButton.y + 3, 1, 10);
     const label = clockText();
     const w = textWidth(label, 1);
     const x = internalW - w - 4;
-    const y = 4;
+    const y = mapButton.y + mbH + 4;
     hctx.fillStyle = "rgba(24,17,12,0.55)";
     hctx.fillRect(x - 3, y - 2, w + 6, 11);
     drawText(hctx, label, x, y, P.paper);
@@ -30460,6 +30811,7 @@ void main() {
     const dt = Math.min(0.05, clock.getDelta());
     let fwd = 0;
     let strafe = 0;
+    if (mapOpen) keys.clear();
     if (keys.has("w") || keys.has("arrowup")) fwd += 1;
     if (keys.has("s") || keys.has("arrowdown")) fwd -= 1;
     if (keys.has("a") || keys.has("arrowleft")) strafe -= 1;
@@ -30531,9 +30883,15 @@ void main() {
       clock: clockText(),
       dayMinutes,
       plate: plate ? plate.who + ": " + plate.text : null,
+      found: foundCount(),
+      ended,
       family: family.map((m) => ({ name: m.name, visible: m.group.visible }))
     }),
     talk: () => tryTalk(),
+    map: () => mapOpen,
+    toggleMap: () => {
+      mapOpen = !mapOpen;
+    },
     setClock: (m) => {
       dayMinutes = m;
     },
