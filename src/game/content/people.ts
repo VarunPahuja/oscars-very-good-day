@@ -58,6 +58,11 @@ export interface Character {
     at: { x: number; y: number };
     look: Look;
     who: 'oscar' | 'them' | 'both';
+    /**
+     * The hours they are in the house, in 24-hour decimal time. Outside them
+     * they are simply not there: no figure, no line, nothing to ask.
+     */
+    hours?: [number, number];
     beats: Beat[];
     /** Seconds between their own attempts when who is 'them' or 'both'. */
     cooldown?: number;
@@ -223,6 +228,7 @@ export const CAST: Character[] = [
         // them means it or minds it.
         id: 'mausi',
         name: 'Mausi',
+        hours: [10, 17],
         at: { x: 22.6, y: 19.4 },
         look: {
             shirt: '#8a5a6b', shirtDark: '#75495a', skin: '#b87f5c', hair: '#241a18',
