@@ -12,6 +12,7 @@ import { BUTTERFLIES, GARDEN, HOUSE, PATHS, POND, TREES } from './content/layout
 import { AGENDA } from './content/agenda';
 import { CALLER_ID, CAST, MEETING_SPOT, type Beat, type Character, type Effect } from './content/people';
 import { TEXT } from './content/text';
+import { drawMap as drawSharedMap } from '../shared/map';
 import { beginBeat, castPrompt as sharedPrompt, finishBeat, type BeatEvent } from '../shared/beats';
 import { hudLayout, measureList, drawChecklist, drawGoal, drawClock, drawMapButton, type HudState } from '../shared/hud';
 
@@ -1189,219 +1190,25 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         ctx.fillRect(px0 + 4, py0 - 5, 3, 3);
     }
 
-    // The map: where he is, where the six things are, and the shape of the
-    // place. Drawn from the same layout the world is built from, so it can
-    // never drift out of date.
+    // The map, from the shared module: the same picture in both builds.
     function drawMap(): void {
-        const w = viewW;
-        const h = viewH;
-        // While the map is open it is the only thing on screen: nothing from the
-        // HUD or a line of dialogue shows through behind it.
-        ctx.fillStyle = P.ink;
-        ctx.fillRect(0, 0, w, h);
-
-        const pad = 6;
-        const top = 16;
-        const availW = w - pad * 2;
-        const availH = h - top - 16;
-        // Pixels of map per pixel of world: everything below is world pixels.
-        const mw = MAP_W * TILE;
-        const mh = MAP_H * TILE;
-        const k = Math.min(availW / mw, availH / mh);
-        // On a big map the whole thing is a schematic: features keep a minimum
-        // size and the rooms stop being drawn, so the picture stays readable
-        // instead of turning to noise.
-        const far = k < 0.12;
-        const ox = Math.round((w - mw * k) / 2);
-        const oy = top + Math.round((availH - mh * k) / 2);
-
-        ctx.fillStyle = P.paperEdge;
-        ctx.fillRect(ox - 3, oy - 3, Math.round(mw * k) + 6, Math.round(mh * k) + 6);
-        ctx.fillStyle = P.grass1;
-        ctx.fillRect(ox, oy, Math.round(mw * k), Math.round(mh * k));
-
-        const box = (x0: number, y0: number, x1: number, y1: number, c: string): void => {
-            ctx.fillStyle = c;
-            ctx.fillRect(
-                Math.round(ox + x0 * TILE * k), Math.round(oy + y0 * TILE * k),
-                Math.max(1, Math.round((x1 - x0) * TILE * k)),
-                Math.max(1, Math.round((y1 - y0) * TILE * k)),
-            );
-        };
-
-        const dot = Math.max(2, Math.round(w / 90));
-
-        // Trees, so the place reads as grounds and not a lawn.
-        for (const t of TREES) {
-            const tx = Math.round(ox + (t[0] + 0.5) * TILE * k);
-            const ty = Math.round(oy + (t[1] + 0.5) * TILE * k);
-            const tr = far ? Math.max(1, dot - 1) : dot;
-            ctx.fillStyle = P.leaf2;
-            ctx.fillRect(tx - tr, ty - tr, tr * 2 + 1, tr * 2 + 1);
-        }
-
-        // Paths first, so the places sit on top of them.
-        ctx.strokeStyle = P.path;
-        ctx.lineWidth = Math.max(1, 8 * k);
-        ctx.lineCap = 'round';
-        for (const [a, b] of PATHS) {
-            ctx.beginPath();
-            ctx.moveTo(ox + a[0] * TILE * k, oy + a[1] * TILE * k);
-            ctx.lineTo(ox + b[0] * TILE * k, oy + b[1] * TILE * k);
-            ctx.stroke();
-        }
-        ctx.lineWidth = 1;
-
-        // The pond.
-        ell(ctx, ox + POND.tx * TILE * k, oy + POND.ty * TILE * k, POND.rx * TILE * k, POND.ry * TILE * k, P.water);
-
-        // The garden and the house, with the rooms inside it.
-        box(GARDEN.x0, GARDEN.y0, GARDEN.x1 + 1, GARDEN.y1 + 1, P.leaf3);
-        box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.wall);
-        if (far) {
-            // The house as one block with a roof, since six rooms would be six
-            // pixels each at this size.
-            box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.floor2);
-            box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y0 + 1, P.roof);
-        }
-        for (const room of far ? [] : world.rooms) {
-            box(room.x0, room.y0, room.x1, room.y1, P.floor2);
-        }
-        // Room outlines, so the house reads as six rooms and not one slab.
-        for (const room of far ? [] : world.rooms) {
-            const x0 = Math.round(ox + room.x0 * TILE * k);
-            const y0 = Math.round(oy + room.y0 * TILE * k);
-            const x1 = Math.round(ox + room.x1 * TILE * k);
-            const y1 = Math.round(oy + room.y1 * TILE * k);
-            ctx.fillStyle = P.wallShade;
-            ctx.fillRect(x0, y0, Math.max(1, x1 - x0), 1);
-            ctx.fillRect(x0, y1 - 1, Math.max(1, x1 - x0), 1);
-            ctx.fillRect(x0, y0, 1, Math.max(1, y1 - y0));
-            ctx.fillRect(x1 - 1, y0, 1, Math.max(1, y1 - y0));
-        }
-
-        // Names on the places. They are the same size whatever the map scale,
-        // so on a big map they can land on each other: each one steps down
-        // until it has clear air.
-        const placed: { x: number; y: number; w: number; h: number }[] = [];
-        const markerBoxes: { x: number; y: number; w: number; h: number }[] = [];
-        const markBox = (mx: number, my: number, half: number): void => {
-            markerBoxes.push({ x: mx - half - 1, y: my - half - 1, w: half * 2 + 3, h: half * 2 + 3 });
-        };
-        for (const sp of world.spots) {
-            markBox(Math.round(ox + sp.x * k), Math.round(oy + sp.y * k), dot + 1);
-        }
-        for (const a of actors) markBox(Math.round(ox + a.x * k), Math.round(oy + a.y * k), dot);
-        markBox(Math.round(ox + oscar.x * k), Math.round(oy + oscar.y * k), dot + 2);
-
-        const hits = (r: { x: number; y: number; w: number; h: number }): boolean =>
-            placed.some((p) => r.x < p.x + p.w + 2 && r.x + r.w > p.x - 2 && r.y < p.y + p.h + 2 && r.y + r.h > p.y - 2)
-            || markerBoxes.some((m) => r.x < m.x + m.w + 1 && r.x + r.w > m.x - 1 && r.y < m.y + m.h + 1 && r.y + r.h > m.y - 1);
-
-        /**
-         * A name for a place. Area names sit in the middle of their ground with
-         * no plate, so they read as part of the map; the two buildings get a
-         * plate because they are things, not ground. Markers win: a label moves
-         * until it is clear of every marker and every other label.
-         */
-        const label = (text: string, tx: number, ty: number, plate = false): void => {
-            const lx = Math.round(ox + tx * TILE * k);
-            const startY = Math.round(oy + ty * TILE * k);
-            const tw = textWidth(text, 1);
-            const mapBottom = oy + Math.round(mh * k);
-            const mapRight = ox + Math.round(mw * k);
-            // Down first, then up, then to either side, and never off the panel.
-            const tries: [number, number][] = [
-                [0, 0], [0, 10], [0, 20], [0, 30], [0, -10], [0, -20],
-                [-(tw + 10), 0], [tw + 10, 0], [-(tw + 10), 10], [tw + 10, 10],
-            ];
-            let px = lx;
-            let ly = startY;
-            const box = { x: lx - 2, y: startY - 1, w: tw + 4, h: 9 };
-            for (const [dx, dy] of tries) {
-                px = lx + dx;
-                ly = startY + dy;
-                box.x = px - 2;
-                box.y = ly - 1;
-                if (px < ox + 2 || px + tw + 2 > mapRight - 2) continue;
-                if (ly < oy + 2 || ly + 9 > mapBottom - 2) continue;
-                if (!hits(box)) break;
-            }
-            placed.push({ ...box });
-            if (plate) {
-                ctx.fillStyle = 'rgba(47,38,32,0.6)';
-                ctx.fillRect(px - 2, ly - 1, tw + 4, 9);
-                drawText(ctx, text, px, ly, P.paper, 1);
-            } else {
-                drawText(ctx, text, px, ly, P.paperEdge, 1, 'rgba(47,38,32,0.75)');
-            }
-        };
-        label('HOUSE', HOUSE.x0, HOUSE.y0 - 1.7, true);
-        label('GARDEN', GARDEN.x0, GARDEN.y0 - 1.7, true);
-        if (far) {
-            label('THE WOODS', 14, 70);
-            label('THE FIELD', 74, 92);
-        }
-        if (availW > 150) label('POND', POND.tx - 3, POND.ty + POND.ry + 0.6);
-
-        // The six things: bright when found, a ring when still out there.
-        for (let i = 0; i < world.spots.length; i++) {
-            const sp = world.spots[i];
-            const px0 = Math.round(ox + sp.x * k);
-            const py0 = Math.round(oy + sp.y * k);
-            const s2 = dot + 1;
-            if (found[sp.item]) {
-                ctx.fillStyle = P.panel;
-                ctx.fillRect(px0 - s2, py0 - s2, s2 * 2 + 1, s2 * 2 + 1);
-                ctx.fillStyle = P.sparkle;
-                ctx.fillRect(px0 - s2 + 1, py0 - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
-            } else {
-                ctx.fillStyle = P.panel;
-                ctx.fillRect(px0 - s2, py0 - s2, s2 * 2 + 1, s2 * 2 + 1);
-                ctx.fillStyle = P.paper;
-                ctx.fillRect(px0 - s2 + 1, py0 - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
-                ctx.fillStyle = P.inkSoft;
-                ctx.fillRect(px0, py0, 1, 1);
-            }
-        }
-
-        // Everyone else, then him on top.
-        for (const a of actors) {
-            const ax = Math.round(ox + a.x * k);
-            const ay = Math.round(oy + a.y * k);
-            ctx.fillStyle = P.panel;
-            ctx.fillRect(ax - dot, ay - dot, dot * 2 + 1, dot * 2 + 1);
-            ctx.fillStyle = a.def.look.shirt;
-            ctx.fillRect(ax - dot + 1, ay - dot + 1, dot * 2 - 1, dot * 2 - 1);
-        }
-        const hx = Math.round(ox + oscar.x * k);
-        const hy = Math.round(oy + oscar.y * k);
-        const hd = dot + 2;
-        ctx.fillStyle = P.panel;
-        ctx.fillRect(hx - hd, hy - hd, hd * 2 + 1, hd * 2 + 1);
-        ctx.fillStyle = Math.sin(t * 6) > 0 ? P.oscarBack : P.oscarLight;
-        ctx.fillRect(hx - hd + 1, hy - hd + 1, hd * 2 - 1, hd * 2 - 1);
-        ctx.fillStyle = P.fur;
-        ctx.fillRect(hx - 2, hy - 2, 5, 5);
-        ctx.fillStyle = P.paper;
-        ctx.fillRect(hx - 1, hy - 1, 1, 1);
-
-        // His own list, if he has one. Empty by default: the map does not
-        // invent anything for him to want.
-        if (AGENDA.length > 0) {
-            let ly = oy + Math.round(mh * k) + 6;
-            drawText(ctx, "OSCAR'S LIST", ox, ly, P.paper, 1, 'rgba(47,38,32,0.7)');
-            ly += 10;
-            for (const item of AGENDA) {
-                const done = agendaDone.has(item.id);
-                drawText(ctx, (done ? 'X ' : '- ') + item.label, ox, ly, done ? P.inkSoft : P.paper, 1, 'rgba(47,38,32,0.7)');
-                ly += 9;
-            }
-        }
-
-        drawFitted(TEXT.map.title, w / 2, 4, P.paper, 1, 'rgba(47,38,32,0.6)');
-        const hint = isTouch() ? TEXT.map.close : TEXT.map.key + ' TO CLOSE';
-        drawFitted(hint, w / 2, h - 11, P.paperEdge, 1, 'rgba(47,38,32,0.6)');
+        drawSharedMap(ctx, viewW, viewH, 1, {
+            spots: world.spots.map((sp) => ({ x: sp.x / TILE, y: sp.y / TILE, found: !!found[sp.item] })),
+            people: actors
+                .filter((a) => {
+                    const hrs = a.def.hours;
+                    return !hrs || (dayMinutes / 60 >= hrs[0] && dayMinutes / 60 < hrs[1]);
+                })
+                .map((a) => ({ x: a.x / TILE, y: a.y / TILE, shirt: a.def.look.shirt, mine: a.def.id === 'human' })),
+            player: { x: oscar.x / TILE, y: oscar.y / TILE },
+            items: ITEM_IDS,
+            found,
+            touch: isTouch(),
+            title: TEXT.map.title,
+            here: TEXT.map.here,
+            close: TEXT.map.close,
+            key: TEXT.map.key,
+        });
     }
 
     function drawTitle(): void {

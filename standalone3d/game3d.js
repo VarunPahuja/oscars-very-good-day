@@ -29308,6 +29308,230 @@ void main() {
     }
   }
 
+  // src/shared/map.ts
+  function drawTightTitle(ctx, w, text, y, color, shadow) {
+    const full = textWidth(text, 1);
+    if (full <= w - 6) {
+      drawText(ctx, text, Math.round((w - full) / 2), y, color, 1, shadow);
+      return;
+    }
+    const pitch = 5;
+    const tw = text.length * pitch - 1;
+    let x = Math.round((w - tw) / 2);
+    for (const ch of text.toUpperCase()) {
+      drawText(ctx, ch, x, y, color, 1, shadow);
+      x += pitch;
+    }
+  }
+  function drawMap(ctx, w, h, u, data) {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = P.ink;
+    ctx.fillRect(0, 0, w, h);
+    const narrow = w < 170;
+    const dot = Math.max(2, Math.round(w / 90));
+    const pad = narrow ? 2 : 6;
+    const slot = (narrow ? 9 : 10) * u;
+    const stripH = 14;
+    const titleH = 9;
+    const legendH = 11;
+    const gap = narrow ? 6 : 8;
+    const underRows = narrow ? 2 : 1;
+    const availW = w - pad * 2;
+    const availH = h - titleH - stripH - underRows * 10 - gap * 2 - 16;
+    const k = Math.min(availW / MAP_W, availH / MAP_H);
+    const mw = Math.max(8, Math.round(MAP_W * k));
+    const mh = Math.max(6, Math.round(MAP_H * k));
+    const blockH = titleH + gap + stripH + gap + mh + gap + underRows * 10;
+    const ox = Math.round((w - mw) / 2);
+    let oy = Math.round((h - blockH) / 2) + titleH + gap + stripH + gap;
+    const detailed = mw >= 120;
+    drawTightTitle(ctx, w, data.title, Math.round((h - blockH) / 2), P.paper, "rgba(47,38,32,0.6)");
+    {
+      const stripW = data.items.length * slot + 4;
+      const sx = Math.round((w - stripW) / 2);
+      const sy = Math.round((h - blockH) / 2) + titleH + gap;
+      ctx.fillStyle = "rgba(251,241,220,0.12)";
+      ctx.fillRect(sx, sy, stripW, stripH);
+      data.items.forEach((id, i) => {
+        const bx2 = sx + 2 + i * slot;
+        const by = sy + 3;
+        if (data.found[id]) {
+          ctx.fillStyle = P.paper;
+          ctx.fillRect(bx2, by, slot - 3, 8);
+        } else {
+          ctx.fillStyle = "rgba(251,241,220,0.32)";
+          ctx.fillRect(bx2, by, slot - 3, 8);
+          ctx.fillStyle = P.paper;
+          ctx.fillRect(bx2 + 1, by + 3, slot - 5, 2);
+        }
+      });
+    }
+    ctx.fillStyle = P.paperEdge;
+    ctx.fillRect(ox - 2, oy - 2, mw + 4, mh + 4);
+    ctx.fillStyle = P.grass1;
+    ctx.fillRect(ox, oy, mw, mh);
+    const X = (tx) => Math.round(ox + tx * k);
+    const Y = (ty) => Math.round(oy + ty * k);
+    const box = (x0, y0, x1, y1, col) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(X(x0), Y(y0), Math.max(1, X(x1) - X(x0)), Math.max(1, Y(y1) - Y(y0)));
+    };
+    for (const t of TREES) {
+      const r = Math.max(1, Math.round(k * 0.9));
+      ctx.fillStyle = P.leaf2;
+      ctx.fillRect(X(t[0] + 0.5) - r, Y(t[1] + 0.5) - r, r * 2 + 1, r * 2 + 1);
+    }
+    ctx.strokeStyle = P.path;
+    ctx.lineWidth = Math.max(1, Math.round(k * 1.6));
+    ctx.lineCap = "round";
+    for (const seg of PATHS) {
+      ctx.beginPath();
+      seg.forEach((pt, i) => {
+        if (i === 0) ctx.moveTo(X(pt[0]), Y(pt[1]));
+        else ctx.lineTo(X(pt[0]), Y(pt[1]));
+      });
+      ctx.stroke();
+    }
+    ctx.lineWidth = 1;
+    ctx.fillStyle = P.water;
+    ctx.beginPath();
+    ctx.ellipse(X(POND.tx), Y(POND.ty), Math.max(2, POND.rx * k), Math.max(1, POND.ry * k), 0, 0, Math.PI * 2);
+    ctx.fill();
+    box(GARDEN.x0, GARDEN.y0, GARDEN.x1 + 1, GARDEN.y1 + 1, P.leaf3);
+    box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.wall);
+    if (detailed) {
+      for (const room of ROOMS) box(room.x0, room.y0, room.x1, room.y1, P.floor2);
+      for (const room of ROOMS) {
+        ctx.fillStyle = P.wallShade;
+        const x0 = X(room.x0);
+        const y0 = Y(room.y0);
+        const x1 = X(room.x1);
+        const y1 = Y(room.y1);
+        ctx.fillRect(x0, y0, Math.max(1, x1 - x0), 1);
+        ctx.fillRect(x0, y1 - 1, Math.max(1, x1 - x0), 1);
+        ctx.fillRect(x0, y0, 1, Math.max(1, y1 - y0));
+        ctx.fillRect(x1 - 1, y0, 1, Math.max(1, y1 - y0));
+      }
+    } else {
+      box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.floor2);
+      box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y0 + 1, P.roof);
+    }
+    const markers = [];
+    const mark = (px2, py, half) => {
+      markers.push({ x: px2 - half - 1, y: py - half - 1, w: half * 2 + 3, h: half * 2 + 3 });
+    };
+    for (const sp of data.spots) mark(X(sp.x + MAP_W / 2), Y(sp.z + MAP_H / 2), dot + 1);
+    for (const m of data.people) mark(X(m.x + MAP_W / 2), Y(m.z + MAP_H / 2), m.id === "human" ? dot + 2 : dot - 1);
+    mark(X(data.player.x), Y(data.player.y), dot + 3);
+    if (detailed) {
+      const placed = [];
+      const clash = (r) => placed.some((p) => r.x < p.x + p.w + 2 && r.x + r.w > p.x - 2 && r.y < p.y + p.h + 2 && r.y + r.h > p.y - 2) || markers.some((m) => r.x < m.x + m.w + 1 && r.x + r.w > m.x - 1 && r.y < m.y + m.h + 1 && r.y + r.h > m.y - 1);
+      const name = (text, lx, ly, plate) => {
+        const tw = textWidth(text, 1);
+        const tries = [
+          [0, 0],
+          [0, 11],
+          [0, -11],
+          [0, 22],
+          [0, -22],
+          [-(tw + 6), 0],
+          [6, 0],
+          [-(tw + 6), 11],
+          [6, 11],
+          [-(tw + 6), -11],
+          [6, -11]
+        ];
+        for (const [dx, dy] of tries) {
+          const px2 = lx + dx;
+          const py = ly + dy;
+          if (px2 < ox + 2 || px2 + tw + 2 > ox + mw - 2) continue;
+          if (py < oy + 2 || py + 9 > oy + mh - 2) continue;
+          if (clash({ x: px2 - 2, y: py - 1, w: tw + 4, h: 9 })) continue;
+          placed.push({ x: px2 - 2, y: py - 1, w: tw + 4, h: 9 });
+          if (plate) {
+            ctx.fillStyle = "rgba(47,38,32,0.6)";
+            ctx.fillRect(px2 - 2, py - 1, tw + 4, 9);
+            drawText(ctx, text, px2, py, P.paper, 1);
+          } else {
+            drawText(ctx, text, px2, py, P.paperEdge, 1, "rgba(47,38,32,0.75)");
+          }
+          return;
+        }
+      };
+      name("HOUSE", X(HOUSE.x0), Y(HOUSE.y1 + 1) + 3, true);
+      name("GARDEN", X(GARDEN.x1 + 1) + 2, Y(GARDEN.y0 + 2), true);
+      name("POND", X(POND.tx - 3), Y(POND.ty - POND.ry) - 12, false);
+    }
+    for (const sp of data.spots) {
+      const px2 = X(sp.x);
+      const py = Y(sp.y);
+      const s2 = dot + 1;
+      ctx.fillStyle = P.panel;
+      ctx.fillRect(px2 - s2, py - s2, s2 * 2 + 1, s2 * 2 + 1);
+      if (sp.found) {
+        ctx.fillStyle = P.sparkle;
+        ctx.fillRect(px2 - s2 + 1, py - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
+      } else {
+        ctx.fillStyle = P.paper;
+        ctx.fillRect(px2 - s2 + 1, py - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
+        ctx.fillStyle = P.inkSoft;
+        ctx.fillRect(px2, py, 1, 1);
+      }
+    }
+    for (const m of data.people) {
+      const ax = X(m.x);
+      const ay = Y(m.y);
+      const mine = m.mine;
+      const r = mine ? dot + 1 : Math.max(1, dot - 1);
+      ctx.fillStyle = P.panel;
+      ctx.fillRect(ax - r, ay - r, r * 2 + 1, r * 2 + 1);
+      ctx.fillStyle = m.shirt;
+      ctx.fillRect(ax - r + 1, ay - r + 1, r * 2 - 1, r * 2 - 1);
+      if (mine) {
+        ctx.fillStyle = P.paper;
+        ctx.fillRect(ax - r - 2, ay - r - 2, r * 2 + 5, 2);
+        ctx.fillRect(ax - r - 2, ay + r, r * 2 + 5, 2);
+        ctx.fillRect(ax - r - 2, ay - r - 2, 2, r * 2 + 5);
+        ctx.fillRect(ax + r, ay - r - 2, 2, r * 2 + 5);
+      }
+    }
+    {
+      const hx = X(data.player.x);
+      const hy = Y(data.player.y);
+      const hd = dot + 3;
+      ctx.fillStyle = P.panel;
+      ctx.fillRect(hx - hd, hy - hd, hd * 2 + 1, hd * 2 + 1);
+      ctx.fillStyle = Math.sin(performance.now() / 180) > 0 ? P.coatHi : P.fur;
+      ctx.fillRect(hx - hd + 1, hy - hd + 1, hd * 2 - 1, hd * 2 - 1);
+      ctx.fillStyle = P.furDeep;
+      ctx.fillRect(hx - 2, hy - 2, 5, 5);
+      ctx.fillStyle = P.paper;
+      ctx.fillRect(hx - 1, hy - 1, 2, 2);
+    }
+    const legend = data.here;
+    const hint = data.touch ? data.close : data.key + " TO CLOSE";
+    const ring = 7;
+    const legendW = ring + 4 + textWidth(legend, 1);
+    const hintW = textWidth(hint, 1);
+    const rowY = oy + mh + 5;
+    const drawLegend = (lx, ly) => {
+      ctx.fillStyle = P.panel;
+      ctx.fillRect(lx, ly + 1, ring, ring);
+      ctx.fillStyle = P.paper;
+      ctx.fillRect(lx + 1, ly + 2, ring - 2, ring - 2);
+      ctx.fillStyle = P.panel;
+      ctx.fillRect(lx + 2, ly + 3, ring - 4, ring - 4);
+      drawText(ctx, legend, lx + ring + 4, ly, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+    };
+    if (narrow) {
+      drawLegend(Math.round((w - legendW) / 2), rowY);
+      drawText(ctx, hint, Math.round((w - hintW) / 2), rowY + 11, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+    } else {
+      drawLegend(ox, rowY);
+      drawText(ctx, hint, ox + mw - hintW, rowY, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+    }
+  }
+
   // src/game/art.ts
   function px(ctx, x, y, w, h, c) {
     ctx.fillStyle = c;
@@ -29403,7 +29627,7 @@ void main() {
     const slots = { x: 6 * u, y: 6 * u, w: list.w, h: list.h };
     const map = { x: w - (btnW + 6) * u, y: 6 * u, w: btnW * u, h: btnH * u };
     const clock = narrow ? { x: 6 * u, y: slots.y + slots.h + 3 * u } : { x: 0, y: map.y + map.h + 4 * u };
-    const goalY = narrow ? clock.y + 12 * u : slots.y + slots.h + 3 * u;
+    const goalY = narrow ? clock.y + 12 * u : slots.y + slots.h + 8 * u;
     return { slots, clock, map, goalY, narrow };
   }
   function wrapWords(text, maxW) {
@@ -29530,6 +29754,20 @@ void main() {
     });
     ctx.globalAlpha = 1;
     return boxH;
+  }
+  function drawPrompt(ctx, w, y, text, u) {
+    const tw = textWidth(text, 1) * u;
+    const pw = tw + 10 * u;
+    const x = Math.round((w - pw) / 2);
+    ctx.fillStyle = "rgba(24,17,12,0.8)";
+    ctx.fillRect(x - u, y - u, pw + 2 * u, 13 * u);
+    ctx.fillStyle = P.paper;
+    ctx.fillRect(x, y, pw, 11 * u);
+    ctx.save();
+    ctx.translate(x + 5 * u, y + 2 * u);
+    ctx.scale(u, u);
+    drawText(ctx, text, 0, 0, P.ink, 1);
+    ctx.restore();
   }
   function drawEndCard(ctx, w, h, end, u) {
     const sc = textWidth(end.headline, 2) * u <= w - 10 * u ? 2 : 1;
@@ -30031,6 +30269,91 @@ void main() {
       ]
     }
   ];
+
+  // src/shared/beats.ts
+  function newBeatState() {
+    return { beatIndex: 0, busy: 0, armed: null, armedAgain: 0, cool: 2 };
+  }
+  function pickOne(v) {
+    if (!v) return void 0;
+    return Array.isArray(v) ? v[Math.floor(Math.random() * v.length)] : v;
+  }
+  function canStart(def, beat, by) {
+    const who = beat.who || def.who;
+    return who === "both" || who === by;
+  }
+  function pickBeat(def, s, by) {
+    for (let i = 0; i < def.beats.length; i++) {
+      const b = def.beats[(s.beatIndex + i) % def.beats.length];
+      if (canStart(def, b, by)) return b;
+    }
+    return null;
+  }
+  function castPrompt(def, s) {
+    if (s.busy > 0) return null;
+    if (s.armed && s.armedAgain > 0 && s.armed.again) return s.armed.again.prompt;
+    const beat = pickBeat(def, s, "oscar");
+    return beat ? beat.prompt : null;
+  }
+  function beginBeat(def, s, by, first) {
+    const events = [];
+    if (by === "oscar" && first && s.armed && s.armedAgain > 0 && s.armed.again) {
+      const parent = s.armed;
+      const again = s.armed.again;
+      s.armed = null;
+      s.armedAgain = 0;
+      s.busy = again.duration;
+      events.push({ at: 0, kind: "oscar-pose", pose: again.pose, duration: again.duration });
+      if (again.effect) events.push({ at: 0, kind: "effect", effect: again.effect });
+      const cap = pickOne(again.caption);
+      if (cap) events.push({ at: 430, kind: "oscar-caption", text: cap });
+      const line2 = pickOne(again.line);
+      if (line2) events.push({ at: 120, kind: "their-line", who: def.name.toUpperCase(), text: line2 });
+      events.push({ at: Math.round(again.duration * 1e3) + 500, kind: "done" });
+      s.beatIndex = (s.beatIndex + 1) % def.beats.length;
+      return { beat: parent, events };
+    }
+    const beat = pickBeat(def, s, by);
+    if (!beat) return { beat: null, events };
+    s.armed = null;
+    s.armedAgain = 0;
+    s.busy = beat.duration;
+    const theyStart = pickOne(beat.theyStart);
+    const ask = pickOne(beat.ask);
+    if (by === "them" && theyStart) {
+      events.push({ at: 0, kind: "they-say", who: def.name.toUpperCase(), text: theyStart });
+    }
+    if (by === "oscar" && ask) {
+      events.push({ at: 0, kind: "oscar-ask", text: ask });
+    }
+    const delay = by === "oscar" && ask ? 400 : 120;
+    if (by === "oscar") {
+      events.push({ at: delay, kind: "oscar-pose", pose: beat.pose, duration: beat.duration });
+    }
+    if (beat.effect) events.push({ at: delay, kind: "effect", effect: beat.effect });
+    const line = pickOne(beat.line);
+    if (line) events.push({ at: delay, kind: "their-line", who: def.name.toUpperCase(), text: line });
+    const caption = pickOne(beat.caption);
+    if (caption) events.push({ at: delay + 430, kind: "oscar-caption", text: caption });
+    events.push({ at: Math.round(beat.duration * 1e3) + 500, kind: "finish", beat });
+    return { beat, events };
+  }
+  function tickBeat(s, dt) {
+    if (s.busy > 0) s.busy = Math.max(0, s.busy - dt);
+    if (s.armedAgain > 0) {
+      s.armedAgain = Math.max(0, s.armedAgain - dt);
+      if (s.armedAgain === 0) s.armed = null;
+    }
+    if (s.cool > 0) s.cool = Math.max(0, s.cool - dt);
+  }
+  function finishBeat(def, s, beat) {
+    const at = def.beats.indexOf(beat);
+    if (at >= 0) s.beatIndex = (at + 1) % def.beats.length;
+    if (beat.again) {
+      s.armed = beat;
+      s.armedAgain = 7;
+    }
+  }
 
   // src3d/main.ts
   function mount3d(host) {
@@ -30575,19 +30898,14 @@ void main() {
       g.position.set(wx(c2.at.x), 0, wz(c2.at.y));
       g.rotation.y = Math.PI;
       scene.add(g);
-      const lines = [];
-      for (const b of c2.beats) {
-        const l = b.line;
-        if (Array.isArray(l)) lines.push(...l);
-        else if (l) lines.push(l);
-      }
       return {
         id: c2.id,
         name: c2.name,
         x: wx(c2.at.x),
         z: wz(c2.at.y),
         group: g,
-        lines,
+        def: c2,
+        beats: newBeatState(),
         shirt: c2.look.shirt,
         hours: c2.hours
       };
@@ -30646,6 +30964,12 @@ void main() {
           return;
         }
       }
+      const best = nearestPerson();
+      if (best && castPrompt(best.def, best.beats)) {
+        runBeat(best, "oscar");
+      }
+    }
+    function nearestPerson() {
       let best = null;
       let bestD = 3.2;
       for (const m of family) {
@@ -30656,8 +30980,52 @@ void main() {
           best = m;
         }
       }
-      if (best && best.lines.length > 0) {
-        say(best.name, best.lines[Math.floor(Math.random() * best.lines.length)]);
+      return best;
+    }
+    function currentPrompt() {
+      const m = nearestPerson();
+      return m ? castPrompt(m.def, m.beats) : null;
+    }
+    function runBeat(m, by, first = true) {
+      const { events } = beginBeat(m.def, m.beats, by, first);
+      for (const ev of events) {
+        window.setTimeout(() => {
+          switch (ev.kind) {
+            case "they-say":
+            case "their-line":
+              say(ev.who, ev.text);
+              break;
+            case "oscar-ask":
+            case "oscar-caption":
+              say("OSCAR", ev.text);
+              break;
+            case "effect":
+              puff(ev.effect);
+              break;
+            case "finish":
+              finishBeat(m.def, m.beats, ev.beat);
+              break;
+            default:
+              break;
+          }
+        }, ev.at);
+      }
+    }
+    const puffs = [];
+    function puff(kind) {
+      const colour = kind === "hearts" ? "#e78f8f" : kind === "droplets" ? "#8ecad6" : "#ffe9a8";
+      for (let i = 0; i < 5; i++) {
+        const m = new Mesh(
+          new BoxGeometry(0.1, 0.1, 0.1),
+          new MeshBasicMaterial({ color: colour, transparent: true })
+        );
+        m.position.set(
+          player.x + (Math.random() - 0.5) * 0.5,
+          1 + Math.random() * 0.2,
+          player.z + (Math.random() - 0.5) * 0.5
+        );
+        scene.add(m);
+        puffs.push({ mesh: m, vy: 0.5 + Math.random() * 0.4, life: 0.9 });
       }
     }
     const keys = /* @__PURE__ */ new Set();
@@ -30865,235 +31233,24 @@ void main() {
       if (row) rows.push(row);
       return rows;
     }
-    function drawTightTitle(text, y, color, shadow) {
-      const full = textWidth(text, 1);
-      if (full <= internalW - 6) {
-        drawText(hctx, text, Math.round((internalW - full) / 2), y, color, 1, shadow);
-        return;
-      }
-      const pitch = 5;
-      const tw = text.length * pitch - 1;
-      let x = Math.round((internalW - tw) / 2);
-      for (const ch of text.toUpperCase()) {
-        drawText(hctx, ch, x, y, color, 1, shadow);
-        x += pitch;
-      }
-    }
-    function drawMap() {
-      const w = internalW;
-      const h = internalH;
-      hctx.clearRect(0, 0, w, h);
-      hctx.fillStyle = P.ink;
-      hctx.fillRect(0, 0, w, h);
-      const narrow = w < 170;
-      const dot = Math.max(2, Math.round(w / 90));
-      const pad = narrow ? 2 : 6;
-      const slot = narrow ? 9 : 10;
-      const stripH = 14;
-      const titleH = 9;
-      const legendH = 11;
-      const gap = narrow ? 6 : 8;
-      const underRows = narrow ? 2 : 1;
-      const availW = w - pad * 2;
-      const availH = h - titleH - stripH - underRows * 10 - gap * 2 - 16;
-      const k = Math.min(availW / MAP_W, availH / MAP_H);
-      const mw = Math.max(8, Math.round(MAP_W * k));
-      const mh = Math.max(6, Math.round(MAP_H * k));
-      const blockH = titleH + gap + stripH + gap + mh + gap + underRows * 10;
-      const ox = Math.round((w - mw) / 2);
-      let oy = Math.round((h - blockH) / 2) + titleH + gap + stripH + gap;
-      const detailed = mw >= 120;
-      drawTightTitle(TEXT.map.title, Math.round((h - blockH) / 2), P.paper, "rgba(47,38,32,0.6)");
-      {
-        const stripW = spots.length * slot + 4;
-        const sx = Math.round((w - stripW) / 2);
-        const sy = Math.round((h - blockH) / 2) + titleH + gap;
-        hctx.fillStyle = "rgba(251,241,220,0.12)";
-        hctx.fillRect(sx, sy, stripW, stripH);
-        spots.forEach((sp, i) => {
-          const bx2 = sx + 2 + i * slot;
-          const by = sy + 3;
-          if (sp.found) {
-            hctx.fillStyle = P.paper;
-            hctx.fillRect(bx2, by, slot - 3, 8);
-          } else {
-            hctx.fillStyle = "rgba(251,241,220,0.32)";
-            hctx.fillRect(bx2, by, slot - 3, 8);
-            hctx.fillStyle = P.paper;
-            hctx.fillRect(bx2 + 1, by + 3, slot - 5, 2);
-          }
-        });
-      }
-      hctx.fillStyle = P.paperEdge;
-      hctx.fillRect(ox - 2, oy - 2, mw + 4, mh + 4);
-      hctx.fillStyle = P.grass1;
-      hctx.fillRect(ox, oy, mw, mh);
-      const X = (tx) => Math.round(ox + tx * k);
-      const Y = (ty) => Math.round(oy + ty * k);
-      const box2 = (x0, y0, x1, y1, col) => {
-        hctx.fillStyle = col;
-        hctx.fillRect(X(x0), Y(y0), Math.max(1, X(x1) - X(x0)), Math.max(1, Y(y1) - Y(y0)));
-      };
-      for (const t of TREES) {
-        const r = Math.max(1, Math.round(k * 0.9));
-        hctx.fillStyle = P.leaf2;
-        hctx.fillRect(X(t[0] + 0.5) - r, Y(t[1] + 0.5) - r, r * 2 + 1, r * 2 + 1);
-      }
-      hctx.strokeStyle = P.path;
-      hctx.lineWidth = Math.max(1, Math.round(k * 1.6));
-      hctx.lineCap = "round";
-      for (const seg of PATHS) {
-        hctx.beginPath();
-        seg.forEach((pt, i) => {
-          if (i === 0) hctx.moveTo(X(pt[0]), Y(pt[1]));
-          else hctx.lineTo(X(pt[0]), Y(pt[1]));
-        });
-        hctx.stroke();
-      }
-      hctx.lineWidth = 1;
-      hctx.fillStyle = P.water;
-      hctx.beginPath();
-      hctx.ellipse(X(POND.tx), Y(POND.ty), Math.max(2, POND.rx * k), Math.max(1, POND.ry * k), 0, 0, Math.PI * 2);
-      hctx.fill();
-      box2(GARDEN.x0, GARDEN.y0, GARDEN.x1 + 1, GARDEN.y1 + 1, P.leaf3);
-      box2(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.wall);
-      if (detailed) {
-        for (const room of ROOMS) box2(room.x0, room.y0, room.x1, room.y1, P.floor2);
-        for (const room of ROOMS) {
-          hctx.fillStyle = P.wallShade;
-          const x0 = X(room.x0);
-          const y0 = Y(room.y0);
-          const x1 = X(room.x1);
-          const y1 = Y(room.y1);
-          hctx.fillRect(x0, y0, Math.max(1, x1 - x0), 1);
-          hctx.fillRect(x0, y1 - 1, Math.max(1, x1 - x0), 1);
-          hctx.fillRect(x0, y0, 1, Math.max(1, y1 - y0));
-          hctx.fillRect(x1 - 1, y0, 1, Math.max(1, y1 - y0));
-        }
-      } else {
-        box2(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.floor2);
-        box2(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y0 + 1, P.roof);
-      }
-      const markers = [];
-      const mark2 = (px2, py, half) => {
-        markers.push({ x: px2 - half - 1, y: py - half - 1, w: half * 2 + 3, h: half * 2 + 3 });
-      };
-      for (const sp of spots) mark2(X(sp.x + MAP_W / 2), Y(sp.z + MAP_H / 2), dot + 1);
-      for (const m of family) if (present(m)) mark2(X(m.x + MAP_W / 2), Y(m.z + MAP_H / 2), m.id === "human" ? dot + 2 : dot - 1);
-      mark2(X(player.x + MAP_W / 2), Y(player.z + MAP_H / 2), dot + 3);
-      if (detailed) {
-        const placed = [];
-        const clash = (r) => placed.some((p) => r.x < p.x + p.w + 2 && r.x + r.w > p.x - 2 && r.y < p.y + p.h + 2 && r.y + r.h > p.y - 2) || markers.some((m) => r.x < m.x + m.w + 1 && r.x + r.w > m.x - 1 && r.y < m.y + m.h + 1 && r.y + r.h > m.y - 1);
-        const name = (text, lx, ly, plate2) => {
-          const tw = textWidth(text, 1);
-          const tries = [
-            [0, 0],
-            [0, 11],
-            [0, -11],
-            [0, 22],
-            [0, -22],
-            [-(tw + 6), 0],
-            [6, 0],
-            [-(tw + 6), 11],
-            [6, 11],
-            [-(tw + 6), -11],
-            [6, -11]
-          ];
-          for (const [dx, dy] of tries) {
-            const px2 = lx + dx;
-            const py = ly + dy;
-            if (px2 < ox + 2 || px2 + tw + 2 > ox + mw - 2) continue;
-            if (py < oy + 2 || py + 9 > oy + mh - 2) continue;
-            if (clash({ x: px2 - 2, y: py - 1, w: tw + 4, h: 9 })) continue;
-            placed.push({ x: px2 - 2, y: py - 1, w: tw + 4, h: 9 });
-            if (plate2) {
-              hctx.fillStyle = "rgba(47,38,32,0.6)";
-              hctx.fillRect(px2 - 2, py - 1, tw + 4, 9);
-              drawText(hctx, text, px2, py, P.paper, 1);
-            } else {
-              drawText(hctx, text, px2, py, P.paperEdge, 1, "rgba(47,38,32,0.75)");
-            }
-            return;
-          }
-        };
-        name("HOUSE", X(HOUSE.x0), Y(HOUSE.y1 + 1) + 3, true);
-        name("GARDEN", X(GARDEN.x1 + 1) + 2, Y(GARDEN.y0 + 2), true);
-        name("POND", X(POND.tx - 3), Y(POND.ty - POND.ry) - 12, false);
-      }
-      for (const sp of spots) {
-        const px2 = X(sp.x + MAP_W / 2);
-        const py = Y(sp.z + MAP_H / 2);
-        const s2 = dot + 1;
-        hctx.fillStyle = P.panel;
-        hctx.fillRect(px2 - s2, py - s2, s2 * 2 + 1, s2 * 2 + 1);
-        if (sp.found) {
-          hctx.fillStyle = P.sparkle;
-          hctx.fillRect(px2 - s2 + 1, py - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
-        } else {
-          hctx.fillStyle = P.paper;
-          hctx.fillRect(px2 - s2 + 1, py - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
-          hctx.fillStyle = P.inkSoft;
-          hctx.fillRect(px2, py, 1, 1);
-        }
-      }
-      for (const m of family) {
-        if (!present(m)) continue;
-        const ax = X(m.x + MAP_W / 2);
-        const ay = Y(m.z + MAP_H / 2);
-        const mine = m.id === "human";
-        const r = mine ? dot + 1 : Math.max(1, dot - 1);
-        hctx.fillStyle = P.panel;
-        hctx.fillRect(ax - r, ay - r, r * 2 + 1, r * 2 + 1);
-        hctx.fillStyle = m.shirt;
-        hctx.fillRect(ax - r + 1, ay - r + 1, r * 2 - 1, r * 2 - 1);
-        if (mine) {
-          hctx.fillStyle = P.paper;
-          hctx.fillRect(ax - r - 2, ay - r - 2, r * 2 + 5, 2);
-          hctx.fillRect(ax - r - 2, ay + r, r * 2 + 5, 2);
-          hctx.fillRect(ax - r - 2, ay - r - 2, 2, r * 2 + 5);
-          hctx.fillRect(ax + r, ay - r - 2, 2, r * 2 + 5);
-        }
-      }
-      {
-        const hx = X(player.x + MAP_W / 2);
-        const hy = Y(player.z + MAP_H / 2);
-        const hd = dot + 3;
-        hctx.fillStyle = P.panel;
-        hctx.fillRect(hx - hd, hy - hd, hd * 2 + 1, hd * 2 + 1);
-        hctx.fillStyle = Math.sin(performance.now() / 180) > 0 ? P.coatHi : P.fur;
-        hctx.fillRect(hx - hd + 1, hy - hd + 1, hd * 2 - 1, hd * 2 - 1);
-        hctx.fillStyle = P.furDeep;
-        hctx.fillRect(hx - 2, hy - 2, 5, 5);
-        hctx.fillStyle = P.paper;
-        hctx.fillRect(hx - 1, hy - 1, 2, 2);
-      }
-      const legend = TEXT.map.here;
-      const hint = TOUCH2 ? TEXT.map.close : TEXT.map.key + " TO CLOSE";
-      const ring = 7;
-      const legendW = ring + 4 + textWidth(legend, 1);
-      const hintW = textWidth(hint, 1);
-      const rowY = oy + mh + 5;
-      const drawLegend = (lx, ly) => {
-        hctx.fillStyle = P.panel;
-        hctx.fillRect(lx, ly + 1, ring, ring);
-        hctx.fillStyle = P.paper;
-        hctx.fillRect(lx + 1, ly + 2, ring - 2, ring - 2);
-        hctx.fillStyle = P.panel;
-        hctx.fillRect(lx + 2, ly + 3, ring - 4, ring - 4);
-        drawText(hctx, legend, lx + ring + 4, ly, P.paperEdge, 1, "rgba(47,38,32,0.6)");
-      };
-      if (narrow) {
-        drawLegend(Math.round((w - legendW) / 2), rowY);
-        drawText(hctx, hint, Math.round((w - hintW) / 2), rowY + 11, P.paperEdge, 1, "rgba(47,38,32,0.6)");
-      } else {
-        drawLegend(ox, rowY);
-        drawText(hctx, hint, ox + mw - hintW, rowY, P.paperEdge, 1, "rgba(47,38,32,0.6)");
-      }
+    function drawMap2() {
+      drawMap(hctx, internalW, internalH, 1, {
+        spots: spots.map((sp) => ({ x: sp.x + MAP_W / 2, y: sp.z + MAP_H / 2, found: sp.found })),
+        people: family.filter((m) => present(m)).map((m) => ({ x: m.x + MAP_W / 2, y: m.z + MAP_H / 2, shirt: m.shirt, mine: m.id === "human" })),
+        player: { x: player.x + MAP_W / 2, y: player.z + MAP_H / 2 },
+        items: spots.map((sp) => sp.item),
+        found: Object.fromEntries(spots.map((sp) => [sp.item, sp.found])),
+        touch: TOUCH2,
+        title: TEXT.map.title,
+        here: TEXT.map.here,
+        close: TEXT.map.close,
+        key: TEXT.map.key
+      });
     }
     function drawHud() {
       hctx.clearRect(0, 0, internalW, internalH);
       if (mapOpen) {
-        drawMap();
+        drawMap2();
         return;
       }
       const u = 1;
@@ -31102,6 +31259,7 @@ void main() {
         found: Object.fromEntries(spots.map((sp) => [sp.item, sp.found])),
         clock: clockText(),
         goal: null,
+        prompt: currentPrompt(),
         plate: plate ? { who: plate.who, text: plate.text, think: false, alpha: Math.min(1, plate.life / 0.35) } : null,
         end: ended ? { headline: TEXT.ending.headline, sub: TEXT.ending.line } : null
       };
@@ -31111,7 +31269,11 @@ void main() {
       drawClock(hctx, internalW, at, state, u);
       mapButton = drawMapButton(hctx, at, u);
       if (state.end) drawEndCard(hctx, internalW, internalH, state.end, u);
-      if (state.plate) drawPlate(hctx, internalW, internalH - 5 * u, state.plate, u);
+      let plateH = 0;
+      if (state.plate) plateH = drawPlate(hctx, internalW, internalH - 5 * u, state.plate, u);
+      if (state.prompt) {
+        drawPrompt(hctx, internalW, internalH - 8 * u - plateH - 13 * u, state.prompt, u);
+      }
     }
     const clock = new Clock();
     let started = false;
@@ -31168,7 +31330,22 @@ void main() {
       sun.target.updateMatrixWorld();
       dayMinutes = (dayMinutes + dt * MINUTES_PER_SECOND) % 1440;
       updateLight();
-      for (const m of family) m.group.visible = present(m);
+      for (const m of family) {
+        m.group.visible = present(m);
+        tickBeat(m.beats, dt);
+      }
+      for (let i = puffs.length - 1; i >= 0; i--) {
+        const p = puffs[i];
+        p.life -= dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.material.opacity = Math.max(0, p.life);
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          p.mesh.geometry.dispose();
+          p.mesh.material.dispose();
+          puffs.splice(i, 1);
+        }
+      }
       if (plate) {
         plate.life -= dt;
         if (plate.life <= 0) plate = null;

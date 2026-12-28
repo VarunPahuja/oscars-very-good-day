@@ -1559,9 +1559,6 @@
     return acc;
   }, {});
 
-  // src/game/content/agenda.ts
-  var AGENDA = [];
-
   // src/game/content/people.ts
   var CAST = [
     {
@@ -1905,6 +1902,230 @@
       pillows: "PILLOWS FLOOFED"
     }
   };
+
+  // src/shared/map.ts
+  function drawTightTitle(ctx, w, text, y, color, shadow) {
+    const full = textWidth(text, 1);
+    if (full <= w - 6) {
+      drawText(ctx, text, Math.round((w - full) / 2), y, color, 1, shadow);
+      return;
+    }
+    const pitch = 5;
+    const tw = text.length * pitch - 1;
+    let x = Math.round((w - tw) / 2);
+    for (const ch of text.toUpperCase()) {
+      drawText(ctx, ch, x, y, color, 1, shadow);
+      x += pitch;
+    }
+  }
+  function drawMap(ctx, w, h, u, data) {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = P.ink;
+    ctx.fillRect(0, 0, w, h);
+    const narrow = w < 170;
+    const dot = Math.max(2, Math.round(w / 90));
+    const pad = narrow ? 2 : 6;
+    const slot = (narrow ? 9 : 10) * u;
+    const stripH = 14;
+    const titleH = 9;
+    const legendH = 11;
+    const gap = narrow ? 6 : 8;
+    const underRows = narrow ? 2 : 1;
+    const availW = w - pad * 2;
+    const availH = h - titleH - stripH - underRows * 10 - gap * 2 - 16;
+    const k = Math.min(availW / MAP_W, availH / MAP_H);
+    const mw = Math.max(8, Math.round(MAP_W * k));
+    const mh = Math.max(6, Math.round(MAP_H * k));
+    const blockH = titleH + gap + stripH + gap + mh + gap + underRows * 10;
+    const ox = Math.round((w - mw) / 2);
+    let oy = Math.round((h - blockH) / 2) + titleH + gap + stripH + gap;
+    const detailed = mw >= 120;
+    drawTightTitle(ctx, w, data.title, Math.round((h - blockH) / 2), P.paper, "rgba(47,38,32,0.6)");
+    {
+      const stripW = data.items.length * slot + 4;
+      const sx = Math.round((w - stripW) / 2);
+      const sy = Math.round((h - blockH) / 2) + titleH + gap;
+      ctx.fillStyle = "rgba(251,241,220,0.12)";
+      ctx.fillRect(sx, sy, stripW, stripH);
+      data.items.forEach((id, i) => {
+        const bx2 = sx + 2 + i * slot;
+        const by = sy + 3;
+        if (data.found[id]) {
+          ctx.fillStyle = P.paper;
+          ctx.fillRect(bx2, by, slot - 3, 8);
+        } else {
+          ctx.fillStyle = "rgba(251,241,220,0.32)";
+          ctx.fillRect(bx2, by, slot - 3, 8);
+          ctx.fillStyle = P.paper;
+          ctx.fillRect(bx2 + 1, by + 3, slot - 5, 2);
+        }
+      });
+    }
+    ctx.fillStyle = P.paperEdge;
+    ctx.fillRect(ox - 2, oy - 2, mw + 4, mh + 4);
+    ctx.fillStyle = P.grass1;
+    ctx.fillRect(ox, oy, mw, mh);
+    const X = (tx) => Math.round(ox + tx * k);
+    const Y = (ty) => Math.round(oy + ty * k);
+    const box = (x0, y0, x1, y1, col) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(X(x0), Y(y0), Math.max(1, X(x1) - X(x0)), Math.max(1, Y(y1) - Y(y0)));
+    };
+    for (const t of TREES) {
+      const r = Math.max(1, Math.round(k * 0.9));
+      ctx.fillStyle = P.leaf2;
+      ctx.fillRect(X(t[0] + 0.5) - r, Y(t[1] + 0.5) - r, r * 2 + 1, r * 2 + 1);
+    }
+    ctx.strokeStyle = P.path;
+    ctx.lineWidth = Math.max(1, Math.round(k * 1.6));
+    ctx.lineCap = "round";
+    for (const seg of PATHS) {
+      ctx.beginPath();
+      seg.forEach((pt, i) => {
+        if (i === 0) ctx.moveTo(X(pt[0]), Y(pt[1]));
+        else ctx.lineTo(X(pt[0]), Y(pt[1]));
+      });
+      ctx.stroke();
+    }
+    ctx.lineWidth = 1;
+    ctx.fillStyle = P.water;
+    ctx.beginPath();
+    ctx.ellipse(X(POND.tx), Y(POND.ty), Math.max(2, POND.rx * k), Math.max(1, POND.ry * k), 0, 0, Math.PI * 2);
+    ctx.fill();
+    box(GARDEN.x0, GARDEN.y0, GARDEN.x1 + 1, GARDEN.y1 + 1, P.leaf3);
+    box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.wall);
+    if (detailed) {
+      for (const room of ROOMS) box(room.x0, room.y0, room.x1, room.y1, P.floor2);
+      for (const room of ROOMS) {
+        ctx.fillStyle = P.wallShade;
+        const x0 = X(room.x0);
+        const y0 = Y(room.y0);
+        const x1 = X(room.x1);
+        const y1 = Y(room.y1);
+        ctx.fillRect(x0, y0, Math.max(1, x1 - x0), 1);
+        ctx.fillRect(x0, y1 - 1, Math.max(1, x1 - x0), 1);
+        ctx.fillRect(x0, y0, 1, Math.max(1, y1 - y0));
+        ctx.fillRect(x1 - 1, y0, 1, Math.max(1, y1 - y0));
+      }
+    } else {
+      box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.floor2);
+      box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y0 + 1, P.roof);
+    }
+    const markers = [];
+    const mark = (px2, py, half) => {
+      markers.push({ x: px2 - half - 1, y: py - half - 1, w: half * 2 + 3, h: half * 2 + 3 });
+    };
+    for (const sp of data.spots) mark(X(sp.x + MAP_W / 2), Y(sp.z + MAP_H / 2), dot + 1);
+    for (const m of data.people) mark(X(m.x + MAP_W / 2), Y(m.z + MAP_H / 2), m.id === "human" ? dot + 2 : dot - 1);
+    mark(X(data.player.x), Y(data.player.y), dot + 3);
+    if (detailed) {
+      const placed = [];
+      const clash = (r) => placed.some((p) => r.x < p.x + p.w + 2 && r.x + r.w > p.x - 2 && r.y < p.y + p.h + 2 && r.y + r.h > p.y - 2) || markers.some((m) => r.x < m.x + m.w + 1 && r.x + r.w > m.x - 1 && r.y < m.y + m.h + 1 && r.y + r.h > m.y - 1);
+      const name = (text, lx, ly, plate) => {
+        const tw = textWidth(text, 1);
+        const tries = [
+          [0, 0],
+          [0, 11],
+          [0, -11],
+          [0, 22],
+          [0, -22],
+          [-(tw + 6), 0],
+          [6, 0],
+          [-(tw + 6), 11],
+          [6, 11],
+          [-(tw + 6), -11],
+          [6, -11]
+        ];
+        for (const [dx, dy] of tries) {
+          const px2 = lx + dx;
+          const py = ly + dy;
+          if (px2 < ox + 2 || px2 + tw + 2 > ox + mw - 2) continue;
+          if (py < oy + 2 || py + 9 > oy + mh - 2) continue;
+          if (clash({ x: px2 - 2, y: py - 1, w: tw + 4, h: 9 })) continue;
+          placed.push({ x: px2 - 2, y: py - 1, w: tw + 4, h: 9 });
+          if (plate) {
+            ctx.fillStyle = "rgba(47,38,32,0.6)";
+            ctx.fillRect(px2 - 2, py - 1, tw + 4, 9);
+            drawText(ctx, text, px2, py, P.paper, 1);
+          } else {
+            drawText(ctx, text, px2, py, P.paperEdge, 1, "rgba(47,38,32,0.75)");
+          }
+          return;
+        }
+      };
+      name("HOUSE", X(HOUSE.x0), Y(HOUSE.y1 + 1) + 3, true);
+      name("GARDEN", X(GARDEN.x1 + 1) + 2, Y(GARDEN.y0 + 2), true);
+      name("POND", X(POND.tx - 3), Y(POND.ty - POND.ry) - 12, false);
+    }
+    for (const sp of data.spots) {
+      const px2 = X(sp.x);
+      const py = Y(sp.y);
+      const s2 = dot + 1;
+      ctx.fillStyle = P.panel;
+      ctx.fillRect(px2 - s2, py - s2, s2 * 2 + 1, s2 * 2 + 1);
+      if (sp.found) {
+        ctx.fillStyle = P.sparkle;
+        ctx.fillRect(px2 - s2 + 1, py - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
+      } else {
+        ctx.fillStyle = P.paper;
+        ctx.fillRect(px2 - s2 + 1, py - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
+        ctx.fillStyle = P.inkSoft;
+        ctx.fillRect(px2, py, 1, 1);
+      }
+    }
+    for (const m of data.people) {
+      const ax = X(m.x);
+      const ay = Y(m.y);
+      const mine = m.mine;
+      const r = mine ? dot + 1 : Math.max(1, dot - 1);
+      ctx.fillStyle = P.panel;
+      ctx.fillRect(ax - r, ay - r, r * 2 + 1, r * 2 + 1);
+      ctx.fillStyle = m.shirt;
+      ctx.fillRect(ax - r + 1, ay - r + 1, r * 2 - 1, r * 2 - 1);
+      if (mine) {
+        ctx.fillStyle = P.paper;
+        ctx.fillRect(ax - r - 2, ay - r - 2, r * 2 + 5, 2);
+        ctx.fillRect(ax - r - 2, ay + r, r * 2 + 5, 2);
+        ctx.fillRect(ax - r - 2, ay - r - 2, 2, r * 2 + 5);
+        ctx.fillRect(ax + r, ay - r - 2, 2, r * 2 + 5);
+      }
+    }
+    {
+      const hx = X(data.player.x);
+      const hy = Y(data.player.y);
+      const hd = dot + 3;
+      ctx.fillStyle = P.panel;
+      ctx.fillRect(hx - hd, hy - hd, hd * 2 + 1, hd * 2 + 1);
+      ctx.fillStyle = Math.sin(performance.now() / 180) > 0 ? P.coatHi : P.fur;
+      ctx.fillRect(hx - hd + 1, hy - hd + 1, hd * 2 - 1, hd * 2 - 1);
+      ctx.fillStyle = P.furDeep;
+      ctx.fillRect(hx - 2, hy - 2, 5, 5);
+      ctx.fillStyle = P.paper;
+      ctx.fillRect(hx - 1, hy - 1, 2, 2);
+    }
+    const legend = data.here;
+    const hint = data.touch ? data.close : data.key + " TO CLOSE";
+    const ring = 7;
+    const legendW = ring + 4 + textWidth(legend, 1);
+    const hintW = textWidth(hint, 1);
+    const rowY = oy + mh + 5;
+    const drawLegend = (lx, ly) => {
+      ctx.fillStyle = P.panel;
+      ctx.fillRect(lx, ly + 1, ring, ring);
+      ctx.fillStyle = P.paper;
+      ctx.fillRect(lx + 1, ly + 2, ring - 2, ring - 2);
+      ctx.fillStyle = P.panel;
+      ctx.fillRect(lx + 2, ly + 3, ring - 4, ring - 4);
+      drawText(ctx, legend, lx + ring + 4, ly, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+    };
+    if (narrow) {
+      drawLegend(Math.round((w - legendW) / 2), rowY);
+      drawText(ctx, hint, Math.round((w - hintW) / 2), rowY + 11, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+    } else {
+      drawLegend(ox, rowY);
+      drawText(ctx, hint, ox + mw - hintW, rowY, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+    }
+  }
 
   // src/shared/beats.ts
   function newBeatState() {
@@ -3092,7 +3313,7 @@
       if (mode === "endcard") {
         drawEndCard2();
       }
-      if (mapOpen && mode === "play") drawMap();
+      if (mapOpen && mode === "play") drawMap2();
     }
     function beginUi() {
       ctx.setTransform(uiDiv * dpr, 0, 0, uiDiv * dpr, 0, 0);
@@ -3218,181 +3439,22 @@
       ctx.fillRect(px0 - 1, py0 - 7, 3, 3);
       ctx.fillRect(px0 + 4, py0 - 5, 3, 3);
     }
-    function drawMap() {
-      const w2 = viewW;
-      const h = viewH;
-      ctx.fillStyle = P.ink;
-      ctx.fillRect(0, 0, w2, h);
-      const pad = 6;
-      const top = 16;
-      const availW = w2 - pad * 2;
-      const availH = h - top - 16;
-      const mw = MAP_W * TILE;
-      const mh = MAP_H * TILE;
-      const k = Math.min(availW / mw, availH / mh);
-      const far = k < 0.12;
-      const ox = Math.round((w2 - mw * k) / 2);
-      const oy = top + Math.round((availH - mh * k) / 2);
-      ctx.fillStyle = P.paperEdge;
-      ctx.fillRect(ox - 3, oy - 3, Math.round(mw * k) + 6, Math.round(mh * k) + 6);
-      ctx.fillStyle = P.grass1;
-      ctx.fillRect(ox, oy, Math.round(mw * k), Math.round(mh * k));
-      const box = (x0, y0, x1, y1, c) => {
-        ctx.fillStyle = c;
-        ctx.fillRect(
-          Math.round(ox + x0 * TILE * k),
-          Math.round(oy + y0 * TILE * k),
-          Math.max(1, Math.round((x1 - x0) * TILE * k)),
-          Math.max(1, Math.round((y1 - y0) * TILE * k))
-        );
-      };
-      const dot = Math.max(2, Math.round(w2 / 90));
-      for (const t2 of TREES) {
-        const tx = Math.round(ox + (t2[0] + 0.5) * TILE * k);
-        const ty = Math.round(oy + (t2[1] + 0.5) * TILE * k);
-        const tr = far ? Math.max(1, dot - 1) : dot;
-        ctx.fillStyle = P.leaf2;
-        ctx.fillRect(tx - tr, ty - tr, tr * 2 + 1, tr * 2 + 1);
-      }
-      ctx.strokeStyle = P.path;
-      ctx.lineWidth = Math.max(1, 8 * k);
-      ctx.lineCap = "round";
-      for (const [a, b] of PATHS) {
-        ctx.beginPath();
-        ctx.moveTo(ox + a[0] * TILE * k, oy + a[1] * TILE * k);
-        ctx.lineTo(ox + b[0] * TILE * k, oy + b[1] * TILE * k);
-        ctx.stroke();
-      }
-      ctx.lineWidth = 1;
-      ell(ctx, ox + POND.tx * TILE * k, oy + POND.ty * TILE * k, POND.rx * TILE * k, POND.ry * TILE * k, P.water);
-      box(GARDEN.x0, GARDEN.y0, GARDEN.x1 + 1, GARDEN.y1 + 1, P.leaf3);
-      box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.wall);
-      if (far) {
-        box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.floor2);
-        box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y0 + 1, P.roof);
-      }
-      for (const room of far ? [] : world.rooms) {
-        box(room.x0, room.y0, room.x1, room.y1, P.floor2);
-      }
-      for (const room of far ? [] : world.rooms) {
-        const x0 = Math.round(ox + room.x0 * TILE * k);
-        const y0 = Math.round(oy + room.y0 * TILE * k);
-        const x1 = Math.round(ox + room.x1 * TILE * k);
-        const y1 = Math.round(oy + room.y1 * TILE * k);
-        ctx.fillStyle = P.wallShade;
-        ctx.fillRect(x0, y0, Math.max(1, x1 - x0), 1);
-        ctx.fillRect(x0, y1 - 1, Math.max(1, x1 - x0), 1);
-        ctx.fillRect(x0, y0, 1, Math.max(1, y1 - y0));
-        ctx.fillRect(x1 - 1, y0, 1, Math.max(1, y1 - y0));
-      }
-      const placed = [];
-      const markerBoxes = [];
-      const markBox = (mx, my, half) => {
-        markerBoxes.push({ x: mx - half - 1, y: my - half - 1, w: half * 2 + 3, h: half * 2 + 3 });
-      };
-      for (const sp of world.spots) {
-        markBox(Math.round(ox + sp.x * k), Math.round(oy + sp.y * k), dot + 1);
-      }
-      for (const a of actors) markBox(Math.round(ox + a.x * k), Math.round(oy + a.y * k), dot);
-      markBox(Math.round(ox + oscar.x * k), Math.round(oy + oscar.y * k), dot + 2);
-      const hits = (r) => placed.some((p) => r.x < p.x + p.w + 2 && r.x + r.w > p.x - 2 && r.y < p.y + p.h + 2 && r.y + r.h > p.y - 2) || markerBoxes.some((m) => r.x < m.x + m.w + 1 && r.x + r.w > m.x - 1 && r.y < m.y + m.h + 1 && r.y + r.h > m.y - 1);
-      const label = (text, tx, ty, plate = false) => {
-        const lx = Math.round(ox + tx * TILE * k);
-        const startY = Math.round(oy + ty * TILE * k);
-        const tw = textWidth(text, 1);
-        const mapBottom = oy + Math.round(mh * k);
-        const mapRight = ox + Math.round(mw * k);
-        const tries = [
-          [0, 0],
-          [0, 10],
-          [0, 20],
-          [0, 30],
-          [0, -10],
-          [0, -20],
-          [-(tw + 10), 0],
-          [tw + 10, 0],
-          [-(tw + 10), 10],
-          [tw + 10, 10]
-        ];
-        let px2 = lx;
-        let ly = startY;
-        const box2 = { x: lx - 2, y: startY - 1, w: tw + 4, h: 9 };
-        for (const [dx, dy] of tries) {
-          px2 = lx + dx;
-          ly = startY + dy;
-          box2.x = px2 - 2;
-          box2.y = ly - 1;
-          if (px2 < ox + 2 || px2 + tw + 2 > mapRight - 2) continue;
-          if (ly < oy + 2 || ly + 9 > mapBottom - 2) continue;
-          if (!hits(box2)) break;
-        }
-        placed.push({ ...box2 });
-        if (plate) {
-          ctx.fillStyle = "rgba(47,38,32,0.6)";
-          ctx.fillRect(px2 - 2, ly - 1, tw + 4, 9);
-          drawText(ctx, text, px2, ly, P.paper, 1);
-        } else {
-          drawText(ctx, text, px2, ly, P.paperEdge, 1, "rgba(47,38,32,0.75)");
-        }
-      };
-      label("HOUSE", HOUSE.x0, HOUSE.y0 - 1.7, true);
-      label("GARDEN", GARDEN.x0, GARDEN.y0 - 1.7, true);
-      if (far) {
-        label("THE WOODS", 14, 70);
-        label("THE FIELD", 74, 92);
-      }
-      if (availW > 150) label("POND", POND.tx - 3, POND.ty + POND.ry + 0.6);
-      for (let i = 0; i < world.spots.length; i++) {
-        const sp = world.spots[i];
-        const px0 = Math.round(ox + sp.x * k);
-        const py0 = Math.round(oy + sp.y * k);
-        const s2 = dot + 1;
-        if (found[sp.item]) {
-          ctx.fillStyle = P.panel;
-          ctx.fillRect(px0 - s2, py0 - s2, s2 * 2 + 1, s2 * 2 + 1);
-          ctx.fillStyle = P.sparkle;
-          ctx.fillRect(px0 - s2 + 1, py0 - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
-        } else {
-          ctx.fillStyle = P.panel;
-          ctx.fillRect(px0 - s2, py0 - s2, s2 * 2 + 1, s2 * 2 + 1);
-          ctx.fillStyle = P.paper;
-          ctx.fillRect(px0 - s2 + 1, py0 - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
-          ctx.fillStyle = P.inkSoft;
-          ctx.fillRect(px0, py0, 1, 1);
-        }
-      }
-      for (const a of actors) {
-        const ax = Math.round(ox + a.x * k);
-        const ay = Math.round(oy + a.y * k);
-        ctx.fillStyle = P.panel;
-        ctx.fillRect(ax - dot, ay - dot, dot * 2 + 1, dot * 2 + 1);
-        ctx.fillStyle = a.def.look.shirt;
-        ctx.fillRect(ax - dot + 1, ay - dot + 1, dot * 2 - 1, dot * 2 - 1);
-      }
-      const hx = Math.round(ox + oscar.x * k);
-      const hy = Math.round(oy + oscar.y * k);
-      const hd = dot + 2;
-      ctx.fillStyle = P.panel;
-      ctx.fillRect(hx - hd, hy - hd, hd * 2 + 1, hd * 2 + 1);
-      ctx.fillStyle = Math.sin(t * 6) > 0 ? P.oscarBack : P.oscarLight;
-      ctx.fillRect(hx - hd + 1, hy - hd + 1, hd * 2 - 1, hd * 2 - 1);
-      ctx.fillStyle = P.fur;
-      ctx.fillRect(hx - 2, hy - 2, 5, 5);
-      ctx.fillStyle = P.paper;
-      ctx.fillRect(hx - 1, hy - 1, 1, 1);
-      if (AGENDA.length > 0) {
-        let ly = oy + Math.round(mh * k) + 6;
-        drawText(ctx, "OSCAR'S LIST", ox, ly, P.paper, 1, "rgba(47,38,32,0.7)");
-        ly += 10;
-        for (const item of AGENDA) {
-          const done = agendaDone.has(item.id);
-          drawText(ctx, (done ? "X " : "- ") + item.label, ox, ly, done ? P.inkSoft : P.paper, 1, "rgba(47,38,32,0.7)");
-          ly += 9;
-        }
-      }
-      drawFitted(TEXT.map.title, w2 / 2, 4, P.paper, 1, "rgba(47,38,32,0.6)");
-      const hint = isTouch() ? TEXT.map.close : TEXT.map.key + " TO CLOSE";
-      drawFitted(hint, w2 / 2, h - 11, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+    function drawMap2() {
+      drawMap(ctx, viewW, viewH, 1, {
+        spots: world.spots.map((sp) => ({ x: sp.x / TILE, y: sp.y / TILE, found: !!found[sp.item] })),
+        people: actors.filter((a) => {
+          const hrs = a.def.hours;
+          return !hrs || dayMinutes / 60 >= hrs[0] && dayMinutes / 60 < hrs[1];
+        }).map((a) => ({ x: a.x / TILE, y: a.y / TILE, shirt: a.def.look.shirt, mine: a.def.id === "human" })),
+        player: { x: oscar.x / TILE, y: oscar.y / TILE },
+        items: ITEM_IDS,
+        found,
+        touch: isTouch(),
+        title: TEXT.map.title,
+        here: TEXT.map.here,
+        close: TEXT.map.close,
+        key: TEXT.map.key
+      });
     }
     function drawTitle() {
       const w2 = viewW;
@@ -33426,235 +33488,24 @@ void main() {
       if (row) rows.push(row);
       return rows;
     }
-    function drawTightTitle(text, y, color, shadow) {
-      const full = textWidth(text, 1);
-      if (full <= internalW - 6) {
-        drawText(hctx, text, Math.round((internalW - full) / 2), y, color, 1, shadow);
-        return;
-      }
-      const pitch = 5;
-      const tw = text.length * pitch - 1;
-      let x = Math.round((internalW - tw) / 2);
-      for (const ch of text.toUpperCase()) {
-        drawText(hctx, ch, x, y, color, 1, shadow);
-        x += pitch;
-      }
-    }
-    function drawMap() {
-      const w = internalW;
-      const h = internalH;
-      hctx.clearRect(0, 0, w, h);
-      hctx.fillStyle = P.ink;
-      hctx.fillRect(0, 0, w, h);
-      const narrow = w < 170;
-      const dot = Math.max(2, Math.round(w / 90));
-      const pad = narrow ? 2 : 6;
-      const slot = narrow ? 9 : 10;
-      const stripH = 14;
-      const titleH = 9;
-      const legendH = 11;
-      const gap = narrow ? 6 : 8;
-      const underRows = narrow ? 2 : 1;
-      const availW = w - pad * 2;
-      const availH = h - titleH - stripH - underRows * 10 - gap * 2 - 16;
-      const k = Math.min(availW / MAP_W, availH / MAP_H);
-      const mw = Math.max(8, Math.round(MAP_W * k));
-      const mh = Math.max(6, Math.round(MAP_H * k));
-      const blockH = titleH + gap + stripH + gap + mh + gap + underRows * 10;
-      const ox = Math.round((w - mw) / 2);
-      let oy = Math.round((h - blockH) / 2) + titleH + gap + stripH + gap;
-      const detailed = mw >= 120;
-      drawTightTitle(TEXT.map.title, Math.round((h - blockH) / 2), P.paper, "rgba(47,38,32,0.6)");
-      {
-        const stripW = spots.length * slot + 4;
-        const sx = Math.round((w - stripW) / 2);
-        const sy = Math.round((h - blockH) / 2) + titleH + gap;
-        hctx.fillStyle = "rgba(251,241,220,0.12)";
-        hctx.fillRect(sx, sy, stripW, stripH);
-        spots.forEach((sp, i) => {
-          const bx2 = sx + 2 + i * slot;
-          const by = sy + 3;
-          if (sp.found) {
-            hctx.fillStyle = P.paper;
-            hctx.fillRect(bx2, by, slot - 3, 8);
-          } else {
-            hctx.fillStyle = "rgba(251,241,220,0.32)";
-            hctx.fillRect(bx2, by, slot - 3, 8);
-            hctx.fillStyle = P.paper;
-            hctx.fillRect(bx2 + 1, by + 3, slot - 5, 2);
-          }
-        });
-      }
-      hctx.fillStyle = P.paperEdge;
-      hctx.fillRect(ox - 2, oy - 2, mw + 4, mh + 4);
-      hctx.fillStyle = P.grass1;
-      hctx.fillRect(ox, oy, mw, mh);
-      const X = (tx) => Math.round(ox + tx * k);
-      const Y = (ty) => Math.round(oy + ty * k);
-      const box2 = (x0, y0, x1, y1, col) => {
-        hctx.fillStyle = col;
-        hctx.fillRect(X(x0), Y(y0), Math.max(1, X(x1) - X(x0)), Math.max(1, Y(y1) - Y(y0)));
-      };
-      for (const t of TREES) {
-        const r = Math.max(1, Math.round(k * 0.9));
-        hctx.fillStyle = P.leaf2;
-        hctx.fillRect(X(t[0] + 0.5) - r, Y(t[1] + 0.5) - r, r * 2 + 1, r * 2 + 1);
-      }
-      hctx.strokeStyle = P.path;
-      hctx.lineWidth = Math.max(1, Math.round(k * 1.6));
-      hctx.lineCap = "round";
-      for (const seg of PATHS) {
-        hctx.beginPath();
-        seg.forEach((pt, i) => {
-          if (i === 0) hctx.moveTo(X(pt[0]), Y(pt[1]));
-          else hctx.lineTo(X(pt[0]), Y(pt[1]));
-        });
-        hctx.stroke();
-      }
-      hctx.lineWidth = 1;
-      hctx.fillStyle = P.water;
-      hctx.beginPath();
-      hctx.ellipse(X(POND.tx), Y(POND.ty), Math.max(2, POND.rx * k), Math.max(1, POND.ry * k), 0, 0, Math.PI * 2);
-      hctx.fill();
-      box2(GARDEN.x0, GARDEN.y0, GARDEN.x1 + 1, GARDEN.y1 + 1, P.leaf3);
-      box2(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.wall);
-      if (detailed) {
-        for (const room of ROOMS) box2(room.x0, room.y0, room.x1, room.y1, P.floor2);
-        for (const room of ROOMS) {
-          hctx.fillStyle = P.wallShade;
-          const x0 = X(room.x0);
-          const y0 = Y(room.y0);
-          const x1 = X(room.x1);
-          const y1 = Y(room.y1);
-          hctx.fillRect(x0, y0, Math.max(1, x1 - x0), 1);
-          hctx.fillRect(x0, y1 - 1, Math.max(1, x1 - x0), 1);
-          hctx.fillRect(x0, y0, 1, Math.max(1, y1 - y0));
-          hctx.fillRect(x1 - 1, y0, 1, Math.max(1, y1 - y0));
-        }
-      } else {
-        box2(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.floor2);
-        box2(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y0 + 1, P.roof);
-      }
-      const markers = [];
-      const mark2 = (px2, py, half) => {
-        markers.push({ x: px2 - half - 1, y: py - half - 1, w: half * 2 + 3, h: half * 2 + 3 });
-      };
-      for (const sp of spots) mark2(X(sp.x + MAP_W / 2), Y(sp.z + MAP_H / 2), dot + 1);
-      for (const m of family) if (present(m)) mark2(X(m.x + MAP_W / 2), Y(m.z + MAP_H / 2), m.id === "human" ? dot + 2 : dot - 1);
-      mark2(X(player.x + MAP_W / 2), Y(player.z + MAP_H / 2), dot + 3);
-      if (detailed) {
-        const placed = [];
-        const clash = (r) => placed.some((p) => r.x < p.x + p.w + 2 && r.x + r.w > p.x - 2 && r.y < p.y + p.h + 2 && r.y + r.h > p.y - 2) || markers.some((m) => r.x < m.x + m.w + 1 && r.x + r.w > m.x - 1 && r.y < m.y + m.h + 1 && r.y + r.h > m.y - 1);
-        const name = (text, lx, ly, plate2) => {
-          const tw = textWidth(text, 1);
-          const tries = [
-            [0, 0],
-            [0, 11],
-            [0, -11],
-            [0, 22],
-            [0, -22],
-            [-(tw + 6), 0],
-            [6, 0],
-            [-(tw + 6), 11],
-            [6, 11],
-            [-(tw + 6), -11],
-            [6, -11]
-          ];
-          for (const [dx, dy] of tries) {
-            const px2 = lx + dx;
-            const py = ly + dy;
-            if (px2 < ox + 2 || px2 + tw + 2 > ox + mw - 2) continue;
-            if (py < oy + 2 || py + 9 > oy + mh - 2) continue;
-            if (clash({ x: px2 - 2, y: py - 1, w: tw + 4, h: 9 })) continue;
-            placed.push({ x: px2 - 2, y: py - 1, w: tw + 4, h: 9 });
-            if (plate2) {
-              hctx.fillStyle = "rgba(47,38,32,0.6)";
-              hctx.fillRect(px2 - 2, py - 1, tw + 4, 9);
-              drawText(hctx, text, px2, py, P.paper, 1);
-            } else {
-              drawText(hctx, text, px2, py, P.paperEdge, 1, "rgba(47,38,32,0.75)");
-            }
-            return;
-          }
-        };
-        name("HOUSE", X(HOUSE.x0), Y(HOUSE.y1 + 1) + 3, true);
-        name("GARDEN", X(GARDEN.x1 + 1) + 2, Y(GARDEN.y0 + 2), true);
-        name("POND", X(POND.tx - 3), Y(POND.ty - POND.ry) - 12, false);
-      }
-      for (const sp of spots) {
-        const px2 = X(sp.x + MAP_W / 2);
-        const py = Y(sp.z + MAP_H / 2);
-        const s2 = dot + 1;
-        hctx.fillStyle = P.panel;
-        hctx.fillRect(px2 - s2, py - s2, s2 * 2 + 1, s2 * 2 + 1);
-        if (sp.found) {
-          hctx.fillStyle = P.sparkle;
-          hctx.fillRect(px2 - s2 + 1, py - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
-        } else {
-          hctx.fillStyle = P.paper;
-          hctx.fillRect(px2 - s2 + 1, py - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
-          hctx.fillStyle = P.inkSoft;
-          hctx.fillRect(px2, py, 1, 1);
-        }
-      }
-      for (const m of family) {
-        if (!present(m)) continue;
-        const ax = X(m.x + MAP_W / 2);
-        const ay = Y(m.z + MAP_H / 2);
-        const mine = m.id === "human";
-        const r = mine ? dot + 1 : Math.max(1, dot - 1);
-        hctx.fillStyle = P.panel;
-        hctx.fillRect(ax - r, ay - r, r * 2 + 1, r * 2 + 1);
-        hctx.fillStyle = m.shirt;
-        hctx.fillRect(ax - r + 1, ay - r + 1, r * 2 - 1, r * 2 - 1);
-        if (mine) {
-          hctx.fillStyle = P.paper;
-          hctx.fillRect(ax - r - 2, ay - r - 2, r * 2 + 5, 2);
-          hctx.fillRect(ax - r - 2, ay + r, r * 2 + 5, 2);
-          hctx.fillRect(ax - r - 2, ay - r - 2, 2, r * 2 + 5);
-          hctx.fillRect(ax + r, ay - r - 2, 2, r * 2 + 5);
-        }
-      }
-      {
-        const hx = X(player.x + MAP_W / 2);
-        const hy = Y(player.z + MAP_H / 2);
-        const hd = dot + 3;
-        hctx.fillStyle = P.panel;
-        hctx.fillRect(hx - hd, hy - hd, hd * 2 + 1, hd * 2 + 1);
-        hctx.fillStyle = Math.sin(performance.now() / 180) > 0 ? P.coatHi : P.fur;
-        hctx.fillRect(hx - hd + 1, hy - hd + 1, hd * 2 - 1, hd * 2 - 1);
-        hctx.fillStyle = P.furDeep;
-        hctx.fillRect(hx - 2, hy - 2, 5, 5);
-        hctx.fillStyle = P.paper;
-        hctx.fillRect(hx - 1, hy - 1, 2, 2);
-      }
-      const legend = TEXT.map.here;
-      const hint = TOUCH2 ? TEXT.map.close : TEXT.map.key + " TO CLOSE";
-      const ring = 7;
-      const legendW = ring + 4 + textWidth(legend, 1);
-      const hintW = textWidth(hint, 1);
-      const rowY = oy + mh + 5;
-      const drawLegend = (lx, ly) => {
-        hctx.fillStyle = P.panel;
-        hctx.fillRect(lx, ly + 1, ring, ring);
-        hctx.fillStyle = P.paper;
-        hctx.fillRect(lx + 1, ly + 2, ring - 2, ring - 2);
-        hctx.fillStyle = P.panel;
-        hctx.fillRect(lx + 2, ly + 3, ring - 4, ring - 4);
-        drawText(hctx, legend, lx + ring + 4, ly, P.paperEdge, 1, "rgba(47,38,32,0.6)");
-      };
-      if (narrow) {
-        drawLegend(Math.round((w - legendW) / 2), rowY);
-        drawText(hctx, hint, Math.round((w - hintW) / 2), rowY + 11, P.paperEdge, 1, "rgba(47,38,32,0.6)");
-      } else {
-        drawLegend(ox, rowY);
-        drawText(hctx, hint, ox + mw - hintW, rowY, P.paperEdge, 1, "rgba(47,38,32,0.6)");
-      }
+    function drawMap2() {
+      drawMap(hctx, internalW, internalH, 1, {
+        spots: spots.map((sp) => ({ x: sp.x + MAP_W / 2, y: sp.z + MAP_H / 2, found: sp.found })),
+        people: family.filter((m) => present(m)).map((m) => ({ x: m.x + MAP_W / 2, y: m.z + MAP_H / 2, shirt: m.shirt, mine: m.id === "human" })),
+        player: { x: player.x + MAP_W / 2, y: player.z + MAP_H / 2 },
+        items: spots.map((sp) => sp.item),
+        found: Object.fromEntries(spots.map((sp) => [sp.item, sp.found])),
+        touch: TOUCH2,
+        title: TEXT.map.title,
+        here: TEXT.map.here,
+        close: TEXT.map.close,
+        key: TEXT.map.key
+      });
     }
     function drawHud() {
       hctx.clearRect(0, 0, internalW, internalH);
       if (mapOpen) {
-        drawMap();
+        drawMap2();
         return;
       }
       const u = 1;
