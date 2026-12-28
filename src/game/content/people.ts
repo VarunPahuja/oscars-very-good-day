@@ -145,7 +145,7 @@ export const CAST: Character[] = [
         // Him. Physical stuff only: rough play and wrestling, no cuddles. He
         // starts it, or Oscar asks him to play.
         id: 'human',
-        name: 'Human',
+        name: 'Varun',
         at: { x: 16.6, y: 19.4 },
         look: {
             shirt: '#7b8794', shirtDark: '#65707b', skin: '#c98d67', hair: '#241c1a',

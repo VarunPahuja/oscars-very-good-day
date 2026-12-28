@@ -1654,7 +1654,7 @@ var Oscar = (() => {
       // Him. Physical stuff only: rough play and wrestling, no cuddles. He
       // starts it, or Oscar asks him to play.
       id: "human",
-      name: "Human",
+      name: "Varun",
       at: { x: 16.6, y: 19.4 },
       look: {
         shirt: "#7b8794",
