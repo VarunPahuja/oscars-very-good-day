@@ -239,6 +239,10 @@ export interface Look {
     skin: string;
     hair: string;
     glasses?: boolean;
+    /** A work apron over the clothes, for someone working in the house. */
+    apron?: string;
+    /** Hair tied up at the back. */
+    bun?: boolean;
 }
 
 const DEFAULT_LOOK: Look = {
@@ -273,6 +277,17 @@ export function drawHuman(
     ell(ctx, 0, ty + 5, 6.4, 6.4, shirt);
     ell(ctx, -4, ty + 6, 2.6, 4.6, shirtDark);
     ell(ctx, 4, ty + 6, 2.6, 4.6, shirtDark);
+    if (look.apron) {
+        // Straps over the shoulders, bib on the chest, skirt to the knees: the
+        // clothes stay visible at the sides so it reads as something worn over
+        // them rather than a change of top.
+        px(ctx, -3, ty + 2, 1, 5, look.apron);
+        px(ctx, 2, ty + 2, 1, 5, look.apron);
+        px(ctx, -2, ty + 6, 4, 1, look.apron);
+        px(ctx, -3, ty + 7, 6, 6, look.apron);
+        px(ctx, -4, ty + 7, 1, 1, look.apron);
+        px(ctx, 3, ty + 7, 1, 1, look.apron);
+    }
     px(ctx, -5, ty + 9, 10, 2, P.panel);
     // Arms.
     px(ctx, -9, ty + 2, 2, 8, shirt);
@@ -288,6 +303,9 @@ export function drawHuman(
     px(ctx, 4, hy + 1, 2, 5, hair);
     px(ctx, -4, hy - 2, 8, 2, hair);
     px(ctx, -2, hy - 3, 5, 1, hair);
+    if (look.bun) {
+        ell(ctx, 0, hy - 4.5, 3.2, 2.6, hair);
+    }
     if (dir !== 'up') {
         px(ctx, -5, hy + 3, 4, 1, P.panel);
         px(ctx, 1, hy + 3, 4, 1, P.panel);

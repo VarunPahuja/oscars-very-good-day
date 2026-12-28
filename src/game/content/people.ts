@@ -20,6 +20,8 @@ import type { Look, Pose } from '../art';
 export type Effect = 'hearts' | 'sparkles' | 'flash' | 'droplets';
 
 export interface Beat {
+    /** Who may start this beat. Falls back to the character's own `who`. */
+    who?: 'oscar' | 'them' | 'both';
     /** The prompt over Oscar when he can start this one. */
     prompt: string;
     /** What Oscar says as he starts it. */
@@ -36,6 +38,8 @@ export interface Beat {
     crouch?: boolean;
     duration: number;
     effect?: Effect;
+    /** They walk this far while it happens, in tiles. */
+    theyWalk?: { dx: number; dy: number };
     /** A second stage, offered once the beat has landed. */
     again?: {
         prompt: string;
@@ -146,7 +150,7 @@ export const CAST: Character[] = [
         // Food is its own beat: the prompt rotates.
         id: 'mamma',
         name: 'Mamma',
-        at: { x: 11, y: 6 },
+        at: { x: 12.5, y: 9.5 },
         look: { shirt: '#6d8a5f', shirtDark: '#5b7550', skin: '#c98d67', hair: '#2e2320' },
         who: 'both',
         cooldown: 26,
@@ -178,6 +182,44 @@ export const CAST: Character[] = [
                 line: 'SIT. WAIT. FINE.',
                 pose: 'sniff',
                 crouch: true,
+                duration: 2.2,
+                effect: 'sparkles',
+            },
+        ],
+    },
+    {
+        // The maid, and his best friend. In the house every day, and he was a
+        // tail to her the whole time. He trails her; she scolds him; neither of
+        // them means it or minds it.
+        id: 'mausi',
+        name: 'Mausi',
+        at: { x: 9.5, y: 7.6 },
+        look: {
+            shirt: '#8a5a6b', shirtDark: '#75495a', skin: '#c98d67', hair: '#241a18',
+            apron: '#e3dcc8', bun: true,
+        },
+        who: 'oscar',
+        cooldown: 18,
+        beats: [
+            {
+                prompt: 'FOLLOW HER',
+                ask: 'I AM HELPING',
+                caption: 'STILL HELPING.',
+                line: 'OUT OF MY WAY, YOU.',
+                pose: 'walk',
+                duration: 2.6,
+                effect: 'hearts',
+                theyWalk: { dx: 2, dy: 0 },
+            },
+            {
+                // She starts this one, when he is near and she has something
+                // for him.
+                who: 'them',
+                prompt: 'ASK FOR FOOD',
+                theyStart: 'HERE. QUICKLY.',
+                caption: 'FOR ME. SPECIFICALLY.',
+                line: 'DON\'T TELL ANYONE.',
+                pose: 'sniff',
                 duration: 2.2,
                 effect: 'sparkles',
             },

@@ -245,18 +245,32 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
 
     // What the prompt over Oscar should say for this character right now, or
     // null when Oscar may not start anything with them.
+    // A beat can carry its own `who`; otherwise the character's applies.
+    function canStart(a: Actor, beat: Beat, by: 'oscar' | 'them'): boolean {
+        const who = beat.who || a.def.who;
+        return who === 'both' || who === by;
+    }
+
+    // The next beat in the rotation that this side is allowed to start.
+    function pickBeat(a: Actor, by: 'oscar' | 'them'): Beat | null {
+        const beats = a.def.beats;
+        for (let i = 0; i < beats.length; i++) {
+            const b = beats[(a.beatIndex + i) % beats.length];
+            if (canStart(a, b, by)) return b;
+        }
+        return null;
+    }
+
     function castPrompt(a: Actor): string | null {
-        if (a.def.who === 'them' || a.busy > 0) return null;
-        const beat = a.def.beats[a.beatIndex % a.def.beats.length];
-        if (!beat) return null;
+        if (a.busy > 0) return null;
         if (a.armed && a.armedAgain > 0 && a.armed.again) return a.armed.again.prompt;
-        return beat.prompt;
+        const beat = pickBeat(a, 'oscar');
+        return beat ? beat.prompt : null;
     }
 
     // The player pressed the action key next to them.
     function startCast(a: Actor, by: 'oscar' | 'them'): void {
-        const beat = a.def.beats[a.beatIndex % a.def.beats.length];
-        if (!beat || a.busy > 0) return;
+        if (a.busy > 0) return;
         if (by === 'oscar' && a.armed && a.armedAgain > 0 && a.armed.again) {
             const again = a.armed.again;
             a.armed = null;
@@ -265,9 +279,11 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             a.beatIndex = (a.beatIndex + 1) % a.def.beats.length;
             return;
         }
+        const next = pickBeat(a, by);
+        if (!next) return;
         a.armed = null;
         a.armedAgain = 0;
-        runStage(a, beat, by, true);
+        runStage(a, next, by, true);
     }
 
     function castEffect(kind: Effect | undefined): void {
@@ -294,6 +310,10 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
     function runStage(a: Actor, beat: Beat, by: 'oscar' | 'them', first: boolean): void {
         a.busy = beat.duration;
         a.crouchT = beat.crouch ? beat.duration : 0;
+        if (beat.theyWalk) {
+            a.tx = a.x + beat.theyWalk.dx * TILE;
+            a.ty = a.y + beat.theyWalk.dy * TILE;
+        }
         if (by === 'them' && beat.theyStart) {
             say(beat.theyStart, a.x, a.y - 40, P.paper, 1.1);
         }
@@ -318,10 +338,16 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         if (first) {
             window.setTimeout(() => {
                 if (mode !== 'play') return;
-                a.beatIndex = (a.beatIndex + 1) % a.def.beats.length;
+                const at = a.def.beats.indexOf(beat);
+                if (at >= 0) a.beatIndex = (at + 1) % a.def.beats.length;
                 if (beat.again) {
                     a.armed = beat;
                     a.armedAgain = 7;
+                }
+                // Back to where they belong once the beat is over.
+                if (beat.theyWalk) {
+                    a.tx = a.def.at.x * TILE;
+                    a.ty = a.def.at.y * TILE;
                 }
             }, Math.round(beat.duration * 1000) + 500);
         }
@@ -576,7 +602,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             if (a.cool > 0) a.cool = Math.max(0, a.cool - dt);
             // Two-way characters start it themselves when he wanders close,
             // on a cooldown so it never spams.
-            if (a.def.who !== 'oscar' && a.busy <= 0 && a.cool <= 0
+            if (a.busy <= 0 && a.cool <= 0 && pickBeat(a, 'them')
                 && oscar.poseT <= 0 && oscar.pose === 'idle' && !oscar.carry
                 && Math.hypot(a.x - oscar.x, a.y - oscar.y) < 34) {
                 a.cool = a.def.cooldown || 25;
@@ -1144,6 +1170,8 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         },
         cast: () => actors.map((a) => ({
             id: a.def.id, x: Math.round(a.x), y: Math.round(a.y), pose: a.pose,
+            beat: a.beatIndex, busy: Math.round(a.busy * 10) / 10,
+            cool: Math.round(a.cool * 10) / 10, armed: Math.round(a.armedAgain * 10) / 10,
         })),
     };
 

@@ -82,8 +82,8 @@ into any other page that has a canvas and a sized parent element.
 
 Everyone in the world lives in `src/game/content/people.ts`. A character is one
 object: an `id`, a `name`, a tile position, a `look` (shirt, skin and hair
-colours, optional glasses), who may start things, and a list of `beats` - the
-things Oscar can do with them.
+colours, optional glasses, an optional work apron and hair tied up in a bun), who
+may start things, and a list of `beats` - the things Oscar can do with them.
 
 **Who starts it** is a property of the character, not a global rule:
 
@@ -93,12 +93,19 @@ things Oscar can do with them.
 | `them` | only they start it, when Oscar wanders close. |
 | `both` | either side. They start it themselves on a cooldown when he is near, and Oscar can ask any time. |
 
+The same property sits on a beat, so one character can have one beat only Oscar
+starts and another they start on their own. Mausi is both: he follows her about
+because he cannot help it, and she decides when he gets something to eat.
+
 **Beats** carry the prompt over Oscar, what Oscar says as he asks, what they say
 when they start it, Oscar's caption once it is happening, their line, the pose,
 how long it lasts and an effect (hearts, sparkles, flash, droplets). A beat can
 carry an `again` block: a second stage the player reaches by pressing again while
 it is offered. A character with more than one beat rotates through them, so
-Mamma's food is its own beat next to her cuddle.
+Mamma's food is its own beat next to her cuddle. A beat can also move the person
+instead of Oscar: `theyWalk` takes them a couple of tiles and brings them back,
+which is how following Mausi looks - she goes off to do a job, he is under her
+feet, she tells him to get out of the way.
 
 The engine knows the beats, not the people: it renders whoever is in the cast,
 walks them about, runs their beats and handles who may start what.

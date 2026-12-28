@@ -284,6 +284,14 @@ var Oscar = (() => {
     ell(ctx, 0, ty + 5, 6.4, 6.4, shirt);
     ell(ctx, -4, ty + 6, 2.6, 4.6, shirtDark);
     ell(ctx, 4, ty + 6, 2.6, 4.6, shirtDark);
+    if (look.apron) {
+      px(ctx, -3, ty + 2, 1, 5, look.apron);
+      px(ctx, 2, ty + 2, 1, 5, look.apron);
+      px(ctx, -2, ty + 6, 4, 1, look.apron);
+      px(ctx, -3, ty + 7, 6, 6, look.apron);
+      px(ctx, -4, ty + 7, 1, 1, look.apron);
+      px(ctx, 3, ty + 7, 1, 1, look.apron);
+    }
     px(ctx, -5, ty + 9, 10, 2, P.panel);
     px(ctx, -9, ty + 2, 2, 8, shirt);
     px(ctx, 7, ty + 2, 2, 8, shirt);
@@ -296,6 +304,9 @@ var Oscar = (() => {
     px(ctx, 4, hy + 1, 2, 5, hair);
     px(ctx, -4, hy - 2, 8, 2, hair);
     px(ctx, -2, hy - 3, 5, 1, hair);
+    if (look.bun) {
+      ell(ctx, 0, hy - 4.5, 3.2, 2.6, hair);
+    }
     if (dir !== "up") {
       px(ctx, -5, hy + 3, 4, 1, P.panel);
       px(ctx, 1, hy + 3, 4, 1, P.panel);
@@ -1084,7 +1095,7 @@ var Oscar = (() => {
       // Food is its own beat: the prompt rotates.
       id: "mamma",
       name: "Mamma",
-      at: { x: 11, y: 6 },
+      at: { x: 12.5, y: 9.5 },
       look: { shirt: "#6d8a5f", shirtDark: "#5b7550", skin: "#c98d67", hair: "#2e2320" },
       who: "both",
       cooldown: 26,
@@ -1116,6 +1127,48 @@ var Oscar = (() => {
           line: "SIT. WAIT. FINE.",
           pose: "sniff",
           crouch: true,
+          duration: 2.2,
+          effect: "sparkles"
+        }
+      ]
+    },
+    {
+      // The maid, and his best friend. In the house every day, and he was a
+      // tail to her the whole time. He trails her; she scolds him; neither of
+      // them means it or minds it.
+      id: "mausi",
+      name: "Mausi",
+      at: { x: 9.5, y: 7.6 },
+      look: {
+        shirt: "#8a5a6b",
+        shirtDark: "#75495a",
+        skin: "#c98d67",
+        hair: "#241a18",
+        apron: "#e3dcc8",
+        bun: true
+      },
+      who: "oscar",
+      cooldown: 18,
+      beats: [
+        {
+          prompt: "FOLLOW HER",
+          ask: "I AM HELPING",
+          caption: "STILL HELPING.",
+          line: "OUT OF MY WAY, YOU.",
+          pose: "walk",
+          duration: 2.6,
+          effect: "hearts",
+          theyWalk: { dx: 2, dy: 0 }
+        },
+        {
+          // She starts this one, when he is near and she has something
+          // for him.
+          who: "them",
+          prompt: "ASK FOR FOOD",
+          theyStart: "HERE. QUICKLY.",
+          caption: "FOR ME. SPECIFICALLY.",
+          line: "DON'T TELL ANYONE.",
+          pose: "sniff",
           duration: 2.2,
           effect: "sparkles"
         }
@@ -1365,16 +1418,26 @@ var Oscar = (() => {
       say(TEXT.floaters.give, a.x, a.y - 34, P.paper, 1.3);
       oscar.happy = 2;
     }
+    function canStart(a, beat, by) {
+      const who = beat.who || a.def.who;
+      return who === "both" || who === by;
+    }
+    function pickBeat(a, by) {
+      const beats = a.def.beats;
+      for (let i = 0; i < beats.length; i++) {
+        const b = beats[(a.beatIndex + i) % beats.length];
+        if (canStart(a, b, by)) return b;
+      }
+      return null;
+    }
     function castPrompt(a) {
-      if (a.def.who === "them" || a.busy > 0) return null;
-      const beat = a.def.beats[a.beatIndex % a.def.beats.length];
-      if (!beat) return null;
+      if (a.busy > 0) return null;
       if (a.armed && a.armedAgain > 0 && a.armed.again) return a.armed.again.prompt;
-      return beat.prompt;
+      const beat = pickBeat(a, "oscar");
+      return beat ? beat.prompt : null;
     }
     function startCast(a, by) {
-      const beat = a.def.beats[a.beatIndex % a.def.beats.length];
-      if (!beat || a.busy > 0) return;
+      if (a.busy > 0) return;
       if (by === "oscar" && a.armed && a.armedAgain > 0 && a.armed.again) {
         const again = a.armed.again;
         a.armed = null;
@@ -1383,9 +1446,11 @@ var Oscar = (() => {
         a.beatIndex = (a.beatIndex + 1) % a.def.beats.length;
         return;
       }
+      const next = pickBeat(a, by);
+      if (!next) return;
       a.armed = null;
       a.armedAgain = 0;
-      runStage(a, beat, by, true);
+      runStage(a, next, by, true);
     }
     function castEffect(kind) {
       if (kind === "hearts") {
@@ -1414,6 +1479,10 @@ var Oscar = (() => {
     function runStage(a, beat, by, first) {
       a.busy = beat.duration;
       a.crouchT = beat.crouch ? beat.duration : 0;
+      if (beat.theyWalk) {
+        a.tx = a.x + beat.theyWalk.dx * TILE;
+        a.ty = a.y + beat.theyWalk.dy * TILE;
+      }
       if (by === "them" && beat.theyStart) {
         say(beat.theyStart, a.x, a.y - 40, P.paper, 1.1);
       }
@@ -1436,10 +1505,15 @@ var Oscar = (() => {
       if (first) {
         window.setTimeout(() => {
           if (mode !== "play") return;
-          a.beatIndex = (a.beatIndex + 1) % a.def.beats.length;
+          const at = a.def.beats.indexOf(beat);
+          if (at >= 0) a.beatIndex = (at + 1) % a.def.beats.length;
           if (beat.again) {
             a.armed = beat;
             a.armedAgain = 7;
+          }
+          if (beat.theyWalk) {
+            a.tx = a.def.at.x * TILE;
+            a.ty = a.def.at.y * TILE;
           }
         }, Math.round(beat.duration * 1e3) + 500);
       }
@@ -1684,7 +1758,7 @@ var Oscar = (() => {
         if (a.busy > 0) a.busy = Math.max(0, a.busy - dt);
         if (a.armedAgain > 0) a.armedAgain = Math.max(0, a.armedAgain - dt);
         if (a.cool > 0) a.cool = Math.max(0, a.cool - dt);
-        if (a.def.who !== "oscar" && a.busy <= 0 && a.cool <= 0 && oscar.poseT <= 0 && oscar.pose === "idle" && !oscar.carry && Math.hypot(a.x - oscar.x, a.y - oscar.y) < 34) {
+        if (a.busy <= 0 && a.cool <= 0 && pickBeat(a, "them") && oscar.poseT <= 0 && oscar.pose === "idle" && !oscar.carry && Math.hypot(a.x - oscar.x, a.y - oscar.y) < 34) {
           a.cool = a.def.cooldown || 25;
           startCast(a, "them");
         }
@@ -2179,7 +2253,11 @@ var Oscar = (() => {
         id: a.def.id,
         x: Math.round(a.x),
         y: Math.round(a.y),
-        pose: a.pose
+        pose: a.pose,
+        beat: a.beatIndex,
+        busy: Math.round(a.busy * 10) / 10,
+        cool: Math.round(a.cool * 10) / 10,
+        armed: Math.round(a.armedAgain * 10) / 10
       }))
     };
     const ro = new ResizeObserver(() => resize());
