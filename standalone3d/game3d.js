@@ -29774,15 +29774,15 @@ void main() {
       ctx.restore();
     });
     if (plate.arrow && Math.floor(performance.now() / 250) % 2 === 0) {
-      const ax = bx2 + boxW - 7 * u;
-      const ay = by + boxH - 6 * u;
+      const ax = bx2 + boxW - 8 * u;
+      const ay = by + boxH - 7 * u;
       ctx.fillStyle = P.panel;
       for (let i = 0; i < 4; i++) {
         ctx.fillRect(ax + i * u, ay + i * u, (7 - i * 2) * u, u);
       }
     }
     ctx.globalAlpha = 1;
-    return boxH;
+    return boxH + tabH - b;
   }
   function drawPrompt(ctx, w, y, text, u) {
     const tw = textWidth(text, 1) * u;
@@ -31029,11 +31029,8 @@ void main() {
     let mapOpen = false;
     let familyWalking = false;
     let firstPerson = false;
-    function dwellFor(text) {
-      return Math.max(1.2, Math.min(4, 0.6 + text.length * 0.048));
-    }
     function say(who, text) {
-      plate = { who, text, life: dwellFor(text) + 8, typing: newTyping(text) };
+      plate = { who, text, typing: newTyping(text) };
     }
     function tryTalk() {
       if (plate) {
@@ -31388,7 +31385,6 @@ void main() {
           who: plate.who,
           text: plate.text,
           think: false,
-          alpha: Math.min(1, plate.life / 0.35),
           shown: plate.typing.shown,
           arrow: plate.typing.done
         } : null,
@@ -31500,8 +31496,6 @@ void main() {
       }
       if (plate) {
         tickTyping(plate.typing, dt);
-        if (plate.typing.done) plate.life -= dt;
-        if (plate.life <= 0) plate = null;
       }
       skyDome.position.copy(camera.position);
       stars.position.copy(camera.position);

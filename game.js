@@ -2112,91 +2112,6 @@
     }
   }
 
-  // src/shared/beats.ts
-  function newBeatState() {
-    return { beatIndex: 0, busy: 0, armed: null, armedAgain: 0, cool: 2 };
-  }
-  function pickOne(v) {
-    if (!v) return void 0;
-    return Array.isArray(v) ? v[Math.floor(Math.random() * v.length)] : v;
-  }
-  function canStart(def, beat, by) {
-    const who = beat.who || def.who;
-    return who === "both" || who === by;
-  }
-  function pickBeat2(def, s, by) {
-    for (let i = 0; i < def.beats.length; i++) {
-      const b = def.beats[(s.beatIndex + i) % def.beats.length];
-      if (canStart(def, b, by)) return b;
-    }
-    return null;
-  }
-  function castPrompt(def, s) {
-    if (s.busy > 0) return null;
-    if (s.armed && s.armedAgain > 0 && s.armed.again) return s.armed.again.prompt;
-    const beat = pickBeat2(def, s, "oscar");
-    return beat ? beat.prompt : null;
-  }
-  function beginBeat(def, s, by, first) {
-    const events = [];
-    if (by === "oscar" && first && s.armed && s.armedAgain > 0 && s.armed.again) {
-      const parent = s.armed;
-      const again = s.armed.again;
-      s.armed = null;
-      s.armedAgain = 0;
-      s.busy = again.duration;
-      events.push({ at: 0, kind: "oscar-pose", pose: again.pose, duration: again.duration });
-      if (again.effect) events.push({ at: 0, kind: "effect", effect: again.effect });
-      const cap = pickOne(again.caption);
-      if (cap) events.push({ at: 430, kind: "oscar-caption", text: cap });
-      const line2 = pickOne(again.line);
-      if (line2) events.push({ at: 120, kind: "their-line", who: def.name.toUpperCase(), text: line2 });
-      events.push({ at: Math.round(again.duration * 1e3) + 500, kind: "done" });
-      s.beatIndex = (s.beatIndex + 1) % def.beats.length;
-      return { beat: parent, events };
-    }
-    const beat = pickBeat2(def, s, by);
-    if (!beat) return { beat: null, events };
-    s.armed = null;
-    s.armedAgain = 0;
-    s.busy = beat.duration;
-    const theyStart = pickOne(beat.theyStart);
-    const ask = pickOne(beat.ask);
-    if (by === "them" && theyStart) {
-      events.push({ at: 0, kind: "they-say", who: def.name.toUpperCase(), text: theyStart });
-    }
-    if (by === "oscar" && ask) {
-      events.push({ at: 0, kind: "oscar-ask", text: ask });
-    }
-    const delay = by === "oscar" && ask ? 400 : 120;
-    if (by === "oscar") {
-      events.push({ at: delay, kind: "oscar-pose", pose: beat.pose, duration: beat.duration });
-    }
-    if (beat.effect) events.push({ at: delay, kind: "effect", effect: beat.effect });
-    const line = pickOne(beat.line);
-    if (line) events.push({ at: delay, kind: "their-line", who: def.name.toUpperCase(), text: line });
-    const caption = pickOne(beat.caption);
-    if (caption) events.push({ at: delay + 430, kind: "oscar-caption", text: caption });
-    events.push({ at: Math.round(beat.duration * 1e3) + 500, kind: "finish", beat });
-    return { beat, events };
-  }
-  function tickBeat(s, dt) {
-    if (s.busy > 0) s.busy = Math.max(0, s.busy - dt);
-    if (s.armedAgain > 0) {
-      s.armedAgain = Math.max(0, s.armedAgain - dt);
-      if (s.armedAgain === 0) s.armed = null;
-    }
-    if (s.cool > 0) s.cool = Math.max(0, s.cool - dt);
-  }
-  function finishBeat(def, s, beat) {
-    const at = def.beats.indexOf(beat);
-    if (at >= 0) s.beatIndex = (at + 1) % def.beats.length;
-    if (beat.again) {
-      s.armed = beat;
-      s.armedAgain = 7;
-    }
-  }
-
   // src/shared/hud.ts
   var ROW_H = 9;
   var MAP_BTN_W = 18;
@@ -2378,15 +2293,15 @@
       ctx.restore();
     });
     if (plate.arrow && Math.floor(performance.now() / 250) % 2 === 0) {
-      const ax = bx2 + boxW - 7 * u;
-      const ay = by + boxH - 6 * u;
+      const ax = bx2 + boxW - 8 * u;
+      const ay = by + boxH - 7 * u;
       ctx.fillStyle = P.panel;
       for (let i = 0; i < 4; i++) {
         ctx.fillRect(ax + i * u, ay + i * u, (7 - i * 2) * u, u);
       }
     }
     ctx.globalAlpha = 1;
-    return boxH;
+    return boxH + tabH - b;
   }
   function drawPrompt(ctx, w, y, text, u) {
     const tw = textWidth(text, 1) * u;
@@ -2428,6 +2343,109 @@
       drawText(ctx, row, 0, 0, P.paperEdge, 1);
       ctx.restore();
       y += 9 * u;
+    }
+  }
+
+  // src/shared/typewriter.ts
+  var CHARS_PER_SECOND = 36;
+  function newTyping(text) {
+    return { text, shown: 0, done: text.length === 0 };
+  }
+  function tickTyping(t, dt) {
+    if (t.done) return;
+    t.shown = Math.min(t.text.length, t.shown + dt * CHARS_PER_SECOND);
+    if (t.shown >= t.text.length) {
+      t.shown = t.text.length;
+      t.done = true;
+    }
+  }
+  function finishTyping(t) {
+    t.shown = t.text.length;
+    t.done = true;
+  }
+
+  // src/shared/beats.ts
+  function newBeatState() {
+    return { beatIndex: 0, busy: 0, armed: null, armedAgain: 0, cool: 2 };
+  }
+  function pickOne(v) {
+    if (!v) return void 0;
+    return Array.isArray(v) ? v[Math.floor(Math.random() * v.length)] : v;
+  }
+  function canStart(def, beat, by) {
+    const who = beat.who || def.who;
+    return who === "both" || who === by;
+  }
+  function pickBeat(def, s, by) {
+    for (let i = 0; i < def.beats.length; i++) {
+      const b = def.beats[(s.beatIndex + i) % def.beats.length];
+      if (canStart(def, b, by)) return b;
+    }
+    return null;
+  }
+  function castPrompt(def, s) {
+    if (s.busy > 0) return null;
+    if (s.armed && s.armedAgain > 0 && s.armed.again) return s.armed.again.prompt;
+    const beat = pickBeat(def, s, "oscar");
+    return beat ? beat.prompt : null;
+  }
+  function beginBeat(def, s, by, first) {
+    const events = [];
+    if (by === "oscar" && first && s.armed && s.armedAgain > 0 && s.armed.again) {
+      const parent = s.armed;
+      const again = s.armed.again;
+      s.armed = null;
+      s.armedAgain = 0;
+      s.busy = again.duration;
+      events.push({ at: 0, kind: "oscar-pose", pose: again.pose, duration: again.duration });
+      if (again.effect) events.push({ at: 0, kind: "effect", effect: again.effect });
+      const cap = pickOne(again.caption);
+      if (cap) events.push({ at: 430, kind: "oscar-caption", text: cap });
+      const line2 = pickOne(again.line);
+      if (line2) events.push({ at: 120, kind: "their-line", who: def.name.toUpperCase(), text: line2 });
+      events.push({ at: Math.round(again.duration * 1e3) + 500, kind: "done" });
+      s.beatIndex = (s.beatIndex + 1) % def.beats.length;
+      return { beat: parent, events };
+    }
+    const beat = pickBeat(def, s, by);
+    if (!beat) return { beat: null, events };
+    s.armed = null;
+    s.armedAgain = 0;
+    s.busy = beat.duration;
+    const theyStart = pickOne(beat.theyStart);
+    const ask = pickOne(beat.ask);
+    if (by === "them" && theyStart) {
+      events.push({ at: 0, kind: "they-say", who: def.name.toUpperCase(), text: theyStart });
+    }
+    if (by === "oscar" && ask) {
+      events.push({ at: 0, kind: "oscar-ask", text: ask });
+    }
+    const delay = by === "oscar" && ask ? 400 : 120;
+    if (by === "oscar") {
+      events.push({ at: delay, kind: "oscar-pose", pose: beat.pose, duration: beat.duration });
+    }
+    if (beat.effect) events.push({ at: delay, kind: "effect", effect: beat.effect });
+    const line = pickOne(beat.line);
+    if (line) events.push({ at: delay, kind: "their-line", who: def.name.toUpperCase(), text: line });
+    const caption = pickOne(beat.caption);
+    if (caption) events.push({ at: delay + 430, kind: "oscar-caption", text: caption });
+    events.push({ at: Math.round(beat.duration * 1e3) + 500, kind: "finish", beat });
+    return { beat, events };
+  }
+  function tickBeat(s, dt) {
+    if (s.busy > 0) s.busy = Math.max(0, s.busy - dt);
+    if (s.armedAgain > 0) {
+      s.armedAgain = Math.max(0, s.armedAgain - dt);
+      if (s.armedAgain === 0) s.armed = null;
+    }
+    if (s.cool > 0) s.cool = Math.max(0, s.cool - dt);
+  }
+  function finishBeat(def, s, beat) {
+    const at = def.beats.indexOf(beat);
+    if (at >= 0) s.beatIndex = (at + 1) % def.beats.length;
+    if (beat.again) {
+      s.armed = beat;
+      s.armedAgain = 7;
     }
   }
 
@@ -2624,7 +2642,7 @@
       return Math.max(1.2, Math.min(4, 0.6 + text.length * 0.048));
     }
     function emit(line) {
-      const f = { ...line, life: dwellFor(line.text) };
+      const f = { ...line, life: dwellFor(line.text), typing: newTyping(line.text) };
       if (floaters.length > 0 && floaters[0].who === f.who) {
         floaters[0] = f;
         return;
@@ -3005,7 +3023,17 @@
         oscar.anim += dt * 2;
         oscar.frame = Math.floor(oscar.anim) % 4;
       }
-      if (actionQueued) {
+      if (actionQueued && floaters.length > 0) {
+        const f = floaters[0];
+        actionQueued = false;
+        if (!f.typing.done) {
+          finishTyping(f.typing);
+        } else {
+          floaters.shift();
+          const next = lineQueue.shift();
+          if (next) floaters.push(next);
+        }
+      } else if (actionQueued) {
         const p = currentPrompt();
         if (p) {
           actionQueued = false;
@@ -3036,7 +3064,7 @@
         if (a.busy > 0) a.busy = Math.max(0, a.busy - dt);
         if (a.armedAgain > 0) a.armedAgain = Math.max(0, a.armedAgain - dt);
         if (a.cool > 0) a.cool = Math.max(0, a.cool - dt);
-        if (a.busy <= 0 && a.cool <= 0 && pickBeat(a, "them") && oscar.poseT <= 0 && oscar.pose === "idle" && !oscar.carry && Math.hypot(a.x - oscar.x, a.y - oscar.y) < 34) {
+        if (a.busy <= 0 && a.cool <= 0 && pickBeat(a.def, a, "them") && oscar.poseT <= 0 && oscar.pose === "idle" && !oscar.carry && Math.hypot(a.x - oscar.x, a.y - oscar.y) < 34) {
           a.cool = a.def.cooldown || 25;
           startCast(a, "them");
         }
@@ -3105,15 +3133,7 @@
         p.life -= dt;
         if (p.life <= 0) particles.splice(i, 1);
       }
-      for (let i = floaters.length - 1; i >= 0; i--) {
-        const f = floaters[i];
-        f.life -= dt;
-        if (f.life <= 0) {
-          floaters.splice(i, 1);
-          const next = lineQueue.shift();
-          if (next) floaters.push(next);
-        }
-      }
+      for (const f of floaters) tickTyping(f.typing, dt);
     }
     function render() {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -3294,29 +3314,15 @@
       }
       beginUi();
       if (mode !== "endcard") drawHud();
-      let bandY = CAPTION_TOP;
-      for (const f of floaters) {
-        ctx.globalAlpha = Math.max(0, Math.min(1, f.life / 0.35));
-        const name = f.who;
-        const chipW = textWidth(name, 1) + 5;
-        const avail = viewW - 24 - chipW;
-        const lines = wrapLine(f.text, avail);
-        for (let li = 0; li < lines.length; li++) {
-          const line = lines[li];
-          const lw = textWidth(line, 1);
-          const bw = chipW + lw + 6;
-          const bx2 = Math.round((viewW - bw) / 2);
-          ctx.fillStyle = f.think ? "rgba(47,38,32,0.42)" : "rgba(47,38,32,0.72)";
-          ctx.fillRect(bx2 - 2, bandY, bw + 4, 11);
-          if (li === 0) {
-            ctx.fillStyle = f.think ? "rgba(251,241,220,0.28)" : P.paper;
-            ctx.fillRect(bx2, bandY + 1, chipW, 9);
-            drawText(ctx, name, bx2 + 2, bandY + 3, f.think ? P.paper : P.ink, 1);
-          }
-          drawText(ctx, line, bx2 + chipW + 3, bandY + 3, f.color, 1);
-          bandY += 11;
-        }
-        ctx.globalAlpha = 1;
+      if (floaters.length > 0 && mode !== "endcard") {
+        const f = floaters[0];
+        drawPlate(ctx, viewW, viewH - 4, {
+          who: f.who,
+          text: f.text,
+          think: f.think,
+          shown: f.typing.shown,
+          arrow: f.typing.done
+        }, 1);
       }
       if (fade > 0) {
         ctx.fillStyle = "rgba(24,17,12," + (fade * 0.85).toFixed(2) + ")";
@@ -32266,24 +32272,6 @@ void main() {
     }
   };
 
-  // src/shared/typewriter.ts
-  var CHARS_PER_SECOND = 36;
-  function newTyping(text) {
-    return { text, shown: 0, done: text.length === 0 };
-  }
-  function tickTyping(t, dt) {
-    if (t.done) return;
-    t.shown = Math.min(t.text.length, t.shown + dt * CHARS_PER_SECOND);
-    if (t.shown >= t.text.length) {
-      t.shown = t.text.length;
-      t.done = true;
-    }
-  }
-  function finishTyping(t) {
-    t.shown = t.text.length;
-    t.done = true;
-  }
-
   // node_modules/three/examples/jsm/utils/BufferGeometryUtils.js
   function mergeGeometries(geometries, useGroups = false) {
     const isIndexed = geometries[0].index !== null;
@@ -33285,11 +33273,8 @@ void main() {
     let mapOpen = false;
     let familyWalking = false;
     let firstPerson = false;
-    function dwellFor(text) {
-      return Math.max(1.2, Math.min(4, 0.6 + text.length * 0.048));
-    }
     function say(who, text) {
-      plate = { who, text, life: dwellFor(text) + 8, typing: newTyping(text) };
+      plate = { who, text, typing: newTyping(text) };
     }
     function tryTalk() {
       if (plate) {
@@ -33644,7 +33629,6 @@ void main() {
           who: plate.who,
           text: plate.text,
           think: false,
-          alpha: Math.min(1, plate.life / 0.35),
           shown: plate.typing.shown,
           arrow: plate.typing.done
         } : null,
@@ -33756,8 +33740,6 @@ void main() {
       }
       if (plate) {
         tickTyping(plate.typing, dt);
-        if (plate.typing.done) plate.life -= dt;
-        if (plate.life <= 0) plate = null;
       }
       skyDome.position.copy(camera.position);
       stars.position.copy(camera.position);

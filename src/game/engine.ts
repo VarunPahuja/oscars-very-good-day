@@ -13,7 +13,9 @@ import { AGENDA } from './content/agenda';
 import { CALLER_ID, CAST, MEETING_SPOT, type Beat, type Character, type Effect } from './content/people';
 import { TEXT } from './content/text';
 import { drawMap as drawSharedMap } from '../shared/map';
-import { beginBeat, castPrompt as sharedPrompt, finishBeat, type BeatEvent } from '../shared/beats';
+import { drawPlate } from '../shared/hud';
+import { type Typing, newTyping, tickTyping, finishTyping } from '../shared/typewriter';
+import { beginBeat, castPrompt as sharedPrompt, finishBeat, pickBeat, type BeatEvent } from '../shared/beats';
 import { hudLayout, measureList, drawChecklist, drawGoal, drawClock, drawMapButton, type HudState } from '../shared/hud';
 
 type Mode = 'title' | 'play' | 'ending' | 'endcard';
@@ -25,6 +27,8 @@ interface Particle {
 
 interface Floater {
     x: number; y: number; text: string; life: number; color: string;
+    /** The line typing itself out. It waits for a press once it is done. */
+    typing: Typing;
     /** Who is speaking. Every line on screen says whose it is. */
     who: string;
     /** A thought of Oscar's rather than something said out loud. */
@@ -293,7 +297,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
 
     /** Put a line up, or in the queue behind the one that is up. */
     function emit(line: { x: number; y: number; text: string; color: string; who: string; think: boolean }): void {
-        const f: Floater = { ...line, life: dwellFor(line.text) };
+        const f: Floater = { ...line, life: dwellFor(line.text), typing: newTyping(line.text) };
         // The same speaker replaces their own line instead of stacking under it.
         if (floaters.length > 0 && floaters[0].who === f.who) {
             floaters[0] = f;
@@ -674,7 +678,19 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             oscar.frame = Math.floor(oscar.anim) % 4;
         }
 
-        if (actionQueued) {
+        if (actionQueued && floaters.length > 0) {
+            // The line owns the press: the first one fills it, the next takes it
+            // away and lets the queue through.
+            const f = floaters[0];
+            actionQueued = false;
+            if (!f.typing.done) {
+                finishTyping(f.typing);
+            } else {
+                floaters.shift();
+                const next = lineQueue.shift();
+                if (next) floaters.push(next);
+            }
+        } else if (actionQueued) {
             const p = currentPrompt();
             if (p) {
                 actionQueued = false;
@@ -712,7 +728,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             if (a.cool > 0) a.cool = Math.max(0, a.cool - dt);
             // Two-way characters start it themselves when he wanders close,
             // on a cooldown so it never spams.
-            if (a.busy <= 0 && a.cool <= 0 && pickBeat(a, 'them')
+            if (a.busy <= 0 && a.cool <= 0 && pickBeat(a.def, a, 'them')
                 && oscar.poseT <= 0 && oscar.pose === 'idle' && !oscar.carry
                 && Math.hypot(a.x - oscar.x, a.y - oscar.y) < 34) {
                 a.cool = a.def.cooldown || 25;
@@ -790,15 +806,9 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             p.life -= dt;
             if (p.life <= 0) particles.splice(i, 1);
         }
-        for (let i = floaters.length - 1; i >= 0; i--) {
-            const f = floaters[i];
-            f.life -= dt;
-            if (f.life <= 0) {
-                floaters.splice(i, 1);
-                const next = lineQueue.shift();
-                if (next) floaters.push(next);
-            }
-        }
+        // A line on screen types itself out and then waits. It is never taken
+        // away on a timer: he presses when he has read it.
+        for (const f of floaters) tickTyping(f.typing, dt);
     }
 
     /* ------------------------------------------------------------- render */
@@ -998,37 +1008,15 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         beginUi();
         if (mode !== 'endcard') drawHud();
 
-        // Captions go on top of everything in the HUD band: the prompt bubble
-        // above his head lands in the same place, and a caption you cannot read
-        // is worse than a hint you can only half see for a second. Two lines can
-        // be up at once - what he says and what they say back - so they stack
-        // instead of landing on each other.
-        let bandY = CAPTION_TOP;
-        for (const f of floaters) {
-            // A soft fade rather than a hard cut at the end of the line.
-            ctx.globalAlpha = Math.max(0, Math.min(1, f.life / 0.35));
-            const name = f.who;
-            const chipW = textWidth(name, 1) + 5;
-            const avail = viewW - 24 - chipW;
-            const lines = wrapLine(f.text, avail);
-            for (let li = 0; li < lines.length; li++) {
-                const line = lines[li];
-                const lw = textWidth(line, 1);
-                const bw = chipW + lw + 6;
-                const bx = Math.round((viewW - bw) / 2);
-                // Speech gets a solid plate; a thought gets a dimmer one, so
-                // the two never read as the same kind of line.
-                ctx.fillStyle = f.think ? 'rgba(47,38,32,0.42)' : 'rgba(47,38,32,0.72)';
-                ctx.fillRect(bx - 2, bandY, bw + 4, 11);
-                if (li === 0) {
-                    ctx.fillStyle = f.think ? 'rgba(251,241,220,0.28)' : P.paper;
-                    ctx.fillRect(bx, bandY + 1, chipW, 9);
-                    drawText(ctx, name, bx + 2, bandY + 3, f.think ? P.paper : P.ink, 1);
-                }
-                drawText(ctx, line, bx + chipW + 3, bandY + 3, f.color, 1);
-                bandY += 11;
-            }
-            ctx.globalAlpha = 1;
+        // The line: the same box the 3D build draws, from the same module. It
+        // sits at the bottom, so the list at the top and the prompt bubble over
+        // his head are never in its way.
+        if (floaters.length > 0 && mode !== 'endcard') {
+            const f = floaters[0];
+            drawPlate(ctx, viewW, viewH - 4, {
+                who: f.who, text: f.text, think: f.think,
+                shown: f.typing.shown, arrow: f.typing.done,
+            }, 1);
         }
 
         if (fade > 0) {

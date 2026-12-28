@@ -732,7 +732,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
 
     /* ------------------------------------------------------------------ speech */
 
-    interface Plate { who: string; text: string; life: number; typing: Typing; }
+    interface Plate { who: string; text: string; typing: Typing; }
     let plate: Plate | null = null;
 
     /** The map: off until he asks for it. */
@@ -742,14 +742,9 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     /** First person: his own eyes, on V. */
     let firstPerson = false;
 
-    function dwellFor(text: string): number {
-        return Math.max(1.2, Math.min(4, 0.6 + text.length * 0.048));
-    }
-
     function say(who: string, text: string): void {
-        // The line types out; the dwell only starts once it has finished, and it
-        // is long enough that the box never vanishes while he is still reading.
-        plate = { who, text, life: dwellFor(text) + 8, typing: newTyping(text) };
+        // The line types out and then stays. Nothing closes it but a press.
+        plate = { who, text, typing: newTyping(text) };
     }
 
     function tryTalk(): void {
@@ -1152,7 +1147,6 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             plate: plate
                 ? {
                     who: plate.who, text: plate.text, think: false,
-                    alpha: Math.min(1, plate.life / 0.35),
                     shown: plate.typing.shown, arrow: plate.typing.done,
                 }
                 : null,
@@ -1287,8 +1281,6 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         }
         if (plate) {
             tickTyping(plate.typing, dt);
-            if (plate.typing.done) plate.life -= dt;
-            if (plate.life <= 0) plate = null;
         }
 
         skyDome.position.copy(camera.position);

@@ -293,8 +293,8 @@ export function drawPlate(
 
     // The arrow: on and off twice a second, in the bottom right corner.
     if (plate.arrow && Math.floor(performance.now() / 250) % 2 === 0) {
-        const ax = bx + boxW - 7 * u;
-        const ay = by + boxH - 6 * u;
+        const ax = bx + boxW - 8 * u;
+        const ay = by + boxH - 7 * u;
         ctx.fillStyle = P.panel;
         for (let i = 0; i < 4; i++) {
             ctx.fillRect(ax + i * u, ay + i * u, (7 - i * 2) * u, u);
@@ -302,7 +302,9 @@ export function drawPlate(
     }
 
     ctx.globalAlpha = 1;
-    return boxH;
+    // The tab sticks up above the box, so the height a caller stacks on top of
+    // is the whole thing: nothing may be drawn over the speaker's name.
+    return boxH + tabH - b;
 }
 
 /** The prompt: what pressing the paw does here, just above the plate. */
