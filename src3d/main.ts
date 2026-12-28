@@ -1,0 +1,498 @@
+// Oscar's Very Good Day, in three dimensions.
+//
+// The rule for the look: everything is rendered at one small internal
+// resolution (216 lines, whatever the aspect), and the canvas is scaled up to
+// the window with nearest-neighbour. Nothing is ever drawn at screen
+// resolution, so every pixel in the picture is the same size and lines up.
+
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {
+    MAP_W, MAP_H, HOUSE, ROOMS, ROOM_DOORS, POND, PATHS, TREES, BUSHES, LANDMARKS,
+} from '../src/game/content/layout';
+import { P } from '../src/game/palette';
+
+const INTERNAL_LINES = 216;
+
+const c = (hex: string) => new THREE.Color(hex);
+
+/* ---------------------------------------------------------------- renderer */
+
+const canvas = document.getElementById('view') as HTMLCanvasElement;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.BasicShadowMap;   // crisp, not soft
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = c(P.grass2);
+scene.fog = new THREE.Fog(c(P.grass2).getHex(), 30, 64);
+
+const camera = new THREE.PerspectiveCamera(55, 1, 0.2, 140);
+
+let internalW = 384;
+let internalH = INTERNAL_LINES;
+
+function resize(): void {
+    const w = Math.max(240, window.innerWidth);
+    const h = Math.max(180, window.innerHeight);
+    internalH = INTERNAL_LINES;
+    // Square pixels at every aspect: the width follows from the height, so a
+    // phone in portrait gets a narrow buffer rather than a squashed one.
+    internalW = Math.max(96, Math.round(internalH * (w / h)));
+    renderer.setSize(internalW, internalH, false);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    camera.aspect = internalW / internalH;
+    camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+
+/* ------------------------------------------------------------------- light */
+
+// A low warm sun, and enough ambient that indoors is not a cave.
+const hemi = new THREE.HemisphereLight(c('#ffe6bd'), c('#5b6b4a'), 1.15);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(c('#ffd9a0'), 1.45);
+sun.position.set(-24, 22, 14);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 90;
+sun.shadow.camera.left = -22;
+sun.shadow.camera.right = 22;
+sun.shadow.camera.top = 22;
+sun.shadow.camera.bottom = -22;
+sun.shadow.bias = -0.0015;
+scene.add(sun);
+scene.add(sun.target);
+
+/* ------------------------------------------------------------------- world */
+
+const wx = (tx: number) => tx - MAP_W / 2;
+const wz = (ty: number) => ty - MAP_H / 2;
+
+const flat = (color: string) => new THREE.MeshLambertMaterial({ color: c(color) });
+
+// One pixel per tile, nearest-filtered: the ground is a chunky colour map.
+function groundTexture(): THREE.Texture {
+    const cv = document.createElement('canvas');
+    const S = 4;                       // texture pixels per tile
+    cv.width = MAP_W * S;
+    cv.height = MAP_H * S;
+    const g = cv.getContext('2d')!;
+    // Grass, textured per texel rather than per tile, in close tones so it
+    // reads as grass and not as a chessboard.
+    for (let ty = 0; ty < MAP_H * S; ty++) {
+        for (let tx = 0; tx < MAP_W * S; tx++) {
+            const n = ((tx * 374761393) ^ (ty * 668265263)) >>> 0;
+            const t = (n >>> 7) % 17;
+            g.fillStyle = t === 0 ? P.grassTuft : t < 3 ? P.grass1 : t < 11 ? P.grass2 : P.grass3;
+            g.fillRect(tx, ty, 1, 1);
+        }
+    }
+    // Paths, drawn as fat pixels along their polylines.
+    g.fillStyle = P.path;
+    for (const path of PATHS) {
+        for (let i = 0; i < path.length - 1; i++) {
+            const [x0, y0] = path[i];
+            const [x1, y1] = path[i + 1];
+            const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2 + 1;
+            for (let s = 0; s <= steps; s++) {
+                const k = s / steps;
+                const px = Math.round(x0 + (x1 - x0) * k);
+                const py = Math.round(y0 + (y1 - y0) * k);
+                g.fillRect((px - 1) * S, (py - 1) * S, 3 * S, 3 * S);
+            }
+        }
+    }
+    // The pond.
+    g.fillStyle = P.water;
+    for (let y = 0; y < MAP_H; y++) {
+        for (let x = 0; x < MAP_W; x++) {
+            const dx = (x - POND.tx) / POND.rx;
+            const dy = (y - POND.ty) / POND.ry;
+            if (dx * dx + dy * dy <= 1) g.fillRect(x * S, y * S, S, S);
+        }
+    }
+    // Room floors.
+    const floorOf: Record<string, string> = {
+        wood: P.floor, oak: P.floor2, tile: P.tileA, carpet: P.carpet, dark: P.floor3,
+    };
+    for (const r of ROOMS) {
+        g.fillStyle = floorOf[r.floor] || P.floor;
+        g.fillRect(r.x0 * S, r.y0 * S, (r.x1 - r.x0) * S, (r.y1 - r.y0) * S);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+}
+
+const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(MAP_W, MAP_H),
+    new THREE.MeshLambertMaterial({ map: groundTexture() }),
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Collision: one boolean per tile.
+const solid: Uint8Array = new Uint8Array(MAP_W * MAP_H);
+const mark = (tx: number, ty: number) => {
+    if (tx >= 0 && ty >= 0 && tx < MAP_W && ty < MAP_H) solid[ty * MAP_W + tx] = 1;
+};
+const isSolid = (tx: number, ty: number) =>
+    tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H || solid[ty * MAP_W + tx] === 1;
+
+const doorSet = new Set<string>();
+for (const [x, y] of ROOM_DOORS) doorSet.add(x + ',' + y);
+for (const [x, y] of HOUSE.door) doorSet.add(x + ',' + y);
+
+const WALL_H = 2.7;
+const WALL_T = 0.55;
+const wallGeos: THREE.BufferGeometry[] = [];
+
+function wallBox(tx: number, ty: number, w: number, d: number): void {
+    const g = new THREE.BoxGeometry(w, WALL_H, d);
+    g.translate(wx(tx) + w / 2, WALL_H / 2, wz(ty) + d / 2);
+    wallGeos.push(g);
+}
+
+// Walls around a rectangle, with gaps for doors. Runs of solid tiles merge.
+function wallRect(x0: number, y0: number, x1: number, y1: number, doorGaps: [number, number][]): void {
+    const gaps = new Set(doorGaps.map(([x, y]) => x + ',' + y));
+    const runs = (from: number, to: number, fixed: number, horizontal: boolean) => {
+        let start = -1;
+        for (let i = from; i <= to; i++) {
+            const tx = horizontal ? i : fixed;
+            const ty = horizontal ? fixed : i;
+            const open = gaps.has(tx + ',' + ty);
+            if (!open && start < 0) start = i;
+            if ((open || i === to) && start >= 0) {
+                const end = open ? i - 1 : i;
+                if (end >= start) {
+                    const len = end - start + 1;
+                    if (horizontal) wallBox(start, fixed, len, WALL_T);
+                    else wallBox(fixed, start, WALL_T, len);
+                    for (let k = start; k <= end; k++) {
+                        if (horizontal) mark(k, fixed);
+                        else mark(fixed, k);
+                    }
+                }
+                start = -1;
+            }
+        }
+    };
+    runs(x0, x1, y0, true);
+    runs(x0, x1, y1, true);
+    runs(y0, y1, x0, false);
+    runs(y0, y1, x1, false);
+}
+
+wallRect(HOUSE.x0, HOUSE.y0, HOUSE.x1, HOUSE.y1, HOUSE.door);
+for (const r of ROOMS) wallRect(r.x0, r.y0, r.x1, r.y1, ROOM_DOORS);
+
+const wallMesh = new THREE.Mesh(
+    mergeGeometries(wallGeos),
+    new THREE.MeshLambertMaterial({ color: c(P.wall) }),
+);
+wallMesh.castShadow = true;
+wallMesh.receiveShadow = true;
+scene.add(wallMesh);
+for (const g of wallGeos) g.dispose();
+
+// Pond.
+const pond = new THREE.Mesh(
+    new THREE.CircleGeometry(1, 24),
+    new THREE.MeshLambertMaterial({ color: c(P.water), transparent: true, opacity: 0.92 }),
+);
+pond.rotation.x = -Math.PI / 2;
+pond.scale.set(POND.rx, POND.ry, 1);
+pond.position.set(wx(POND.tx), 0.02, wz(POND.ty));
+scene.add(pond);
+for (let y = 0; y < MAP_H; y++) {
+    for (let x = 0; x < MAP_W; x++) {
+        const dx = (x - POND.tx) / POND.rx;
+        const dy = (y - POND.ty) / POND.ry;
+        if (dx * dx + dy * dy <= 1) mark(x, y);
+    }
+}
+
+// Trees and bushes: chunky boxes, instanced, one draw call each.
+const trunkGeo = new THREE.BoxGeometry(0.34, 1.1, 0.34);
+trunkGeo.translate(0, 0.55, 0);
+const canopyGeo = mergeGeometries([
+    (() => { const g = new THREE.BoxGeometry(1.5, 1.1, 1.5); g.translate(0, 1.6, 0); return g; })(),
+    (() => { const g = new THREE.BoxGeometry(1.1, 0.8, 1.1); g.translate(0, 2.35, 0); return g; })(),
+]);
+const trunks = new THREE.InstancedMesh(trunkGeo, flat('#6b4a30'), TREES.length);
+const canopies = new THREE.InstancedMesh(canopyGeo, flat(P.grassDark), TREES.length);
+trunks.castShadow = canopies.castShadow = true;
+canopies.receiveShadow = true;
+{
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const s = new THREE.Vector3();
+    const v = new THREE.Vector3();
+    TREES.forEach(([tx, ty], i) => {
+        const h = 0.85 + ((i * 37) % 30) / 100;
+        v.set(wx(tx + 0.5), 0, wz(ty + 0.5));
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ((i * 53) % 8) * 0.785);
+        s.set(h, h, h);
+        m.compose(v, q, s);
+        trunks.setMatrixAt(i, m);
+        canopies.setMatrixAt(i, m);
+        mark(tx, ty);
+    });
+}
+scene.add(trunks, canopies);
+
+const bushGeo = new THREE.BoxGeometry(0.9, 0.6, 0.9);
+const bushes = new THREE.InstancedMesh(bushGeo, flat(P.grass3), BUSHES.length);
+bushes.castShadow = true;
+{
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const s = new THREE.Vector3();
+    const v = new THREE.Vector3();
+    BUSHES.forEach(([tx, ty], i) => {
+        const h = 0.8 + ((i * 29) % 40) / 100;
+        v.set(wx(tx + 0.5), 0.3 * h, wz(ty + 0.5));
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ((i * 71) % 8) * 0.785);
+        s.set(h, h, h);
+        m.compose(v, q, s);
+        bushes.setMatrixAt(i, m);
+        mark(tx, ty);
+    });
+}
+scene.add(bushes);
+
+// A roof, so the house reads as a house from outside. Hidden when he is inside.
+const roof = new THREE.Mesh(
+    new THREE.BoxGeometry(HOUSE.x1 - HOUSE.x0 + 1.6, 0.5, HOUSE.y1 - HOUSE.y0 + 1.6),
+    flat(P.roof),
+);
+roof.position.set(
+    wx((HOUSE.x0 + HOUSE.x1) / 2 + 0.5),
+    WALL_H + 0.25,
+    wz((HOUSE.y0 + HOUSE.y1) / 2 + 0.5),
+);
+roof.castShadow = true;
+scene.add(roof);
+
+// The front door and the windows, so the house reads as the house from the
+// path and not as a fence.
+{
+    const doorX = wx((HOUSE.door[0][0] + HOUSE.door[1][0]) / 2 + 1);
+    const doorZ = wz(HOUSE.y1) + WALL_T / 2;
+    const door = new THREE.Mesh(
+        new THREE.BoxGeometry(2.2, 2.3, 0.18),
+        new THREE.MeshLambertMaterial({ color: c(P.floorLine) }),
+    );
+    door.position.set(doorX, 1.15, doorZ);
+    scene.add(door);
+    const frameMat = new THREE.MeshLambertMaterial({ color: c(P.floor3) });
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.28, 0.26), frameMat);
+    lintel.position.set(doorX, 2.42, doorZ);
+    scene.add(lintel);
+
+    const glass = new THREE.MeshLambertMaterial({ color: c('#8fb6c9') });
+    const winFrame = new THREE.MeshLambertMaterial({ color: c(P.paper) });
+    for (const tx of [HOUSE.x0 + 4, HOUSE.x0 + 8, HOUSE.x0 + 15, HOUSE.x0 + 19]) {
+        const w = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.3, 0.16), winFrame);
+        w.position.set(wx(tx), 1.6, wz(HOUSE.y1) + WALL_T / 2);
+        scene.add(w);
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.95, 0.1), glass);
+        pane.position.set(wx(tx), 1.6, wz(HOUSE.y1) + WALL_T / 2 + 0.06);
+        scene.add(pane);
+    }
+}
+
+/* ------------------------------------------------------------------- Oscar */
+
+const gold = c('#e8a63c');
+const goldDark = c('#c9852b');
+const cream = c('#f6e3bd');
+const ink = c('#2f2620');
+
+function box(w: number, h: number, d: number, color: THREE.Color): THREE.Mesh {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
+    m.castShadow = true;
+    return m;
+}
+
+const oscar = new THREE.Group();
+const body = box(0.62, 0.44, 1.0, gold);
+body.position.set(0, 0.62, 0);
+const chest = box(0.5, 0.3, 0.28, cream);
+chest.position.set(0, 0.56, -0.5);
+const head = box(0.52, 0.46, 0.44, gold);
+head.position.set(0, 0.92, -0.62);
+const muzzle = box(0.3, 0.22, 0.26, cream);
+muzzle.position.set(0, 0.84, -0.86);
+const nose = box(0.14, 0.12, 0.08, ink);
+nose.position.set(0, 0.88, -0.98);
+const earL = box(0.16, 0.3, 0.2, goldDark);
+earL.position.set(-0.3, 0.8, -0.6);
+const earR = earL.clone();
+earR.position.x = 0.3;
+const tail = box(0.16, 0.16, 0.5, gold);
+tail.position.set(0, 0.86, 0.62);
+tail.rotation.x = -0.5;
+const legs: THREE.Mesh[] = [];
+for (const [lx, lz] of [[-0.22, -0.3], [0.22, -0.3], [-0.22, 0.3], [0.22, 0.3]]) {
+    const leg = box(0.18, 0.44, 0.18, goldDark);
+    leg.position.set(lx, 0.22, lz);
+    legs.push(leg);
+    oscar.add(leg);
+}
+oscar.add(body, chest, head, muzzle, nose, earL, earR, tail);
+// He starts on the path outside the front door, not in the doorway.
+oscar.position.set(wx(LANDMARKS.houseDoor.x), 0, wz(LANDMARKS.houseDoor.y + 4));
+scene.add(oscar);
+
+/* -------------------------------------------------------------------- input */
+
+const keys = new Set<string>();
+window.addEventListener('keydown', (e) => {
+    keys.add(e.key.toLowerCase());
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(e.key.toLowerCase())) e.preventDefault();
+});
+window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+
+let yaw = 0;
+let dragging = false;
+let lastX = 0;
+canvas.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; });
+canvas.addEventListener('pointerup', () => { dragging = false; });
+canvas.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    yaw -= (e.clientX - lastX) * 0.006;
+    lastX = e.clientX;
+});
+
+/* ------------------------------------------------------------------- player */
+
+const player = {
+    x: oscar.position.x,
+    z: oscar.position.z,
+    speed: 3.4,
+    face: 0,
+};
+
+function blockedAt(x: number, z: number): boolean {
+    const r = 0.28;
+    for (const [ox, oz] of [[-r, -r], [r, -r], [-r, r], [r, r]]) {
+        if (isSolid(Math.floor(x + ox + MAP_W / 2), Math.floor(z + oz + MAP_H / 2))) return true;
+    }
+    return false;
+}
+
+/* ------------------------------------------------------------------- camera */
+
+const camPos = new THREE.Vector3();
+const camTarget = new THREE.Vector3();
+const desired = new THREE.Vector3();
+const raycaster = new THREE.Raycaster();
+
+function updateCamera(dt: number, first: boolean): void {
+    // Close enough that he fills a good share of the frame, high enough to see
+    // over the walls into a room, and behind him so the world turns around him.
+    const back = 3.7;
+    const up = 2.7;
+    camTarget.set(player.x, 0.9, player.z);
+    desired.set(
+        player.x + Math.sin(yaw) * back,
+        0.9 + up,
+        player.z + Math.cos(yaw) * back,
+    );
+    // Pull in if a wall is between him and where the camera wants to be.
+    raycaster.set(camTarget, desired.clone().sub(camTarget).normalize());
+    raycaster.far = back * 1.6;
+    const hits = raycaster.intersectObject(wallMesh, false);
+    if (hits.length > 0) {
+        const d = Math.max(1.7, hits[0].distance - 0.4);
+        desired.copy(camTarget).addScaledVector(raycaster.ray.direction, d);
+    }
+    if (first) camPos.copy(desired);
+    camPos.lerp(desired, 1 - Math.exp(-9 * dt));
+    camera.position.copy(camPos);
+    camera.lookAt(camTarget);
+}
+
+/* --------------------------------------------------------------------- loop */
+
+const clock = new THREE.Clock();
+let started = false;
+
+function step(): void {
+    const dt = Math.min(0.05, clock.getDelta());
+
+    let fwd = 0;
+    let strafe = 0;
+    if (keys.has('w') || keys.has('arrowup')) fwd += 1;
+    if (keys.has('s') || keys.has('arrowdown')) fwd -= 1;
+    if (keys.has('a') || keys.has('arrowleft')) strafe -= 1;
+    if (keys.has('d') || keys.has('arrowright')) strafe += 1;
+
+    if (fwd !== 0 || strafe !== 0) {
+        const len = Math.hypot(fwd, strafe);
+        const dirX = (Math.sin(yaw) * -fwd + Math.cos(yaw) * strafe) / len;
+        const dirZ = (Math.cos(yaw) * -fwd - Math.sin(yaw) * strafe) / len;
+        const nx = player.x + dirX * player.speed * dt;
+        const nz = player.z + dirZ * player.speed * dt;
+        if (!blockedAt(nx, player.z)) player.x = nx;
+        if (!blockedAt(player.x, nz)) player.z = nz;
+        player.face = Math.atan2(dirX, dirZ) + Math.PI;
+        oscar.position.x = player.x;
+        oscar.position.z = player.z;
+        // A trot: the legs swing, the body bobs.
+        const w = performance.now() / 1000 * 9;
+        legs.forEach((leg, i) => {
+            leg.rotation.x = Math.sin(w + (i % 2 === 0 ? 0 : Math.PI)) * 0.5;
+        });
+        body.position.y = 0.62 + Math.abs(Math.sin(w * 2)) * 0.03;
+    } else {
+        legs.forEach((leg) => { leg.rotation.x *= 0.85; });
+        body.position.y = 0.62 + Math.sin(performance.now() / 700) * 0.01;
+    }
+    // Face the way he is going, damped.
+    let diff = player.face - oscar.rotation.y;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    oscar.rotation.y += diff * Math.min(1, dt * 12);
+
+    // Inside the house: no roof, and the sun follows him so the shadow map
+    // stays small and crisp wherever he is.
+    const inside = player.x + MAP_W / 2 > HOUSE.x0 && player.x + MAP_W / 2 < HOUSE.x1
+        && player.z + MAP_H / 2 > HOUSE.y0 && player.z + MAP_H / 2 < HOUSE.y1;
+    const camInHouse = camPos.x + MAP_W / 2 > HOUSE.x0 - 2 && camPos.x + MAP_W / 2 < HOUSE.x1 + 2
+        && camPos.z + MAP_H / 2 > HOUSE.y0 - 2 && camPos.z + MAP_H / 2 < HOUSE.y1 + 2;
+    roof.visible = !inside && !camInHouse;
+    sun.position.set(player.x - 14, 20, player.z + 10);
+    sun.target.position.set(player.x, 0, player.z);
+    sun.target.updateMatrixWorld();
+
+    updateCamera(dt, !started);
+    started = true;
+    renderer.render(scene, camera);
+    requestAnimationFrame(step);
+}
+
+resize();
+requestAnimationFrame(step);
+
+// A handle for checking it from a test.
+(window as unknown as Record<string, unknown>).__oscar3d = {
+    state: () => ({
+        x: player.x, z: player.z, yaw, internal: [internalW, internalH],
+        cam: [camera.position.x, camera.position.y, camera.position.z],
+        roof: roof.visible,
+    }),
+    teleport: (x: number, z: number) => { player.x = x; player.z = z; },
+    look: (y: number) => { yaw = y; },
+};

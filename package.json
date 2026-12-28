@@ -1,0 +1,16 @@
+{
+  "name": "oscar-game",
+  "version": "1.0.0",
+  "description": "A small pixel game about a golden retriever. You are Oscar. The job for the day is on the title screen: **six things, one pile, then a lie down.** Wander, sniff what takes your fancy, dig where it smells interesting, drink, nap, fetch, get patted, and flop onto every pillow you pass. Dig up all six things, carry them back to the pile on your bed, and the day ends with a card that says **THAT WAS A GOOD DAY**.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}
