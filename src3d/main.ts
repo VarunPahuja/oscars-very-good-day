@@ -1182,6 +1182,16 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         fadeRay.set(camera.position, fadeDir);
         fadeRay.far = len - 0.45;
         between.clear();
+        // A prop the camera is standing inside has no far face to hit, so it is
+        // caught by its own bounds instead of by the ray.
+        for (const child of propsGroup.children) {
+            let bb = child.userData.bounds as THREE.Box3 | undefined;
+            if (!bb) {
+                bb = new THREE.Box3().setFromObject(child);
+                child.userData.bounds = bb;
+            }
+            if (bb.containsPoint(camera.position)) between.add(child);
+        }
         for (const hit of fadeRay.intersectObject(propsGroup, true)) {
             let node: THREE.Object3D | null = hit.object;
             while (node && node.parent !== propsGroup) node = node.parent;
@@ -1490,6 +1500,10 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         }),
         talk: () => tryTalk(),
         trace: () => trace.slice(),
+        // Which props are faded right now, and how far.
+        fade: () => Array.from(fadeTo.entries())
+            .filter(([, v]) => v < 0.999)
+            .map(([k, v]) => ({ name: k.name, opacity: Math.round(v * 100) / 100 })),
         // What is under a point of the frame: name, kind and where it is.
         pick: (ix: number, iy: number) => {
             const ndc = new THREE.Vector2((ix / internalW) * 2 - 1, -(iy / internalH) * 2 + 1);

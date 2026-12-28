@@ -33664,6 +33664,14 @@ void main() {
       fadeRay.set(camera.position, fadeDir);
       fadeRay.far = len - 0.45;
       between.clear();
+      for (const child of propsGroup.children) {
+        let bb = child.userData.bounds;
+        if (!bb) {
+          bb = new Box3().setFromObject(child);
+          child.userData.bounds = bb;
+        }
+        if (bb.containsPoint(camera.position)) between.add(child);
+      }
       for (const hit of fadeRay.intersectObject(propsGroup, true)) {
         let node = hit.object;
         while (node && node.parent !== propsGroup) node = node.parent;
@@ -33932,6 +33940,8 @@ void main() {
       }),
       talk: () => tryTalk(),
       trace: () => trace.slice(),
+      // Which props are faded right now, and how far.
+      fade: () => Array.from(fadeTo.entries()).filter(([, v]) => v < 0.999).map(([k, v]) => ({ name: k.name, opacity: Math.round(v * 100) / 100 })),
       // What is under a point of the frame: name, kind and where it is.
       pick: (ix, iy) => {
         const ndc = new Vector2(ix / internalW * 2 - 1, -(iy / internalH) * 2 + 1);
