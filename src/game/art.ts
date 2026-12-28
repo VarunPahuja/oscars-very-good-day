@@ -232,7 +232,7 @@ export function drawRock(ctx: CanvasRenderingContext2D): void {
     px(ctx, -3, -1, 6, 1, P.pathEdge);
 }
 
-/** How a person is coloured and dressed. Content supplies these per character. */
+/** How a person is coloured, built and dressed. Content supplies this per character. */
 export interface Look {
     shirt: string;
     shirtDark: string;
@@ -243,6 +243,15 @@ export interface Look {
     apron?: string;
     /** Hair tied up at the back. */
     bun?: boolean;
+    /** Body shape, so two people in the same colours still read as two people. */
+    build?: 'slim' | 'regular' | 'stocky' | 'round';
+    /** Hair shape. */
+    hairStyle?: 'short' | 'long' | 'bald' | 'curly' | 'tied' | 'parted';
+    /** Older: a stoop, and the hair goes where it likes. */
+    old?: boolean;
+    /** A saree: the drape across the body and the pallu over the shoulder. */
+    saree?: boolean;
+    moustache?: boolean;
 }
 
 const DEFAULT_LOOK: Look = {
@@ -252,10 +261,29 @@ const DEFAULT_LOOK: Look = {
     hair: '#2a1f1c',
 };
 
+interface Build {
+    /** Half the width of the body. */
+    bw: number;
+    /** Half the width across the shoulders, sleeves included. */
+    sw: number;
+    /** Height from the feet to the top of the torso. */
+    h: number;
+    /** Radius of the head. */
+    head: number;
+}
+
+const BUILDS: Record<NonNullable<Look['build']>, Build> = {
+    slim: { bw: 5.0, sw: 5.6, h: 28, head: 4.6 },
+    regular: { bw: 6.2, sw: 6.8, h: 27, head: 5.0 },
+    stocky: { bw: 7.4, sw: 8.0, h: 26, head: 5.2 },
+    round: { bw: 8.4, sw: 8.8, h: 24, head: 5.4 },
+};
+
 export function drawHuman(
     ctx: CanvasRenderingContext2D, dir: Dir, frame: number, pose: 'idle' | 'walk' | 'crouch',
     look: Look = DEFAULT_LOOK,
 ): void {
+    const b = BUILDS[look.build || 'regular'];
     const shirt = look.shirt;
     const shirtDark = look.shirtDark;
     const skin = look.skin;
@@ -266,64 +294,172 @@ export function drawHuman(
     const bob = walking && (step === 1 || step === 3) ? -1 : 0;
     const crouch = pose === 'crouch' ? 5 : 0;
 
-    // Legs.
-    px(ctx, -4, -10 + crouch, 3, 10 - crouch, P.panel);
-    px(ctx, 2, -10 + crouch, 3, 10 - crouch, P.panel);
-    px(ctx, -5 - swing, -2, 4, 2, P.ink);
-    px(ctx, 2 + swing, -2, 4, 2, P.ink);
+    // Legs: wider on a heavier build, and a little shorter.
+    const legW = Math.max(2, Math.round(b.bw * 0.42));
+    const legH = 10 - (b.build === undefined ? 0 : 0);
+    px(ctx, -legW - 1, -legH + crouch, legW, legH - crouch, P.panel);
+    px(ctx, 1, -legH + crouch, legW, legH - crouch, P.panel);
+    px(ctx, -legW - 2 - swing, -2, legW + 1, 2, P.ink);
+    px(ctx, 1 + swing, -2, legW + 1, 2, P.ink);
 
-    const ty = -27 + crouch + bob;
+    const ty = -b.h + crouch + bob;
+    // A stoop pulls the shoulders and the head forward and down.
+    const stoop = look.old ? 1 : 0;
+    const lean = dir === 'left' ? -stoop : stoop;
+
     // Body.
-    ell(ctx, 0, ty + 5, 6.4, 6.4, shirt);
-    ell(ctx, -4, ty + 6, 2.6, 4.6, shirtDark);
-    ell(ctx, 4, ty + 6, 2.6, 4.6, shirtDark);
+    ell(ctx, lean * 0.5, ty + 6, b.bw, 6.6, shirt);
+    ell(ctx, -b.bw + 1.6, ty + 6, 2.4, 4.6, shirtDark);
+    ell(ctx, b.bw - 1.6, ty + 6, 2.4, 4.6, shirtDark);
+    if (look.saree) {
+        // The drape across the body, and the pallu hanging off one shoulder.
+        px(ctx, -b.bw + 1, ty + 4, 3, 9, shirtDark);
+        px(ctx, -b.bw - 1, ty + 3, 3, 11, shirt);
+        px(ctx, -b.bw - 1, ty + 3, 3, 1, P.paper);
+    }
     if (look.apron) {
         // Straps over the shoulders, bib on the chest, skirt to the knees: the
         // clothes stay visible at the sides so it reads as something worn over
         // them rather than a change of top.
-        px(ctx, -3, ty + 2, 1, 5, look.apron);
-        px(ctx, 2, ty + 2, 1, 5, look.apron);
-        px(ctx, -2, ty + 6, 4, 1, look.apron);
-        px(ctx, -3, ty + 7, 6, 6, look.apron);
-        px(ctx, -4, ty + 7, 1, 1, look.apron);
-        px(ctx, 3, ty + 7, 1, 1, look.apron);
+        const aw = Math.max(3, Math.round(b.bw * 0.7));
+        px(ctx, -aw + 1, ty + 2, 1, 5, look.apron);
+        px(ctx, aw - 2, ty + 2, 1, 5, look.apron);
+        px(ctx, -aw + 2, ty + 6, aw * 2 - 4, 1, look.apron);
+        px(ctx, -aw + 1, ty + 7, aw * 2 - 2, 6, look.apron);
     }
-    px(ctx, -5, ty + 9, 10, 2, P.panel);
+    px(ctx, -b.bw - 1, ty + 9, b.bw * 2 + 2, 2, P.panel);
     // Arms.
-    px(ctx, -9, ty + 2, 2, 8, shirt);
-    px(ctx, 7, ty + 2, 2, 8, shirt);
-    px(ctx, -9, ty + 10, 2, 2, skin);
-    px(ctx, 7, ty + 10, 2, 2, skin);
+    px(ctx, -b.sw - 1, ty + 2, 2, 8, shirt);
+    px(ctx, b.sw - 1, ty + 2, 2, 8, shirt);
+    px(ctx, -b.sw - 1, ty + 10, 2, 2, skin);
+    px(ctx, b.sw - 1, ty + 10, 2, 2, skin);
 
-    // Head.
-    const hy = ty - 9;
-    ell(ctx, 0, hy + 4, 5, 5, skin);
-    px(ctx, -5, hy, 10, 3, hair);
-    px(ctx, -6, hy + 1, 2, 5, hair);
-    px(ctx, 4, hy + 1, 2, 5, hair);
-    px(ctx, -4, hy - 2, 8, 2, hair);
-    px(ctx, -2, hy - 3, 5, 1, hair);
-    if (look.bun) {
-        ell(ctx, 0, hy - 4.5, 3.2, 2.6, hair);
+    // Head, set lower and further forward on an old frame.
+    const hr = b.head;
+    const hy = ty - 8 + stoop + (look.old && dir === 'down' ? 1 : 0);
+    const hx = lean;
+    ell(ctx, hx, hy + 4, hr, hr, skin);
+
+    // Hair, by shape.
+    const style = look.bun ? 'bun' : look.hairStyle || 'short';
+    if (style !== 'bald') {
+        px(ctx, hx - hr, hy, hr * 2, 3, hair);
+        px(ctx, hx - hr - 1, hy + 1, 2, look.old ? 3 : 5, hair);
+        px(ctx, hx + hr - 1, hy + 1, 2, look.old ? 3 : 5, hair);
+        px(ctx, hx - hr + 1, hy - 2, hr * 2 - 2, 2, hair);
+    } else {
+        px(ctx, hx - hr - 1, hy + 2, 2, 3, hair);
+        px(ctx, hx + hr - 1, hy + 2, 2, 3, hair);
+        px(ctx, hx - 2, hy - 1, 4, 1, P.paper);
     }
+    if (style === 'bun') {
+        ell(ctx, hx, hy - 3.5, 3.2, 2.6, hair);
+    } else if (style === 'long') {
+        px(ctx, hx - hr - 1, hy + 4, 2, 9, hair);
+        px(ctx, hx + hr - 1, hy + 4, 2, 9, hair);
+    } else if (style === 'curly') {
+        ell(ctx, hx - hr + 1, hy - 1, 2.4, 2.4, hair);
+        ell(ctx, hx + hr - 1, hy - 1, 2.4, 2.4, hair);
+        ell(ctx, hx, hy - 3, 2.6, 2.2, hair);
+    } else if (style === 'tied') {
+        px(ctx, hx - 1, hy + 6, 3, 7, hair);
+        px(ctx, hx - 2, hy + 12, 4, 2, hair);
+    } else if (style === 'parted') {
+        px(ctx, hx, hy - 2, 1, 4, skin);
+    }
+
     if (dir !== 'up') {
-        px(ctx, -5, hy + 3, 4, 1, P.panel);
-        px(ctx, 1, hy + 3, 4, 1, P.panel);
-        px(ctx, -5, hy + 4, 1, 2, P.panel);
-        px(ctx, 1, hy + 4, 1, 2, P.panel);
-        px(ctx, 4, hy + 4, 1, 2, P.panel);
-        px(ctx, -2, hy + 4, 1, 1, P.panel);
-        px(ctx, -4, hy + 4, 1, 1, P.eye);
-        px(ctx, 2, hy + 4, 1, 1, P.eye);
-        px(ctx, -2, hy + 7, 3, 1, P.inkSoft);
+        const ey = hy + 3;
+        px(ctx, hx - hr, ey, hr - 1, 1, P.panel);
+        px(ctx, hx + 1, ey, hr - 1, 1, P.panel);
+        px(ctx, hx - hr, ey + 1, 1, 2, P.panel);
+        px(ctx, hx + hr - 1, ey + 1, 1, 2, P.panel);
+        px(ctx, hx - 2, ey + 1, 1, 1, P.eye);
+        px(ctx, hx + 2, ey + 1, 1, 1, P.eye);
+        if (look.moustache) px(ctx, hx - 2, ey + 4, 5, 1, hair);
+        px(ctx, hx - 1, ey + 6, 3, 1, P.inkSoft);
         if (look.glasses) {
-            px(ctx, -6, hy + 2, 5, 1, P.ink);
-            px(ctx, 1, hy + 2, 5, 1, P.ink);
-            px(ctx, -1, hy + 3, 2, 1, P.ink);
-            px(ctx, -6, hy + 5, 1, 1, P.ink);
-            px(ctx, 5, hy + 5, 1, 1, P.ink);
+            px(ctx, hx - hr - 1, ey, hr + 1, 1, P.ink);
+            px(ctx, hx + 1, ey, hr + 1, 1, P.ink);
+            px(ctx, hx - 1, ey + 1, 2, 1, P.ink);
+            px(ctx, hx - hr - 1, ey + 2, 1, 1, P.ink);
+            px(ctx, hx + hr, ey + 2, 1, 1, P.ink);
         }
     }
+}
+
+/* ------------------------------------------------------------- furniture */
+
+export function drawSofa(ctx: CanvasRenderingContext2D): void {
+    px(ctx, -20, -18, 40, 9, P.sofa);
+    px(ctx, -20, -18, 40, 2, P.sofaDark);
+    px(ctx, -22, -11, 44, 8, P.sofaDark);
+    px(ctx, -20, -11, 40, 6, P.sofa);
+    px(ctx, -18, -10, 16, 4, P.cloth);
+    px(ctx, 2, -10, 16, 4, P.cloth);
+    px(ctx, -22, -6, 4, 6, P.sofaDark);
+    px(ctx, 18, -6, 4, 6, P.sofaDark);
+}
+
+export function drawTable(ctx: CanvasRenderingContext2D): void {
+    px(ctx, -15, -13, 30, 4, P.woodLight);
+    px(ctx, -15, -9, 30, 2, P.wood);
+    px(ctx, -13, -7, 3, 7, P.woodDark);
+    px(ctx, 10, -7, 3, 7, P.woodDark);
+    px(ctx, -15, -13, 30, 1, P.paper);
+}
+
+export function drawCounter(ctx: CanvasRenderingContext2D): void {
+    px(ctx, -20, -16, 40, 16, P.clothDark);
+    px(ctx, -20, -18, 40, 3, P.stone);
+    px(ctx, -20, -15, 40, 1, P.stoneDark);
+    for (let x = -16; x < 16; x += 12) px(ctx, x, -12, 10, 9, P.cloth);
+    for (let x = -16; x < 16; x += 12) px(ctx, x + 4, -9, 2, 1, P.woodDark);
+}
+
+export function drawFridge(ctx: CanvasRenderingContext2D): void {
+    px(ctx, -9, -34, 18, 34, P.metal);
+    px(ctx, -9, -34, 18, 1, P.paper);
+    px(ctx, -9, -22, 18, 1, P.metalDark);
+    px(ctx, 5, -30, 2, 6, P.metalDark);
+    px(ctx, 5, -19, 2, 6, P.metalDark);
+    px(ctx, -9, -1, 18, 1, P.metalDark);
+}
+
+export function drawCot(ctx: CanvasRenderingContext2D): void {
+    px(ctx, -18, -14, 36, 4, P.woodDark);
+    px(ctx, -17, -16, 34, 5, P.cloth);
+    px(ctx, -17, -16, 34, 1, P.paper);
+    px(ctx, -18, -10, 36, 6, P.wood);
+    px(ctx, -18, -5, 36, 1, P.woodDark);
+    px(ctx, -19, -16, 3, 16, P.woodDark);
+    px(ctx, 16, -16, 3, 16, P.woodDark);
+}
+
+export function drawWardrobe(ctx: CanvasRenderingContext2D): void {
+    px(ctx, -12, -36, 24, 36, P.wood);
+    px(ctx, -12, -36, 24, 2, P.woodLight);
+    px(ctx, -1, -34, 2, 34, P.woodDark);
+    px(ctx, -9, -22, 2, 2, P.woodDark);
+    px(ctx, 7, -22, 2, 2, P.woodDark);
+    px(ctx, -12, -1, 24, 1, P.woodDark);
+}
+
+export function drawBasket(ctx: CanvasRenderingContext2D): void {
+    px(ctx, -9, -11, 18, 11, P.woodLight);
+    for (let y = -10; y < 0; y += 3) px(ctx, -9, y, 18, 1, P.wood);
+    px(ctx, -9, -12, 18, 2, P.wood);
+}
+
+/** A pillow: soft, creased, and the best thing in any room. */
+export function drawPillow(ctx: CanvasRenderingContext2D, variant: number): void {
+    const c = variant % 3 === 0 ? P.paper : variant % 3 === 1 ? P.heart : P.sparkle;
+    const edge = variant % 3 === 0 ? P.paperEdge : variant % 3 === 1 ? '#c96a78' : '#e0c98a';
+    px(ctx, -8, -9, 16, 10, edge);
+    px(ctx, -7, -10, 14, 1, edge);
+    px(ctx, -7, -9, 14, 8, c);
+    px(ctx, -6, -8, 12, 1, P.paper);
+    px(ctx, -1, -7, 2, 6, edge);
 }
 
 export function drawItemIcon(

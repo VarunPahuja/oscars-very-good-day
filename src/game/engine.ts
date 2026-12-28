@@ -2,12 +2,13 @@ import { P } from './palette';
 import {
     drawBed, drawBench, drawBowl, drawBush, drawButterfly, drawFence, drawHuman,
     drawItemIcon, drawLamp, drawPortrait, drawTree, drawTv, drawBall, Dir, Pose, ell,
+    drawSofa, drawTable, drawCounter, drawFridge, drawCot, drawWardrobe, drawBasket, drawPillow,
 } from './art';
 import { drawDog } from './dog';
-import { buildWorld, isSolid, TILE, WORLD_H, WORLD_W, World } from './world';
+import { buildWorld, isSolid, MAP_H, MAP_W, TILE, WORLD_H, WORLD_W, World } from './world';
 import { drawText, drawTextCentered, textWidth } from './font';
 import { CAPTIONS, ITEM_IDS } from './content/items';
-import { BUTTERFLIES } from './content/layout';
+import { BUTTERFLIES, GARDEN, HOUSE, PATHS, POND, TREES } from './content/layout';
 import { CALLER_ID, CAST, MEETING_SPOT, type Beat, type Character, type Effect } from './content/people';
 import { TEXT } from './content/text';
 
@@ -20,6 +21,10 @@ interface Particle {
 
 interface Floater {
     x: number; y: number; text: string; life: number; color: string;
+    /** Who is speaking. Every line on screen says whose it is. */
+    who: string;
+    /** A thought of Oscar's rather than something said out loud. */
+    think: boolean;
 }
 
 interface Butterfly {
@@ -80,7 +85,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
     let fade = 0;
 
     const oscar: Oscar = {
-        x: 9.5 * TILE, y: 15 * TILE, dir: 'down', frame: 0, anim: 0, moving: false,
+        x: 17.5 * TILE, y: 26.5 * TILE, dir: 'down', frame: 0, anim: 0, moving: false,
         pose: 'idle', poseT: 0, poseDur: 0, happy: 0, carry: false, speed: 62,
     };
     // One actor per character in content/people.ts. The engine knows nothing
@@ -112,6 +117,9 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
 
     const cam = { x: 0, y: 0 };
     let golden = false;
+    let floofed = 0;
+    let mapOpen = false;
+    let goalSaid = false;
     let flash = 0;
     let hintT = 0;
     let endT = 0;
@@ -173,7 +181,6 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
 
     function currentPrompt(): Prompt | null {
         if (mode !== 'play' || oscar.poseT > 0) return null;
-        if (golden && near(world.houseDoor.x, world.houseDoor.y, 34)) return { label: TEXT.prompts.home, kind: 'home' };
         // Six things.
         for (let i = 0; i < world.spots.length; i++) {
             const s = world.spots[i];
@@ -181,6 +188,15 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             if (near(s.x, s.y, 22)) {
                 return sniffed[i] ? { label: TEXT.prompts.dig, kind: 'dig:' + i } : { label: TEXT.prompts.sniff, kind: 'sniff:' + i };
             }
+        }
+        if (golden && near(world.bedSpot.x, world.bedSpot.y, 26)) {
+            return { label: TEXT.prompts.pile, kind: 'pile' };
+        }
+        // Pillows come before the bed: if there is a pillow within reach, that
+        // is what he is going to do about it.
+        for (let i = 0; i < world.pillows.length; i++) {
+            const pl = world.pillows[i];
+            if (near(pl.x, pl.y, 20)) return { label: TEXT.prompts.pillow, kind: 'pillow:' + i };
         }
         if (near(world.bedSpot.x, world.bedSpot.y, 26)) return { label: TEXT.prompts.nap, kind: 'nap' };
         if (near(world.bowlSpot.x, world.bowlSpot.y, 22)) return { label: TEXT.prompts.drink, kind: 'drink' };
@@ -213,8 +229,11 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         return actors.find((a) => a.def.id === id) || null;
     }
 
-    function say(text: string, x: number, y: number, color: string, life = 1.8): void {
-        floaters.push({ x, y, text, life, color });
+    function say(
+        text: string, x: number, y: number, color: string, life = 1.8,
+        who = 'OSCAR', think = true,
+    ): void {
+        floaters.push({ x, y, text, life, color, who, think });
     }
 
     // They throw the ball for him. Whoever has playsBall in the cast can do this.
@@ -239,7 +258,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         ball.vy = (ty - ball.y) / flight;
         ball.vz = 130;
         ball.z = 10;
-        say(TEXT.floaters.give, a.x, a.y - 34, P.paper, 1.3);
+        say(TEXT.floaters.give, a.x, a.y - 34, P.paper, 1.3, a.def.name.toUpperCase(), false);
         oscar.happy = 2;
     }
 
@@ -315,10 +334,10 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             a.ty = a.y + beat.theyWalk.dy * TILE;
         }
         if (by === 'them' && beat.theyStart) {
-            say(beat.theyStart, a.x, a.y - 40, P.paper, 1.1);
+            say(beat.theyStart, a.x, a.y - 40, P.paper, 1.1, a.def.name.toUpperCase(), false);
         }
         if (by === 'oscar' && beat.ask) {
-            say(beat.ask, oscar.x, oscar.y - 30, P.paper, 1);
+            say(beat.ask, oscar.x, oscar.y - 30, P.paper, 1, 'OSCAR', false);
         }
         const delay = by === 'oscar' && beat.ask ? 400 : 120;
         window.setTimeout(() => {
@@ -328,11 +347,11 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             if (by === 'oscar') startPose(beat.pose, beat.duration);
             oscar.happy = Math.max(oscar.happy, beat.duration);
             castEffect(beat.effect);
-            if (beat.line) say(beat.line, a.x, a.y - 40, P.paper, 1.2);
+            if (beat.line) say(beat.line, a.x, a.y - 40, P.paper, 1.2, a.def.name.toUpperCase(), false);
             const ox = oscar.x;
             const oy = oscar.y;
             window.setTimeout(() => {
-                if (mode === 'play') say(beat.caption, ox, oy - 30, P.paper, 1.8);
+                if (mode === 'play') say(beat.caption, ox, oy - 30, P.paper, 1.8, 'OSCAR', true);
             }, 430);
         }, delay);
         if (first) {
@@ -360,7 +379,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             startPose('sniff', 0.7);
             const s = world.spots[i];
             addParticles(s.x, s.y - 2, 10, [P.sparkle, P.sparkle2], 12, 6, -4);
-            floaters.push({ x: s.x, y: s.y - 16, text: TEXT.floaters.something, life: 1.4, color: P.paper });
+            floaters.push({ x: s.x, y: s.y - 16, text: TEXT.floaters.something, life: 1.4, color: P.paper, who: 'OSCAR', think: true });
             return;
         }
         if (p.kind.startsWith('dig:')) {
@@ -372,11 +391,19 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
                 found[s.item] = true;
                 addParticles(s.x, s.y - 2, 18, [P.soil, P.soil2, P.soilDark], 26, 30, 60);
                 addParticles(s.x, s.y - 6, 10, [P.sparkle, P.sparkle2], 16, 20, 10);
-                floaters.push({ x: s.x, y: s.y - 22, text: CAPTIONS[s.item], life: 2.2, color: P.paper });
+                floaters.push({ x: s.x, y: s.y - 22, text: CAPTIONS[s.item], life: 2.2, color: P.paper, who: 'OSCAR', think: true });
                 oscar.happy = 2.5;
                 if (foundCount() === ITEM_IDS.length && !golden) {
                     golden = true;
-                    floaters.push({ x: oscar.x, y: oscar.y - 40, text: TEXT.floaters.allSix, life: 3, color: P.sparkle });
+                    window.setTimeout(() => {
+                        if (mode === 'play') {
+                            floaters.push({
+                                x: oscar.x, y: oscar.y - 30, text: TEXT.goal.ready, life: 3,
+                                color: P.sparkle, who: 'OSCAR', think: true,
+                            });
+                        }
+                    }, 1400);
+                    floaters.push({ x: oscar.x, y: oscar.y - 40, text: TEXT.floaters.allSix, life: 3, color: P.sparkle, who: 'OSCAR', think: true });
                     if (caller) {
                         caller.calling = true;
                         caller.tx = MEETING_SPOT.x * TILE;
@@ -388,19 +415,19 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         }
         if (p.kind.startsWith('smell:')) {
             startPose('sniff', 0.9);
-            floaters.push({ x: oscar.x, y: oscar.y - 34, text: p.kind.slice(6), life: 1.8, color: P.paper });
+            floaters.push({ x: oscar.x, y: oscar.y - 34, text: p.kind.slice(6), life: 1.8, color: P.paper, who: 'OSCAR', think: true });
             addParticles(oscar.x, oscar.y - 8, 6, [P.sparkle2, P.paper], 10, 8, -3);
             return;
         }
         if (p.kind === 'nap') {
             startPose('nap', 5.5);
-            floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.nap, life: 2, color: P.paper });
+            floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.nap, life: 2, color: P.paper, who: 'OSCAR', think: true });
             return;
         }
         if (p.kind === 'drink') {
             startPose('sniff', 1.2);
             addParticles(world.bowlSpot.x, world.bowlSpot.y - 6, 8, [P.waterShallow, P.waterFoam], 10, 10, 30);
-            floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.drink, life: 1.2, color: P.paper });
+            floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.drink, life: 1.2, color: P.paper, who: 'OSCAR', think: true });
             return;
         }
         if (p.kind === 'pick') {
@@ -422,10 +449,32 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         if (p.kind === 'paddle') {
             startPose('paddle', 2.4);
             addParticles(oscar.x, oscar.y - 2, 16, [P.waterShallow, P.waterFoam, P.water], 24, 18, 40);
-            floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.splash, life: 1.2, color: P.paper });
+            floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.splash, life: 1.2, color: P.paper, who: 'OSCAR', think: true });
             return;
         }
-        if (p.kind === 'home') {
+        if (p.kind.startsWith('pillow:')) {
+            // The one thing he has never been able to leave alone.
+            const i = Number(p.kind.slice(7));
+            const pl = world.pillows[i];
+            startPose('nap', 3.6);
+            oscar.happy = 4;
+            floofed += 1;
+            addParticles(pl.x, pl.y - 6, 26, [P.paper, P.paperEdge, P.sparkle2], 30, 34, -4);
+            floaters.push({
+                x: pl.x, y: pl.y - 20, text: TEXT.floaters.pillow, life: 1.8, color: P.paper,
+                who: 'OSCAR', think: true,
+            });
+            window.setTimeout(() => {
+                if (mode === 'play') {
+                    floaters.push({
+                        x: pl.x, y: pl.y - 20, text: TEXT.floaters.pillow2, life: 1.8,
+                        color: P.paper, who: 'OSCAR', think: true,
+                    });
+                }
+            }, 950);
+            return;
+        }
+        if (p.kind === 'pile') {
             mode = 'ending';
             endT = 0;
             oscar.carry = false;
@@ -462,6 +511,10 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
                 mode = 'play';
                 actionQueued = false;
                 fade = 1;
+                if (!goalSaid) {
+                    goalSaid = true;
+                    say(TEXT.goal.lineShort, oscar.x, oscar.y - 34, P.paper, 3.6, 'OSCAR', true);
+                }
             }
             actionQueued = false;
             updateParticles(dt);
@@ -503,6 +556,10 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
 
         // Play.
         if (fade > 0) fade = Math.max(0, fade - dt * 2.2);
+        if (mapOpen) {
+            updateParticles(dt);
+            return;
+        }
 
         // Movement input.
         let mx = 0;
@@ -741,6 +798,14 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
                     else if (prop.kind === 'bed') drawBed(ctx);
                     else if (prop.kind === 'tv') drawTv(ctx, t);
                     else if (prop.kind === 'fence') drawFence(ctx);
+                    else if (prop.kind === 'sofa') drawSofa(ctx);
+                    else if (prop.kind === 'table') drawTable(ctx);
+                    else if (prop.kind === 'counter') drawCounter(ctx);
+                    else if (prop.kind === 'fridge') drawFridge(ctx);
+                    else if (prop.kind === 'cot') drawCot(ctx);
+                    else if (prop.kind === 'wardrobe') drawWardrobe(ctx);
+                    else if (prop.kind === 'basket') drawBasket(ctx);
+                    else if (prop.kind === 'pillow') drawPillow(ctx, Math.round(prop.x / 97) % 3);
                     ctx.restore();
                 },
             });
@@ -839,15 +904,30 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         // is worse than a hint you can only half see for a second. Two lines can
         // be up at once - what he says and what they say back - so they stack
         // instead of landing on each other.
-        for (let i = 0; i < floaters.length; i++) {
-            const f = floaters[i];
-            const ly = 28 + i * 11;
+        let bandY = 28;
+        for (const f of floaters) {
             ctx.globalAlpha = Math.min(1, f.life);
-            const w = textWidth(f.text, 1);
-            const fx = viewW / 2;
-            ctx.fillStyle = 'rgba(47,38,32,0.55)';
-            ctx.fillRect(Math.round(fx - w / 2) - 4, ly, w + 8, 11);
-            drawTextCentered(ctx, f.text, fx, ly + 2, f.color, 1);
+            const name = f.who;
+            const chipW = textWidth(name, 1) + 5;
+            const avail = viewW - 24 - chipW;
+            const lines = wrapLine(f.text, avail);
+            for (let li = 0; li < lines.length; li++) {
+                const line = lines[li];
+                const lw = textWidth(line, 1);
+                const bw = chipW + lw + 6;
+                const bx = Math.round((viewW - bw) / 2);
+                // Speech gets a solid plate; a thought gets a dimmer one, so
+                // the two never read as the same kind of line.
+                ctx.fillStyle = f.think ? 'rgba(47,38,32,0.42)' : 'rgba(47,38,32,0.72)';
+                ctx.fillRect(bx - 2, bandY, bw + 4, 11);
+                if (li === 0) {
+                    ctx.fillStyle = f.think ? 'rgba(251,241,220,0.28)' : P.paper;
+                    ctx.fillRect(bx, bandY + 1, chipW, 9);
+                    drawText(ctx, name, bx + 2, bandY + 3, f.think ? P.paper : P.ink, 1);
+                }
+                drawText(ctx, line, bx + chipW + 3, bandY + 3, f.color, 1);
+                bandY += 11;
+            }
             ctx.globalAlpha = 1;
         }
 
@@ -858,6 +938,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         if (mode === 'endcard') {
             drawEndCard();
         }
+        if (mapOpen && mode === 'play') drawMap();
     }
 
     function drawHud(): void {
@@ -880,8 +961,24 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             }
         }
         if (n > 0) {
-            drawText(ctx, String(n) + '/' + ITEM_IDS.length, 6 + stripW + 8, 11, P.paper, 1, 'rgba(47,38,32,0.65)');
+            drawText(ctx, String(n) + ' ' + TEXT.goal.progress, 6 + stripW + 8, 11, P.paper, 1, 'rgba(47,38,32,0.65)');
         }
+
+        // The map, always one tap or one key away.
+        mapButton = { x: viewW - 24, y: 6, w: 18, h: 16 };
+        ctx.fillStyle = 'rgba(47,38,32,0.55)';
+        ctx.fillRect(mapButton.x - 1, mapButton.y - 1, mapButton.w + 2, mapButton.h + 2);
+        ctx.fillStyle = P.paper;
+        ctx.fillRect(mapButton.x, mapButton.y, mapButton.w, mapButton.h);
+        // A folded map: three panels with a crease.
+        ctx.fillStyle = P.grass3;
+        ctx.fillRect(mapButton.x + 2, mapButton.y + 3, 14, 10);
+        ctx.fillStyle = P.path;
+        ctx.fillRect(mapButton.x + 3, mapButton.y + 6, 12, 2);
+        ctx.fillRect(mapButton.x + 8, mapButton.y + 3, 2, 10);
+        ctx.fillStyle = P.wallShade;
+        ctx.fillRect(mapButton.x + 5, mapButton.y + 3, 1, 10);
+        ctx.fillRect(mapButton.x + 12, mapButton.y + 3, 1, 10);
 
         const p = currentPrompt();
         if (p) {
@@ -912,6 +1009,25 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             const hint = textWidth(TEXT.hint.keys, 1) <= room ? TEXT.hint.keys : TEXT.hint.keysShort;
             drawFitted(hint, viewW / 2, viewH - 16, P.paper, 1, 'rgba(47,38,32,0.65)');
         }
+    }
+
+    // Break a line into as few rows as fit the width, at word boundaries.
+    function wrapLine(text: string, maxW: number): string[] {
+        if (textWidth(text, 1) <= maxW) return [text];
+        const words = text.split(' ');
+        const lines: string[] = [];
+        let cur = '';
+        for (const word of words) {
+            const next = cur ? cur + ' ' + word : word;
+            if (cur && textWidth(next, 1) > maxW) {
+                lines.push(cur);
+                cur = word;
+            } else {
+                cur = next;
+            }
+        }
+        if (cur) lines.push(cur);
+        return lines.slice(0, 3);
     }
 
     // Fit a line inside the canvas: drop the scale first, then break it in two
@@ -988,6 +1104,144 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         ctx.fillRect(px0 + 4, py0 - 5, 3, 3);
     }
 
+    // The map: where he is, where the six things are, and the shape of the
+    // place. Drawn from the same layout the world is built from, so it can
+    // never drift out of date.
+    function drawMap(): void {
+        const w = viewW;
+        const h = viewH;
+        ctx.fillStyle = 'rgba(47,38,32,0.72)';
+        ctx.fillRect(0, 0, w, h);
+
+        const pad = 6;
+        const top = 16;
+        const availW = w - pad * 2;
+        const availH = h - top - 16;
+        // Pixels of map per pixel of world: everything below is world pixels.
+        const mw = MAP_W * TILE;
+        const mh = MAP_H * TILE;
+        const k = Math.min(availW / mw, availH / mh);
+        const ox = Math.round((w - mw * k) / 2);
+        const oy = top + Math.round((availH - mh * k) / 2);
+
+        ctx.fillStyle = P.paperEdge;
+        ctx.fillRect(ox - 3, oy - 3, Math.round(mw * k) + 6, Math.round(mh * k) + 6);
+        ctx.fillStyle = P.grass1;
+        ctx.fillRect(ox, oy, Math.round(mw * k), Math.round(mh * k));
+
+        const box = (x0: number, y0: number, x1: number, y1: number, c: string): void => {
+            ctx.fillStyle = c;
+            ctx.fillRect(
+                Math.round(ox + x0 * TILE * k), Math.round(oy + y0 * TILE * k),
+                Math.max(1, Math.round((x1 - x0) * TILE * k)),
+                Math.max(1, Math.round((y1 - y0) * TILE * k)),
+            );
+        };
+
+        const dot = Math.max(2, Math.round(w / 90));
+
+        // Trees, so the place reads as grounds and not a lawn.
+        for (const t of TREES) {
+            const tx = Math.round(ox + (t[0] + 0.5) * TILE * k);
+            const ty = Math.round(oy + (t[1] + 0.5) * TILE * k);
+            ctx.fillStyle = P.leaf2;
+            ctx.fillRect(tx - dot, ty - dot, dot * 2 + 1, dot * 2 + 1);
+        }
+
+        // Paths first, so the places sit on top of them.
+        ctx.strokeStyle = P.path;
+        ctx.lineWidth = Math.max(1, 8 * k);
+        ctx.lineCap = 'round';
+        for (const [a, b] of PATHS) {
+            ctx.beginPath();
+            ctx.moveTo(ox + a[0] * TILE * k, oy + a[1] * TILE * k);
+            ctx.lineTo(ox + b[0] * TILE * k, oy + b[1] * TILE * k);
+            ctx.stroke();
+        }
+        ctx.lineWidth = 1;
+
+        // The pond.
+        ell(ctx, ox + POND.tx * TILE * k, oy + POND.ty * TILE * k, POND.rx * TILE * k, POND.ry * TILE * k, P.water);
+
+        // The garden and the house, with the rooms inside it.
+        box(GARDEN.x0, GARDEN.y0, GARDEN.x1 + 1, GARDEN.y1 + 1, P.leaf3);
+        box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.wall);
+        for (const room of world.rooms) {
+            box(room.x0, room.y0, room.x1, room.y1, P.floor2);
+        }
+        // Room outlines, so the house reads as six rooms and not one slab.
+        for (const room of world.rooms) {
+            const x0 = Math.round(ox + room.x0 * TILE * k);
+            const y0 = Math.round(oy + room.y0 * TILE * k);
+            const x1 = Math.round(ox + room.x1 * TILE * k);
+            const y1 = Math.round(oy + room.y1 * TILE * k);
+            ctx.fillStyle = P.wallShade;
+            ctx.fillRect(x0, y0, Math.max(1, x1 - x0), 1);
+            ctx.fillRect(x0, y1 - 1, Math.max(1, x1 - x0), 1);
+            ctx.fillRect(x0, y0, 1, Math.max(1, y1 - y0));
+            ctx.fillRect(x1 - 1, y0, 1, Math.max(1, y1 - y0));
+        }
+
+        // Names on the places.
+        const label = (text: string, tx: number, ty: number): void => {
+            const lx = Math.round(ox + tx * TILE * k);
+            const ly = Math.round(oy + ty * TILE * k);
+            const tw = textWidth(text, 1);
+            ctx.fillStyle = 'rgba(47,38,32,0.6)';
+            ctx.fillRect(lx - 2, ly - 1, tw + 4, 9);
+            drawText(ctx, text, lx, ly, P.paper, 1);
+        };
+        label('HOUSE', HOUSE.x0, HOUSE.y0 - 1.7);
+        label('GARDEN', GARDEN.x0, GARDEN.y0 - 1.7);
+        if (availW > 150) label('POND', POND.tx - 3, POND.ty + POND.ry + 0.6);
+
+        // The six things: bright when found, a ring when still out there.
+        for (let i = 0; i < world.spots.length; i++) {
+            const sp = world.spots[i];
+            const px0 = Math.round(ox + sp.x * k);
+            const py0 = Math.round(oy + sp.y * k);
+            const s2 = dot + 1;
+            if (found[sp.item]) {
+                ctx.fillStyle = P.panel;
+                ctx.fillRect(px0 - s2, py0 - s2, s2 * 2 + 1, s2 * 2 + 1);
+                ctx.fillStyle = P.sparkle;
+                ctx.fillRect(px0 - s2 + 1, py0 - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
+            } else {
+                ctx.fillStyle = P.panel;
+                ctx.fillRect(px0 - s2, py0 - s2, s2 * 2 + 1, s2 * 2 + 1);
+                ctx.fillStyle = P.paper;
+                ctx.fillRect(px0 - s2 + 1, py0 - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
+                ctx.fillStyle = P.inkSoft;
+                ctx.fillRect(px0, py0, 1, 1);
+            }
+        }
+
+        // Everyone else, then him on top.
+        for (const a of actors) {
+            const ax = Math.round(ox + a.x * k);
+            const ay = Math.round(oy + a.y * k);
+            ctx.fillStyle = P.panel;
+            ctx.fillRect(ax - dot, ay - dot, dot * 2 + 1, dot * 2 + 1);
+            ctx.fillStyle = a.def.look.shirt;
+            ctx.fillRect(ax - dot + 1, ay - dot + 1, dot * 2 - 1, dot * 2 - 1);
+        }
+        const hx = Math.round(ox + oscar.x * k);
+        const hy = Math.round(oy + oscar.y * k);
+        const hd = dot + 2;
+        ctx.fillStyle = P.panel;
+        ctx.fillRect(hx - hd, hy - hd, hd * 2 + 1, hd * 2 + 1);
+        ctx.fillStyle = Math.sin(t * 6) > 0 ? P.oscarBack : P.oscarLight;
+        ctx.fillRect(hx - hd + 1, hy - hd + 1, hd * 2 - 1, hd * 2 - 1);
+        ctx.fillStyle = P.fur;
+        ctx.fillRect(hx - 2, hy - 2, 5, 5);
+        ctx.fillStyle = P.paper;
+        ctx.fillRect(hx - 1, hy - 1, 1, 1);
+
+        drawFitted(TEXT.map.title, w / 2, 4, P.paper, 1, 'rgba(47,38,32,0.6)');
+        const hint = isTouch() ? TEXT.map.close : TEXT.map.key + ' TO CLOSE';
+        drawFitted(hint, w / 2, h - 11, P.paperEdge, 1, 'rgba(47,38,32,0.6)');
+    }
+
     function drawTitle(): void {
         const w = viewW;
         const h = viewH;
@@ -997,10 +1251,18 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             ctx.fillStyle = i % 3 === 0 ? P.grassTuft : P.grass1;
             ctx.fillRect((i * 37) % w, (i * 53) % h, 2, 2);
         }
-        const pw = Math.min(w - 40, 116);
-        const ph = Math.round(Math.min(pw * 0.78, h * 0.46));
+        // The bottom block (start prompt, then the job for the day) is pinned to
+        // the bottom, and the title runs down from the portrait. Nothing can
+        // collide or fall off, whatever shape the canvas is.
+        const goalText = TEXT.goal.line;
+        const goalTwo = textWidth(goalText, 1) > w - 16;
+        const goalTop = h - 6 - (goalTwo ? 17 : 7);
+        const startTop = goalTop - 11;
+
+        const pw = Math.min(w - 36, 116);
+        const ph = Math.round(Math.min(pw * 0.78, h * (h < 200 ? 0.42 : 0.30)));
         const pxx = Math.round((w - pw) / 2);
-        const pyy = Math.max(8, Math.round(h * 0.07));
+        const pyy = Math.max(4, Math.round(h * 0.05));
         ctx.fillStyle = P.panel;
         ctx.fillRect(pxx - 4, pyy - 4, pw + 8, ph + 8);
         ctx.save();
@@ -1011,23 +1273,29 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         drawPortrait(ctx, pw, ph);
         ctx.restore();
 
-        const titleY = pyy + ph + 14;
-        drawFitted(TEXT.title.line1, w / 2, titleY, P.paper, 3, 'rgba(47,38,32,0.65)');
-        drawFitted(TEXT.title.line2, w / 2, titleY + 26, P.paper, 2, 'rgba(47,38,32,0.65)');
+        const s1 = w < 220 ? 2 : 3;
+        let y = pyy + ph + 10;
+        drawFitted(TEXT.title.line1, w / 2, y, P.paper, s1, 'rgba(47,38,32,0.65)');
+        y += 7 * s1 + 4;
+        drawFitted(TEXT.title.line2, w / 2, y, P.paper, 2, 'rgba(47,38,32,0.65)');
+        y += 14 + 8;
 
+        // The tagline only if it fits between the title and the start prompt.
+        const tagText = TEXT.title.tagline;
+        const tagTwo = textWidth(tagText, 1) > w - 16;
+        const tagBottom = y + (tagTwo ? 12 : 0) + 7;
+        if (tagBottom <= startTop - 2) {
+            drawFitted(tagText, w / 2, y, P.inkSoft, 1);
+        }
         const blink = Math.sin(t * 3) > -0.3;
         if (blink) {
-            drawFitted(isTouch() ? TEXT.title.startTouch : TEXT.title.startKey, w / 2, titleY + 50, P.ink, 1);
+            drawFitted(isTouch() ? TEXT.title.startTouch : TEXT.title.startKey, w / 2, startTop, P.ink, 1);
         }
-        // The tagline is the first thing to go when the view is short.
-        const tag = TEXT.title.tagline;
-        const tagLines = textWidth(tag, 1) <= w - 16 ? 1 : 2;
-        if (titleY + 62 + (tagLines - 1) * 10 + 7 <= h - 2) {
-            drawFitted(tag, w / 2, titleY + 62, P.inkSoft, 1);
-        }
+        drawFitted(goalText, w / 2, goalTop, P.paper, 1, 'rgba(47,38,32,0.6)');
     }
 
     let lastButton: { x: number; y: number; w: number; h: number } | null = null;
+    let mapButton: { x: number; y: number; w: number; h: number } | null = null;
 
     function drawEndCard(): void {
         const w = viewW;
@@ -1050,10 +1318,13 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
 
         drawFitted(TEXT.ending.headline, w / 2, pyy + ph + 16, P.paper, 2, 'rgba(47,38,32,0.6)');
         drawFitted(TEXT.ending.line, w / 2, pyy + ph + 36, P.paper, 1);
+        if (floofed > 0) {
+            drawFitted(TEXT.ending.pillows + ' ' + floofed, w / 2, pyy + ph + 46, P.paperEdge, 1);
+        }
         const bw = Math.min(108, w - 40);
         const bh = 16;
         const bx = Math.round((w - bw) / 2);
-        const by = Math.min(pyy + ph + 50, h - bh - 6);
+        const by = Math.min(pyy + ph + (floofed > 0 ? 58 : 50), h - bh - 4);
         ctx.fillStyle = P.paper;
         ctx.fillRect(bx, by, bw, bh);
         ctx.fillStyle = P.paperEdge;
@@ -1082,6 +1353,15 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
                 && p.y > lastButton.y && p.y < lastButton.y + lastButton.h) {
                 resetDay();
             }
+            return;
+        }
+        if (mapOpen) {
+            mapOpen = false;
+            return;
+        }
+        if (mapButton && p.x > mapButton.x - 2 && p.x < mapButton.x + mapButton.w + 2
+            && p.y > mapButton.y - 2 && p.y < mapButton.y + mapButton.h + 2) {
+            mapOpen = true;
             return;
         }
         if (!lastInputTouch) {
@@ -1118,6 +1398,15 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             actionQueued = true;
             ev.preventDefault();
         }
+        if (k === 'm') {
+            mapOpen = !mapOpen;
+            ev.preventDefault();
+            return;
+        }
+        if (k === 'escape' && mapOpen) {
+            mapOpen = false;
+            return;
+        }
         if (k.startsWith('arrow')) ev.preventDefault();
     }
 
@@ -1129,8 +1418,8 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         for (const k of ITEM_IDS) found[k] = false;
         for (const k of Object.keys(sniffed)) delete sniffed[Number(k)];
         golden = false;
-        oscar.x = 9.5 * TILE;
-        oscar.y = 15 * TILE;
+        oscar.x = 17.5 * TILE;
+        oscar.y = 26.5 * TILE;
         oscar.pose = 'idle';
         oscar.poseT = 0;
         oscar.carry = false;

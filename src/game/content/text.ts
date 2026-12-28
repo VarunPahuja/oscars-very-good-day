@@ -10,9 +10,26 @@ export const TEXT = {
         tagline: 'A LITTLE WORLD FOR A GOOD BOY',
     },
     hint: {
-        keys: 'ARROWS OR WASD TO WANDER  -  SPACE TO ACT',
-        keysShort: 'WASD TO WANDER  -  SPACE TO ACT',
+        keys: 'ARROWS OR WASD TO WANDER  -  SPACE TO ACT  -  M FOR THE MAP',
+        keysShort: 'WASD  -  SPACE  -  M FOR MAP',
         touch: 'PAW',
+    },
+    /** The day's job, said once at the start and kept in the corner. */
+    goal: {
+        title: 'TODAY',
+        line: 'SIX THINGS. ONE PILE. LIE DOWN.',
+        lineShort: 'SIX THINGS. ONE PILE.',
+        progress: 'OF SIX',
+        ready: 'THE PILE IS READY',
+        atBed: 'PILE ON THE BED',
+    },
+    map: {
+        title: 'THE NEIGHBOURHOOD',
+        close: 'CLOSE',
+        key: 'M',
+        here: 'YOU ARE HERE',
+        found: 'FOUND',
+        missing: 'STILL OUT THERE',
     },
     prompts: {
         home: 'HEAD IN',
@@ -24,6 +41,8 @@ export const TEXT = {
         pick: 'PICK UP',
         pat: 'GET PATTED',
         paddle: 'PADDLE',
+        pillow: 'PILLOW',
+        pile: 'PILE UP',
     },
     floaters: {
         something: 'SOMETHING HERE',
@@ -32,10 +51,14 @@ export const TEXT = {
         drink: 'SLURP',
         give: 'GO ON THEN',
         splash: 'SPLASH',
+        pillow: 'PILLOW.',
+        pillow2: 'I LIVE HERE NOW.',
+        pile: 'SIX THINGS. ONE PILE.',
     },
     ending: {
         headline: 'THAT WAS A GOOD DAY',
-        line: 'SIX LITTLE THINGS. ONE GOOD BOY.',
+        line: 'SIX LITTLE THINGS. ONE PILE. ONE GOOD BOY.',
         again: 'WANDER AGAIN',
+        pillows: 'PILLOWS FLOOFED',
     },
 };

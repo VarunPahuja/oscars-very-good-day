@@ -1,7 +1,7 @@
 import { P } from './palette';
 import {
-    BUSHES, DIG_SPOTS, GARDEN, HOUSE, LANDMARKS, MAP_H, MAP_W, PATHS, POND, PROPS, SMELLS,
-    TILE, TREES, WORLD_H, WORLD_W,
+    BUSHES, DIG_SPOTS, GARDEN, HOUSE, LANDMARKS, MAP_H, MAP_W, PATHS, PILLOWS, POND, PROPS,
+    ROOMS, ROOM_DOORS, SMELLS, TILE, TRACKS, TREES, WORLD_H, WORLD_W, type PropKind, type Room,
 } from './content/layout';
 
 export { TILE, WORLD_H, WORLD_W, MAP_W, MAP_H };
@@ -9,7 +9,7 @@ export { TILE, WORLD_H, WORLD_W, MAP_W, MAP_H };
 export interface Prop {
     x: number;
     y: number;
-    kind: 'tree' | 'bush' | 'bench' | 'lamp' | 'bowl' | 'bed' | 'tv' | 'fence';
+    kind: PropKind | 'tree' | 'bush' | 'fence' | 'rock';
     variant: number;
 }
 
@@ -32,6 +32,8 @@ export interface World {
     ground: HTMLCanvasElement;
     spots: Spot[];
     smells: Smell[];
+    pillows: { x: number; y: number }[];
+    rooms: Room[];
     bedSpot: { x: number; y: number };
     bowlSpot: { x: number; y: number };
     pond: { x: number; y: number; rx: number; ry: number };
@@ -64,6 +66,9 @@ function ell(
     }
 }
 
+const isDoor = (tx: number, ty: number, list: [number, number][]): boolean =>
+    list.some(([dx, dy]) => dx === tx && dy === ty);
+
 // Everything here comes from content/layout.ts: nothing in this file decides
 // where a thing is, only how it is built and drawn.
 export function buildWorld(): World {
@@ -73,7 +78,7 @@ export function buildWorld(): World {
         solid[ty * MAP_W + tx] = v;
     };
 
-    // The house and the garden are fenced rectangles with a gap for the door.
+    // The house and the garden are walled rectangles with a gap for the door.
     for (const region of [HOUSE, GARDEN]) {
         for (let ty = region.y0; ty <= region.y1; ty++) {
             for (let tx = region.x0; tx <= region.x1; tx++) {
@@ -83,6 +88,20 @@ export function buildWorld(): World {
             }
         }
         for (const [dx, dy] of region.door) setSolid(dx, dy, 0);
+    }
+
+    // The walls between rooms, with a doorway cut in each.
+    for (const room of ROOMS) {
+        for (let ty = room.y0; ty <= room.y1; ty++) {
+            for (let tx = room.x0; tx <= room.x1; tx++) {
+                const edge = tx === room.x0 || tx === room.x1
+                    || ty === room.y0 || ty === room.y1;
+                if (!edge) continue;
+                if (isDoor(tx, ty, ROOM_DOORS)) continue;
+                if (isDoor(tx, ty, HOUSE.door)) continue;
+                setSolid(tx, ty, 1);
+            }
+        }
     }
 
     // The pond, as an ellipse of solid water.
@@ -107,8 +126,12 @@ export function buildWorld(): World {
     for (const p of PROPS) {
         props.push({ x: p.x * TILE, y: p.y * TILE, kind: p.kind, variant: 0 });
     }
+    for (const p of PILLOWS) {
+        props.push({ x: p.x * TILE, y: p.y * TILE, kind: 'pillow', variant: 0 });
+    }
     // A fence round the garden, with its own gap at the front.
     for (let tx = GARDEN.x0; tx <= GARDEN.x1; tx += 1) {
+        if (tx === GARDEN.door[0][0] || tx === GARDEN.door[1][0]) continue;
         props.push({ x: tx * TILE + TILE / 2, y: GARDEN.y0 * TILE + TILE, kind: 'fence', variant: 0 });
         props.push({ x: tx * TILE + TILE / 2, y: GARDEN.y1 * TILE + TILE, kind: 'fence', variant: 0 });
     }
@@ -123,6 +146,8 @@ export function buildWorld(): World {
 
     const smells: Smell[] = SMELLS.map((s) => ({ x: s.x * TILE, y: s.y * TILE, line: s.line }));
 
+    const pillows = PILLOWS.map((p) => ({ x: p.x * TILE, y: p.y * TILE }));
+
     const ground = renderGround(solid, mulberry(20260828), pond, spots);
 
     return {
@@ -131,6 +156,8 @@ export function buildWorld(): World {
         ground,
         spots,
         smells,
+        pillows,
+        rooms: ROOMS,
         bedSpot: { x: LANDMARKS.bedSpot.x * TILE, y: LANDMARKS.bedSpot.y * TILE },
         bowlSpot: { x: LANDMARKS.bowlSpot.x * TILE, y: LANDMARKS.bowlSpot.y * TILE },
         pond,
@@ -162,17 +189,27 @@ function renderGround(
         g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
     };
 
-    // Grass.
+    /* ---------------------------------------------------------------- grass */
+
     rect(0, 0, WORLD_W, WORLD_H, P.grass1);
-    for (let i = 0; i < 260; i++) {
-        ell(g, rand() * WORLD_W, rand() * WORLD_H, 8 + rand() * 22, 5 + rand() * 12,
-            rand() > 0.5 ? P.grass2 : P.grass1);
+    // Wide, soft patches, so the ground reads as fields rather than one colour.
+    for (let i = 0; i < 520; i++) {
+        const tone = rand();
+        ell(g, rand() * WORLD_W, rand() * WORLD_H, 10 + rand() * 30, 6 + rand() * 16,
+            tone > 0.72 ? P.grass2 : tone > 0.44 ? P.grass1 : tone > 0.2 ? P.meadow : P.grass4);
     }
-    for (let i = 0; i < 220; i++) {
-        ell(g, rand() * WORLD_W, rand() * WORLD_H, 4 + rand() * 8, 3 + rand() * 5, P.grass2);
+    for (let i = 0; i < 300; i++) {
+        ell(g, rand() * WORLD_W, rand() * WORLD_H, 4 + rand() * 10, 3 + rand() * 6, P.grass2);
+    }
+    // Bare earth, where feet have worn it through.
+    for (let i = 0; i < 90; i++) {
+        const x = rand() * WORLD_W;
+        const y = rand() * WORLD_H;
+        ell(g, x, y, 6 + rand() * 16, 4 + rand() * 9, P.dirt);
+        ell(g, x - 2, y - 1, 4 + rand() * 8, 2 + rand() * 4, P.dirtDark);
     }
     // Tufts: three blades each, lighter at the tip.
-    for (let i = 0; i < 2600; i++) {
+    for (let i = 0; i < 6000; i++) {
         const x = Math.round(rand() * WORLD_W);
         const y = Math.round(rand() * WORLD_H);
         g.fillStyle = P.grass3;
@@ -184,15 +221,17 @@ function renderGround(
         g.fillRect(x + 2, y - 5, 1, 1);
     }
 
-    // Paths, as a fat round-capped stroke.
+    /* ---------------------------------------------------------------- paths */
+
     const mask = document.createElement('canvas');
     mask.width = WORLD_W;
     mask.height = WORLD_H;
     const m = mask.getContext('2d');
-    if (m) {
+    const pathData = (radius: number, list: [number, number][][]): Uint8ClampedArray | null => {
+        if (!m) return null;
+        m.clearRect(0, 0, WORLD_W, WORLD_H);
         m.fillStyle = '#ffffff';
-        const r = 13;
-        for (const [a, b] of PATHS) {
+        for (const [a, b] of list) {
             const x0 = a[0] * TILE;
             const y0 = a[1] * TILE;
             const x1 = b[0] * TILE;
@@ -201,40 +240,57 @@ function renderGround(
             for (let s = 0; s <= steps; s++) {
                 const k = s / steps;
                 m.beginPath();
-                m.arc(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, r, 0, Math.PI * 2);
+                m.arc(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, radius, 0, Math.PI * 2);
                 m.fill();
             }
         }
-        const data = m.getImageData(0, 0, WORLD_W, WORLD_H).data;
+        return m.getImageData(0, 0, WORLD_W, WORLD_H).data;
+    };
+
+    const paintPath = (radius: number, list: [number, number][][], base: string, fleck: string): void => {
+        const data = pathData(radius, list);
+        if (!data || !m) return;
         const pathCv = document.createElement('canvas');
         pathCv.width = WORLD_W;
         pathCv.height = WORLD_H;
         const pc = pathCv.getContext('2d');
-        if (pc) {
-            pc.fillStyle = P.path;
-            pc.fillRect(0, 0, WORLD_W, WORLD_H);
-            pc.globalCompositeOperation = 'destination-in';
-            pc.drawImage(mask, 0, 0);
-            g.drawImage(pathCv, 0, 0);
-        }
+        if (!pc) return;
+        pc.fillStyle = base;
+        pc.fillRect(0, 0, WORLD_W, WORLD_H);
+        pc.globalCompositeOperation = 'destination-in';
+        pc.drawImage(mask, 0, 0);
+        g.drawImage(pathCv, 0, 0);
         // Speckle and a darker rim.
-        for (let i = 0; i < 4200; i++) {
+        for (let i = 0; i < 9000; i++) {
             const x = Math.floor(rand() * WORLD_W);
             const y = Math.floor(rand() * WORLD_H);
             const idx = (y * WORLD_W + x) * 4 + 3;
             if (data[idx] > 200) {
-                g.fillStyle = rand() > 0.55 ? P.path2 : P.pathEdge;
+                g.fillStyle = rand() > 0.55 ? fleck : P.pathEdge;
                 g.fillRect(x, y, 1 + Math.round(rand()), 1);
             } else if (data[idx] > 0) {
                 g.fillStyle = P.grass3;
                 g.fillRect(x, y, 1, 1);
             }
         }
+    };
+
+    paintPath(6, TRACKS, P.track, P.path2);
+    paintPath(13, PATHS, P.path, P.path2);
+
+    // Stepping stones where the paths cross the open field.
+    for (let i = 0; i < 70; i++) {
+        const x = Math.round(rand() * WORLD_W);
+        const y = Math.round(rand() * WORLD_H);
+        if (isSolidPixel(solid, x, y)) continue;
+        ell(g, x, y, 3 + rand() * 3, 2 + rand() * 2, P.stone);
+        ell(g, x - 1, y - 1, 2, 1, P.stone2);
     }
 
-    // Garden beds.
-    for (let row = 0; row < 3; row++) {
-        const y = (6.5 + row * 3) * TILE;
+    /* --------------------------------------------------------------- garden */
+
+    for (let row = 0; row < 4; row++) {
+        const y = (8.5 + row * 3) * TILE;
         const bx0 = (GARDEN.x0 + 2) * TILE;
         const bw = (GARDEN.x1 - GARDEN.x0 - 3) * TILE;
         rect(bx0, y, bw, 2 * TILE, P.soil);
@@ -255,30 +311,71 @@ function renderGround(
         }
     }
 
-    // House floor.
-    const fx = (HOUSE.x0 + 1) * TILE;
-    const fy = (HOUSE.y0 + 1) * TILE;
-    const fw = (HOUSE.x1 - HOUSE.x0 - 1) * TILE;
-    const fh = (HOUSE.y1 - HOUSE.y0 - 1) * TILE;
-    rect(fx, fy, fw, fh, P.floor);
-    for (let y = fy; y < fy + fh; y += 9) {
-        rect(fx, y, fw, 1, P.floorLine);
-        for (let x = fx + ((y / 9) % 2 === 0 ? 0 : 26); x < fx + fw; x += 52) {
-            rect(x, y, 1, 9, P.floorLine);
+    /* ---------------------------------------------------------------- house */
+
+    // Room floors, each its own material, so six rooms do not look like one.
+    const floorStyles: Record<Room['floor'], [string, string, string]> = {
+        wood: [P.floor, P.floor2, P.floorLine],
+        oak: [P.floor3, P.floor2, P.floorLine],
+        tile: [P.tileA, P.tileB, P.stone2],
+        carpet: [P.carpet, P.carpet2, P.carpet2],
+        dark: [P.floor2, P.floor3, P.floorLine],
+    };
+    for (const room of ROOMS) {
+        const fx = (room.x0 + 1) * TILE;
+        const fy = (room.y0 + 1) * TILE;
+        const fw = (room.x1 - room.x0 - 1) * TILE;
+        const fh = (room.y1 - room.y0 - 1) * TILE;
+        const [base, alt, line] = floorStyles[room.floor];
+        rect(fx, fy, fw, fh, base);
+        if (room.floor === 'tile') {
+            for (let y = fy; y < fy + fh; y += TILE) {
+                for (let x = fx; x < fx + fw; x += TILE) {
+                    if (((x / TILE) + (y / TILE)) % 2 === 0) rect(x, y, TILE, TILE, alt);
+                }
+            }
+        } else if (room.floor === 'carpet') {
+            for (let y = fy + 4; y < fy + fh; y += 12) rect(fx, y, fw, 1, line);
+            for (let x = fx + 6; x < fx + fw; x += 14) rect(x, fy, 1, fh, line);
+        } else {
+            for (let y = fy; y < fy + fh; y += 9) {
+                rect(fx, y, fw, 1, line);
+                for (let x = fx + ((y / 9) % 2 === 0 ? 0 : 26); x < fx + fw; x += 52) {
+                    rect(x, y, 1, 9, line);
+                }
+            }
         }
     }
-    // Rug.
-    rect(8.5 * TILE, 8.2 * TILE, 4 * TILE, 2.6 * TILE, P.woodLight);
-    rect(8.5 * TILE + 1, 8.2 * TILE + 1, 4 * TILE - 2, 2.6 * TILE - 2, P.pathEdge);
-    rect(8.5 * TILE + 3, 8.2 * TILE + 3, 4 * TILE - 6, 2.6 * TILE - 6, P.woodLight);
-    for (let x = 8.5 * TILE + 6; x < 12.5 * TILE - 5; x += 7) rect(x, 8.2 * TILE + 3, 1, 2.6 * TILE - 6, P.path2);
-    // Doormat and a picture on the wall.
-    rect(9 * TILE + 2, 13 * TILE + 2, 2 * TILE - 4, 6, P.path2);
-    rect(6 * TILE + 2, HOUSE.y0 * TILE + 4, 12, 8, P.woodDark);
-    rect(6 * TILE + 3, HOUSE.y0 * TILE + 5, 10, 6, P.sky);
-    rect(6 * TILE + 5, HOUSE.y0 * TILE + 8, 6, 3, P.leaf2);
 
-    // Walls: a thick shell with a lit top edge and a baseboard.
+    // A rug per room, so the floors are not all one warm brown.
+    const rugColours: Record<string, [string, string]> = {
+        blue: [P.rugBlue, P.rugBlueDark],
+        red: [P.rugRed, P.rugRedDark],
+        green: [P.rugGreen, P.rugGreenDark],
+        plum: [P.rugPlum, P.rugPlumDark],
+        sand: [P.rugSand, P.rugSandDark],
+    };
+    for (const room of ROOMS) {
+        if (!room.rug) continue;
+        const [base, dark] = rugColours[room.rug];
+        const cx = ((room.x0 + room.x1) / 2) * TILE;
+        const cy = ((room.y0 + room.y1) / 2) * TILE;
+        const rw = Math.round((room.x1 - room.x0 - 1) * TILE * 0.58);
+        const rh = Math.round((room.y1 - room.y0 - 1) * TILE * 0.52);
+        const rx = Math.round(cx - rw / 2);
+        const ry = Math.round(cy - rh / 2);
+        rect(rx - 1, ry - 1, rw + 2, rh + 2, dark);
+        rect(rx, ry, rw, rh, base);
+        rect(rx + 3, ry + 3, rw - 6, 1, dark);
+        rect(rx + 3, ry + rh - 4, rw - 6, 1, dark);
+        rect(rx + 3, ry + 3, 1, rh - 6, dark);
+        rect(rx + rw - 4, ry + 3, 1, rh - 6, dark);
+    }
+
+    // Doormat inside the front door.
+    rect(17 * TILE + 2, 23 * TILE + 4, 2 * TILE - 4, 8, P.path2);
+
+    // The shell: a thick wall with a lit top edge, a baseboard and a roof.
     for (let ty = HOUSE.y0; ty <= HOUSE.y1; ty++) {
         for (let tx = HOUSE.x0; tx <= HOUSE.x1; tx++) {
             const edge = tx === HOUSE.x0 || tx === HOUSE.x1 || ty === HOUSE.y0 || ty === HOUSE.y1;
@@ -296,25 +393,53 @@ function renderGround(
             }
         }
     }
-    // Doorway.
-    rect(9 * TILE, HOUSE.y1 * TILE, 2 * TILE, TILE, P.floor2);
-    rect(9 * TILE, HOUSE.y1 * TILE + TILE - 3, 2 * TILE, 3, P.wood);
-    rect(9 * TILE, HOUSE.y1 * TILE, 2, TILE, P.woodDark);
-    rect(11 * TILE - 2, HOUSE.y1 * TILE, 2, TILE, P.woodDark);
 
-    // Pond.
-    for (let a = 0; a < 80; a++) {
-        const ang = (a / 80) * Math.PI * 2;
+    // Interior walls between rooms, drawn a little thinner than the shell.
+    for (const room of ROOMS) {
+        for (let ty = room.y0; ty <= room.y1; ty++) {
+            for (let tx = room.x0; tx <= room.x1; tx++) {
+                const edge = tx === room.x0 || tx === room.x1 || ty === room.y0 || ty === room.y1;
+                if (!edge) continue;
+                if (isDoor(tx, ty, ROOM_DOORS)) continue;
+                if (isDoor(tx, ty, HOUSE.door)) continue;
+                if (tx === HOUSE.x0 || tx === HOUSE.x1 || ty === HOUSE.y0 || ty === HOUSE.y1) continue;
+                const x = tx * TILE;
+                const y = ty * TILE;
+                rect(x, y, TILE, TILE, P.wallShade);
+                rect(x, y, TILE, 1, P.wall);
+                rect(x, y + TILE - 2, TILE, 2, P.wall);
+            }
+        }
+    }
+
+    // Doorways: a threshold, so a gap in a wall reads as a way through.
+    for (const [tx, ty] of ROOM_DOORS) {
+        rect(tx * TILE, ty * TILE, TILE, TILE, P.floor2);
+        rect(tx * TILE, ty * TILE + TILE - 3, TILE, 3, P.floorLine);
+    }
+    // The front door.
+    rect(17 * TILE, HOUSE.y1 * TILE, 2 * TILE, TILE, P.floor2);
+    rect(17 * TILE, HOUSE.y1 * TILE + TILE - 3, 2 * TILE, 3, P.wood);
+    rect(17 * TILE, HOUSE.y1 * TILE, 2, TILE, P.woodDark);
+    rect(19 * TILE - 2, HOUSE.y1 * TILE, 2, TILE, P.woodDark);
+
+    // Garden gate threshold.
+    rect(GARDEN.door[0][0] * TILE, GARDEN.y1 * TILE, 2 * TILE, TILE, P.path);
+
+    /* ----------------------------------------------------------------- pond */
+
+    for (let a = 0; a < 100; a++) {
+        const ang = (a / 100) * Math.PI * 2;
         ell(g, pond.x + Math.cos(ang) * pond.rx, pond.y + Math.sin(ang) * pond.ry, 3, 2, P.waterShallow);
     }
     ell(g, pond.x, pond.y, pond.rx - 2, pond.ry - 2, P.water);
-    ell(g, pond.x + 8, pond.y + 6, pond.rx - 20, pond.ry - 16, P.water2);
-    for (let i = 0; i < 46; i++) {
+    ell(g, pond.x + 8, pond.y + 6, pond.rx - 24, pond.ry - 18, P.water2);
+    for (let i = 0; i < 60; i++) {
         const ang = rand() * Math.PI * 2;
         const rr = 0.35 + rand() * 0.55;
         rect(pond.x + Math.cos(ang) * pond.rx * rr, pond.y + Math.sin(ang) * pond.ry * rr, 2, 1, P.waterFoam);
     }
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 22; i++) {
         const ang = rand() * Math.PI * 2;
         const x = pond.x + Math.cos(ang) * (pond.rx + 1);
         const y = pond.y + Math.sin(ang) * (pond.ry + 1);
@@ -323,25 +448,26 @@ function renderGround(
         rect(x - 2, y - 10, 1, 2, P.leaf1);
     }
 
-    // Flowers and rocks.
-    for (let i = 0; i < 220; i++) {
+    /* ------------------------------------------------------ flowers, rocks */
+
+    for (let i = 0; i < 420; i++) {
         const x = Math.floor(rand() * WORLD_W);
         const y = Math.floor(rand() * WORLD_H);
         if (isSolidPixel(solid, x, y)) continue;
         const c = rand();
-        const col = c > 0.66 ? P.heart : c > 0.33 ? P.sparkle : '#bda0d8';
+        const col = c > 0.7 ? P.heart : c > 0.5 ? P.sparkle : c > 0.3 ? '#bda0d8' : '#f2b0c0';
         g.fillStyle = P.grassDark;
         g.fillRect(x, y, 1, 3);
         g.fillStyle = col;
         g.fillRect(x - 1, y - 2, 3, 2);
         g.fillRect(x, y - 3, 1, 1);
     }
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 90; i++) {
         const x = Math.floor(rand() * WORLD_W);
         const y = Math.floor(rand() * WORLD_H);
         if (isSolidPixel(solid, x, y)) continue;
-        ell(g, x, y, 4, 2.6, P.pathEdge);
-        ell(g, x - 1, y - 1, 2.6, 1.4, P.path2);
+        ell(g, x, y, 4, 2.6, P.stoneDark);
+        ell(g, x - 1, y - 1, 2.6, 1.4, P.stone2);
     }
 
     // Dig spots, quiet until sniffed.

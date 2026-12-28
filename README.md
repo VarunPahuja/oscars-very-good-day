@@ -1,9 +1,11 @@
 # Oscar's Very Good Day
 
-A small pixel game about a golden retriever. You are Oscar. There are six things
-buried out in the world and no way to lose: wander, sniff what takes your fancy,
-dig where it smells interesting, drink, nap, fetch, get patted. Find all six and
-the day ends with a card that says **THAT WAS A GOOD DAY**.
+A small pixel game about a golden retriever. You are Oscar. The job for the day
+is on the title screen: **six things, one pile, then a lie down.** Wander, sniff
+what takes your fancy, dig where it smells interesting, drink, nap, fetch, get
+patted, and flop onto every pillow you pass. Dig up all six things, carry them
+back to the pile on your bed, and the day ends with a card that says **THAT WAS
+A GOOD DAY**.
 
 No timers, no score, no fail state.
 
@@ -16,15 +18,29 @@ No timers, no score, no fail state.
 | --- | --- | --- |
 | Walk | arrows or WASD | left thumb joystick |
 | Do the thing | space, enter or E | paw button |
+| Map | M or escape | map button, top right |
 
 The prompt bubble over Oscar tells you what the paw will do where he is standing.
+Every line on screen says who is saying it: a dim plate with a name is Oscar
+thinking, a solid plate with a name is somebody talking to him.
 
 ## What is in it
 
-- A world of four places: the house, the garden, the field and the pond.
-- Six things to find, kept in a six-slot counter in the corner.
-- Interactions: sniff, dig, drink at the bowl, nap on the bed, fetch the ball,
-  give the ball back, get patted, paddle in the pond, head in through the door.
+- A world of four places: the house, the garden, the field and the pond, with
+  trees, tracks, stepping stones, bare patches and flowers so it is not one flat
+  green.
+- A map you can open anywhere: the house and its six rooms, the garden, the pond,
+  the paths, the six things still out there and where everyone is standing.
+- A house of six rooms, each with its own floor and a rug: the entertainment
+  room, Ani and Varun's room, Papa's room, Dadu's room, the living room and the
+  kitchen.
+- Six things to find, kept in a six-slot counter in the corner, and a pile on his
+  bed that fills up as they come home.
+- Pillows. There are pillows around the house and the garden, and flopping onto
+  one is the best thing that has ever happened to him. The ending counts them.
+- Interactions: sniff, dig, drink at the bowl, nap on the bed, flop on a pillow,
+  fetch the ball, give the ball back, get patted, paddle in the pond, pile the six
+  things on the bed.
 - A title screen with a portrait, an ending, and a restart button.
 - A cast of characters, each with their own interaction (see below).
 
@@ -53,7 +69,8 @@ src/
     art.ts             props, the title portrait, the person, item icons
     dog.ts             Oscar, in four directions, walking, sniffing, digging, napping
     content/
-      layout.ts        sizes, house, garden, pond, paths, trees, props, dig spots, smells
+      layout.ts        sizes, rooms, house, garden, pond, paths, trees, props, pillows,
+                       dig spots, smells, landmarks
       items.ts         the six things and what he says when he finds each one
       people.ts        the cast: names, places, looks, and each one's interaction
       text.ts          every word on screen
@@ -81,9 +98,15 @@ into any other page that has a canvas and a sized parent element.
 ## Characters
 
 Everyone in the world lives in `src/game/content/people.ts`. A character is one
-object: an `id`, a `name`, a tile position, a `look` (shirt, skin and hair
-colours, optional glasses, an optional work apron and hair tied up in a bun), who
-may start things, and a list of `beats` - the things Oscar can do with them.
+object: an `id`, a `name`, a tile position, a `look`, who may start things, and a
+list of `beats` - the things Oscar can do with them.
+
+A `look` is a build (`slim`, `regular`, `stocky`, `round`), a hair style
+(`short`, `long`, `bald`, `curly`, `tied`, `parted`), shirt, trousers, skin and
+hair colours, and optional glasses, moustache, apron and `old`. Build sets the
+shoulders, the head size and the posture, so nobody in the cast is the same
+person with a different shirt: Nanu is thin, bald and stooped; Papa is broad with
+a moustache; Mamma is round and wears a saree; Ani is small and slight.
 
 **Who starts it** is a property of the character, not a global rule:
 
@@ -119,9 +142,14 @@ warning at startup, and the README rule stands - a placeholder must not ship.
 The engine never decides what is in the world; it only knows how to draw and
 simulate it. Everything a player sees lives in `src/game/content/`:
 
-- `layout.ts` — the map size, the house and garden rectangles, the pond, the path
-  polylines, every tree and bush, the props, the six dig spots, the smells and the
-  landmarks (bed, bowl, ball, door). All in tiles.
+- `layout.ts` — the map size, the six rooms (name, rectangle, floor, rug), the
+  house and garden rectangles, the pond, the path polylines, every tree and bush,
+  the props, the pillows, the six dig spots, the smells and the landmarks (bed,
+  bowl, ball, door). All in tiles.
+
+The rooms are a list, so the house is reordered by reordering that list: the
+engine reads the room rectangles and never assumes a shape. Moving a room, a
+pillow or a dig spot is one line.
 - `items.ts` — the six finds, in HUD order, with the line he says for each.
 - `people.ts` — the cast: who is in the world, where they stand, how they look
   and what Oscar does with each of them.

@@ -75,8 +75,11 @@ export const CAST: Character[] = [
         // the player leans in.
         id: 'papa',
         name: 'Papa',
-        at: { x: 25, y: 22 },
-        look: { shirt: '#5b6b8c', shirtDark: '#4a5875', skin: '#c98d67', hair: '#2b2320' },
+        at: { x: 24.4, y: 11.4 },
+        look: {
+            shirt: '#4f6390', shirtDark: '#3f5074', skin: '#c4865e', hair: '#3a2f2a',
+            build: 'stocky', hairStyle: 'parted', moustache: true,
+        },
         who: 'oscar',
         beats: [
             {
@@ -103,8 +106,11 @@ export const CAST: Character[] = [
         // Cuddles, either way round. Both routes land in the same cuddle.
         id: 'ani',
         name: 'Ani',
-        at: { x: 28, y: 11 },
-        look: { shirt: '#a45f78', shirtDark: '#8b4d63', skin: '#d29a72', hair: '#241a18' },
+        at: { x: 17.6, y: 11.4 },
+        look: {
+            shirt: '#a45f78', shirtDark: '#8b4d63', skin: '#d9a179', hair: '#241a18',
+            build: 'slim', hairStyle: 'long',
+        },
         who: 'both',
         cooldown: 24,
         beats: [
@@ -126,8 +132,11 @@ export const CAST: Character[] = [
         // starts it, or Oscar asks him to play.
         id: 'human',
         name: 'Human',
-        at: { x: 24, y: 32 },
-        look: { shirt: '#8b8f96', shirtDark: '#767a82', skin: '#c98d67', hair: '#2a1f1c', glasses: true },
+        at: { x: 16.6, y: 19.4 },
+        look: {
+            shirt: '#7b8794', shirtDark: '#65707b', skin: '#c98d67', hair: '#241c1a',
+            glasses: true, build: 'regular', hairStyle: 'short',
+        },
         who: 'both',
         cooldown: 20,
         playsBall: true,
@@ -150,8 +159,11 @@ export const CAST: Character[] = [
         // Food is its own beat: the prompt rotates.
         id: 'mamma',
         name: 'Mamma',
-        at: { x: 12.5, y: 9.5 },
-        look: { shirt: '#6d8a5f', shirtDark: '#5b7550', skin: '#c98d67', hair: '#2e2320' },
+        at: { x: 25.2, y: 18.6 },
+        look: {
+            shirt: '#6d8a5f', shirtDark: '#57734c', skin: '#c98d67', hair: '#3a2b26',
+            build: 'round', saree: true, bun: true,
+        },
         who: 'both',
         cooldown: 26,
         beats: [
@@ -193,10 +205,10 @@ export const CAST: Character[] = [
         // them means it or minds it.
         id: 'mausi',
         name: 'Mausi',
-        at: { x: 9.5, y: 7.6 },
+        at: { x: 22.6, y: 19.4 },
         look: {
-            shirt: '#8a5a6b', shirtDark: '#75495a', skin: '#c98d67', hair: '#241a18',
-            apron: '#e3dcc8', bun: true,
+            shirt: '#8a5a6b', shirtDark: '#75495a', skin: '#b87f5c', hair: '#241a18',
+            apron: '#e3dcc8', bun: true, build: 'stocky',
         },
         who: 'oscar',
         cooldown: 18,
@@ -229,8 +241,11 @@ export const CAST: Character[] = [
         // Oscar is delighted. Nanu is not. Nobody is sad about it.
         id: 'nanu',
         name: 'Nanu',
-        at: { x: 32.5, y: 29 },
-        look: { shirt: '#b9b3a4', shirtDark: '#a09a8c', skin: '#c08a63', hair: '#8d8d8d' },
+        at: { x: 10.4, y: 18.4 },
+        look: {
+            shirt: '#b9b3a4', shirtDark: '#a09a8c', skin: '#bd8663', hair: '#d8d4cc',
+            build: 'slim', hairStyle: 'bald', old: true, glasses: true,
+        },
         who: 'oscar',
         beats: [
             {
@@ -248,4 +263,4 @@ export const CAST: Character[] = [
 
 /** Who calls him in when the six are found, and where they meet. */
 export const CALLER_ID = 'human';
-export const MEETING_SPOT = { x: 10.5, y: 14.6 };
+export const MEETING_SPOT = { x: 16.4, y: 10.6 };

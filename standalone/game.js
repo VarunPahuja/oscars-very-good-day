@@ -30,6 +30,14 @@ var Oscar = (() => {
     grass3: "#6a9b4d",
     grassTuft: "#9dcd7a",
     grassDark: "#5c8a44",
+    grass4: "#7fa457",
+    meadow: "#a8c977",
+    track: "#b9a878",
+    dirt: "#a9855c",
+    dirtDark: "#8d6d4a",
+    stone: "#b9b2a4",
+    stone2: "#a29b8d",
+    stoneDark: "#877f72",
     path: "#d9c492",
     path2: "#cbb17d",
     pathEdge: "#bda471",
@@ -47,7 +55,22 @@ var Oscar = (() => {
     roofLight: "#c96a5c",
     floor: "#cbaa7a",
     floor2: "#bd9b6a",
+    floor3: "#b08a5c",
     floorLine: "#a98757",
+    carpet: "#b8767a",
+    carpet2: "#a2666b",
+    tileA: "#ddd3c0",
+    tileB: "#c8bda8",
+    rugBlue: "#6d8fa3",
+    rugBlueDark: "#537184",
+    rugRed: "#a85a52",
+    rugRedDark: "#87453f",
+    rugGreen: "#6f8a5c",
+    rugGreenDark: "#566e47",
+    rugPlum: "#8a6183",
+    rugPlumDark: "#6d4b68",
+    rugSand: "#c9a86f",
+    rugSandDark: "#a9884f",
     wood: "#a9713f",
     woodDark: "#7d4f2a",
     woodLight: "#c08a54",
@@ -84,6 +107,13 @@ var Oscar = (() => {
     golden: "#f7bd7e",
     dusk: "#c98a6a",
     sky: "#bfe0d8",
+    // Furniture.
+    sofa: "#7f8f9c",
+    sofaDark: "#67767f",
+    cloth: "#e4d7c2",
+    clothDark: "#c9b89e",
+    metal: "#c9cfd2",
+    metalDark: "#9aa3a7",
     shirt: "#8b8f96",
     shirtDark: "#767a82",
     skin: "#c98d67",
@@ -266,7 +296,14 @@ var Oscar = (() => {
     skin: "#c98d67",
     hair: "#2a1f1c"
   };
+  var BUILDS = {
+    slim: { bw: 5, sw: 5.6, h: 28, head: 4.6 },
+    regular: { bw: 6.2, sw: 6.8, h: 27, head: 5 },
+    stocky: { bw: 7.4, sw: 8, h: 26, head: 5.2 },
+    round: { bw: 8.4, sw: 8.8, h: 24, head: 5.4 }
+  };
   function drawHuman(ctx, dir, frame, pose, look = DEFAULT_LOOK) {
+    const b = BUILDS[look.build || "regular"];
     const shirt = look.shirt;
     const shirtDark = look.shirtDark;
     const skin = look.skin;
@@ -276,55 +313,146 @@ var Oscar = (() => {
     const swing = walking ? step === 1 ? 1 : step === 3 ? -1 : 0 : 0;
     const bob = walking && (step === 1 || step === 3) ? -1 : 0;
     const crouch = pose === "crouch" ? 5 : 0;
-    px(ctx, -4, -10 + crouch, 3, 10 - crouch, P.panel);
-    px(ctx, 2, -10 + crouch, 3, 10 - crouch, P.panel);
-    px(ctx, -5 - swing, -2, 4, 2, P.ink);
-    px(ctx, 2 + swing, -2, 4, 2, P.ink);
-    const ty = -27 + crouch + bob;
-    ell(ctx, 0, ty + 5, 6.4, 6.4, shirt);
-    ell(ctx, -4, ty + 6, 2.6, 4.6, shirtDark);
-    ell(ctx, 4, ty + 6, 2.6, 4.6, shirtDark);
-    if (look.apron) {
-      px(ctx, -3, ty + 2, 1, 5, look.apron);
-      px(ctx, 2, ty + 2, 1, 5, look.apron);
-      px(ctx, -2, ty + 6, 4, 1, look.apron);
-      px(ctx, -3, ty + 7, 6, 6, look.apron);
-      px(ctx, -4, ty + 7, 1, 1, look.apron);
-      px(ctx, 3, ty + 7, 1, 1, look.apron);
+    const legW = Math.max(2, Math.round(b.bw * 0.42));
+    const legH = 10 - (b.build === void 0 ? 0 : 0);
+    px(ctx, -legW - 1, -legH + crouch, legW, legH - crouch, P.panel);
+    px(ctx, 1, -legH + crouch, legW, legH - crouch, P.panel);
+    px(ctx, -legW - 2 - swing, -2, legW + 1, 2, P.ink);
+    px(ctx, 1 + swing, -2, legW + 1, 2, P.ink);
+    const ty = -b.h + crouch + bob;
+    const stoop = look.old ? 1 : 0;
+    const lean = dir === "left" ? -stoop : stoop;
+    ell(ctx, lean * 0.5, ty + 6, b.bw, 6.6, shirt);
+    ell(ctx, -b.bw + 1.6, ty + 6, 2.4, 4.6, shirtDark);
+    ell(ctx, b.bw - 1.6, ty + 6, 2.4, 4.6, shirtDark);
+    if (look.saree) {
+      px(ctx, -b.bw + 1, ty + 4, 3, 9, shirtDark);
+      px(ctx, -b.bw - 1, ty + 3, 3, 11, shirt);
+      px(ctx, -b.bw - 1, ty + 3, 3, 1, P.paper);
     }
-    px(ctx, -5, ty + 9, 10, 2, P.panel);
-    px(ctx, -9, ty + 2, 2, 8, shirt);
-    px(ctx, 7, ty + 2, 2, 8, shirt);
-    px(ctx, -9, ty + 10, 2, 2, skin);
-    px(ctx, 7, ty + 10, 2, 2, skin);
-    const hy = ty - 9;
-    ell(ctx, 0, hy + 4, 5, 5, skin);
-    px(ctx, -5, hy, 10, 3, hair);
-    px(ctx, -6, hy + 1, 2, 5, hair);
-    px(ctx, 4, hy + 1, 2, 5, hair);
-    px(ctx, -4, hy - 2, 8, 2, hair);
-    px(ctx, -2, hy - 3, 5, 1, hair);
-    if (look.bun) {
-      ell(ctx, 0, hy - 4.5, 3.2, 2.6, hair);
+    if (look.apron) {
+      const aw = Math.max(3, Math.round(b.bw * 0.7));
+      px(ctx, -aw + 1, ty + 2, 1, 5, look.apron);
+      px(ctx, aw - 2, ty + 2, 1, 5, look.apron);
+      px(ctx, -aw + 2, ty + 6, aw * 2 - 4, 1, look.apron);
+      px(ctx, -aw + 1, ty + 7, aw * 2 - 2, 6, look.apron);
+    }
+    px(ctx, -b.bw - 1, ty + 9, b.bw * 2 + 2, 2, P.panel);
+    px(ctx, -b.sw - 1, ty + 2, 2, 8, shirt);
+    px(ctx, b.sw - 1, ty + 2, 2, 8, shirt);
+    px(ctx, -b.sw - 1, ty + 10, 2, 2, skin);
+    px(ctx, b.sw - 1, ty + 10, 2, 2, skin);
+    const hr = b.head;
+    const hy = ty - 8 + stoop + (look.old && dir === "down" ? 1 : 0);
+    const hx = lean;
+    ell(ctx, hx, hy + 4, hr, hr, skin);
+    const style = look.bun ? "bun" : look.hairStyle || "short";
+    if (style !== "bald") {
+      px(ctx, hx - hr, hy, hr * 2, 3, hair);
+      px(ctx, hx - hr - 1, hy + 1, 2, look.old ? 3 : 5, hair);
+      px(ctx, hx + hr - 1, hy + 1, 2, look.old ? 3 : 5, hair);
+      px(ctx, hx - hr + 1, hy - 2, hr * 2 - 2, 2, hair);
+    } else {
+      px(ctx, hx - hr - 1, hy + 2, 2, 3, hair);
+      px(ctx, hx + hr - 1, hy + 2, 2, 3, hair);
+      px(ctx, hx - 2, hy - 1, 4, 1, P.paper);
+    }
+    if (style === "bun") {
+      ell(ctx, hx, hy - 3.5, 3.2, 2.6, hair);
+    } else if (style === "long") {
+      px(ctx, hx - hr - 1, hy + 4, 2, 9, hair);
+      px(ctx, hx + hr - 1, hy + 4, 2, 9, hair);
+    } else if (style === "curly") {
+      ell(ctx, hx - hr + 1, hy - 1, 2.4, 2.4, hair);
+      ell(ctx, hx + hr - 1, hy - 1, 2.4, 2.4, hair);
+      ell(ctx, hx, hy - 3, 2.6, 2.2, hair);
+    } else if (style === "tied") {
+      px(ctx, hx - 1, hy + 6, 3, 7, hair);
+      px(ctx, hx - 2, hy + 12, 4, 2, hair);
+    } else if (style === "parted") {
+      px(ctx, hx, hy - 2, 1, 4, skin);
     }
     if (dir !== "up") {
-      px(ctx, -5, hy + 3, 4, 1, P.panel);
-      px(ctx, 1, hy + 3, 4, 1, P.panel);
-      px(ctx, -5, hy + 4, 1, 2, P.panel);
-      px(ctx, 1, hy + 4, 1, 2, P.panel);
-      px(ctx, 4, hy + 4, 1, 2, P.panel);
-      px(ctx, -2, hy + 4, 1, 1, P.panel);
-      px(ctx, -4, hy + 4, 1, 1, P.eye);
-      px(ctx, 2, hy + 4, 1, 1, P.eye);
-      px(ctx, -2, hy + 7, 3, 1, P.inkSoft);
+      const ey = hy + 3;
+      px(ctx, hx - hr, ey, hr - 1, 1, P.panel);
+      px(ctx, hx + 1, ey, hr - 1, 1, P.panel);
+      px(ctx, hx - hr, ey + 1, 1, 2, P.panel);
+      px(ctx, hx + hr - 1, ey + 1, 1, 2, P.panel);
+      px(ctx, hx - 2, ey + 1, 1, 1, P.eye);
+      px(ctx, hx + 2, ey + 1, 1, 1, P.eye);
+      if (look.moustache) px(ctx, hx - 2, ey + 4, 5, 1, hair);
+      px(ctx, hx - 1, ey + 6, 3, 1, P.inkSoft);
       if (look.glasses) {
-        px(ctx, -6, hy + 2, 5, 1, P.ink);
-        px(ctx, 1, hy + 2, 5, 1, P.ink);
-        px(ctx, -1, hy + 3, 2, 1, P.ink);
-        px(ctx, -6, hy + 5, 1, 1, P.ink);
-        px(ctx, 5, hy + 5, 1, 1, P.ink);
+        px(ctx, hx - hr - 1, ey, hr + 1, 1, P.ink);
+        px(ctx, hx + 1, ey, hr + 1, 1, P.ink);
+        px(ctx, hx - 1, ey + 1, 2, 1, P.ink);
+        px(ctx, hx - hr - 1, ey + 2, 1, 1, P.ink);
+        px(ctx, hx + hr, ey + 2, 1, 1, P.ink);
       }
     }
+  }
+  function drawSofa(ctx) {
+    px(ctx, -20, -18, 40, 9, P.sofa);
+    px(ctx, -20, -18, 40, 2, P.sofaDark);
+    px(ctx, -22, -11, 44, 8, P.sofaDark);
+    px(ctx, -20, -11, 40, 6, P.sofa);
+    px(ctx, -18, -10, 16, 4, P.cloth);
+    px(ctx, 2, -10, 16, 4, P.cloth);
+    px(ctx, -22, -6, 4, 6, P.sofaDark);
+    px(ctx, 18, -6, 4, 6, P.sofaDark);
+  }
+  function drawTable(ctx) {
+    px(ctx, -15, -13, 30, 4, P.woodLight);
+    px(ctx, -15, -9, 30, 2, P.wood);
+    px(ctx, -13, -7, 3, 7, P.woodDark);
+    px(ctx, 10, -7, 3, 7, P.woodDark);
+    px(ctx, -15, -13, 30, 1, P.paper);
+  }
+  function drawCounter(ctx) {
+    px(ctx, -20, -16, 40, 16, P.clothDark);
+    px(ctx, -20, -18, 40, 3, P.stone);
+    px(ctx, -20, -15, 40, 1, P.stoneDark);
+    for (let x = -16; x < 16; x += 12) px(ctx, x, -12, 10, 9, P.cloth);
+    for (let x = -16; x < 16; x += 12) px(ctx, x + 4, -9, 2, 1, P.woodDark);
+  }
+  function drawFridge(ctx) {
+    px(ctx, -9, -34, 18, 34, P.metal);
+    px(ctx, -9, -34, 18, 1, P.paper);
+    px(ctx, -9, -22, 18, 1, P.metalDark);
+    px(ctx, 5, -30, 2, 6, P.metalDark);
+    px(ctx, 5, -19, 2, 6, P.metalDark);
+    px(ctx, -9, -1, 18, 1, P.metalDark);
+  }
+  function drawCot(ctx) {
+    px(ctx, -18, -14, 36, 4, P.woodDark);
+    px(ctx, -17, -16, 34, 5, P.cloth);
+    px(ctx, -17, -16, 34, 1, P.paper);
+    px(ctx, -18, -10, 36, 6, P.wood);
+    px(ctx, -18, -5, 36, 1, P.woodDark);
+    px(ctx, -19, -16, 3, 16, P.woodDark);
+    px(ctx, 16, -16, 3, 16, P.woodDark);
+  }
+  function drawWardrobe(ctx) {
+    px(ctx, -12, -36, 24, 36, P.wood);
+    px(ctx, -12, -36, 24, 2, P.woodLight);
+    px(ctx, -1, -34, 2, 34, P.woodDark);
+    px(ctx, -9, -22, 2, 2, P.woodDark);
+    px(ctx, 7, -22, 2, 2, P.woodDark);
+    px(ctx, -12, -1, 24, 1, P.woodDark);
+  }
+  function drawBasket(ctx) {
+    px(ctx, -9, -11, 18, 11, P.woodLight);
+    for (let y = -10; y < 0; y += 3) px(ctx, -9, y, 18, 1, P.wood);
+    px(ctx, -9, -12, 18, 2, P.wood);
+  }
+  function drawPillow(ctx, variant) {
+    const c = variant % 3 === 0 ? P.paper : variant % 3 === 1 ? P.heart : P.sparkle;
+    const edge = variant % 3 === 0 ? P.paperEdge : variant % 3 === 1 ? "#c96a78" : "#e0c98a";
+    px(ctx, -8, -9, 16, 10, edge);
+    px(ctx, -7, -10, 14, 1, edge);
+    px(ctx, -7, -9, 14, 8, c);
+    px(ctx, -6, -8, 12, 1, P.paper);
+    px(ctx, -1, -7, 2, 6, edge);
   }
   function drawItemIcon(ctx, kind, x, y) {
     ctx.save();
@@ -531,93 +659,205 @@ var Oscar = (() => {
 
   // src/game/content/layout.ts
   var TILE = 16;
-  var MAP_W = 68;
-  var MAP_H = 52;
+  var MAP_W = 104;
+  var MAP_H = 78;
   var WORLD_W = MAP_W * TILE;
   var WORLD_H = MAP_H * TILE;
-  var HOUSE = { x0: 3, y0: 2, x1: 15, y1: 12, door: [[9, 12], [10, 12]] };
-  var GARDEN = { x0: 22, y0: 4, x1: 36, y1: 16, door: [[29, 16], [30, 16]] };
-  var POND = { tx: 48, ty: 40, rx: 6.5, ry: 4 };
+  var HOUSE = { x0: 6, y0: 4, x1: 29, y1: 24, door: [[17, 24], [18, 24]] };
+  var GARDEN = { x0: 36, y0: 6, x1: 52, y1: 20, door: [[43, 20], [44, 20]] };
+  var ROOMS = [
+    { id: "entertainment", name: "ENTERTAINMENT ROOM", x0: 7, y0: 5, x1: 14, y1: 14, floor: "carpet", rug: "blue" },
+    { id: "ani-varun", name: "ANI AND VARUN'S ROOM", x0: 14, y0: 5, x1: 21, y1: 14, floor: "wood", rug: "red" },
+    { id: "papa", name: "PAPA'S ROOM", x0: 21, y0: 5, x1: 28, y1: 14, floor: "oak", rug: "green" },
+    { id: "dadu", name: "DADU'S ROOM", x0: 7, y0: 14, x1: 14, y1: 23, floor: "oak", rug: "plum" },
+    { id: "living", name: "LIVING ROOM", x0: 14, y0: 14, x1: 21, y1: 23, floor: "wood", rug: "sand" },
+    { id: "kitchen", name: "KITCHEN", x0: 21, y0: 14, x1: 28, y1: 23, floor: "tile" }
+  ];
+  var ROOM_DOORS = [
+    [14, 9],
+    [14, 10],
+    [21, 9],
+    [21, 10],
+    [10, 14],
+    [11, 14],
+    [17, 14],
+    [18, 14],
+    [24, 14],
+    [25, 14],
+    [14, 18],
+    [14, 19],
+    [21, 18],
+    [21, 19]
+  ];
+  var POND = { tx: 74, ty: 60, rx: 9, ry: 5.5 };
   var PATHS = [
-    [[9.5, 13], [9.5, 23.5]],
-    [[9.5, 23.5], [30, 23.5]],
-    [[30, 23.5], [30, 16.5]],
-    [[9.5, 23.5], [9.5, 32.5]],
-    [[9.5, 32.5], [50, 32.5]],
-    [[50, 32.5], [50, 35.5]]
+    [[17.5, 25], [17.5, 36]],
+    [[17.5, 36], [43.5, 36]],
+    [[43.5, 36], [43.5, 21]],
+    [[17.5, 36], [17.5, 52]],
+    [[17.5, 52], [74, 52]],
+    [[74, 52], [74, 55]],
+    [[17.5, 52], [9, 46]],
+    [[43.5, 36], [60, 44]],
+    [[60, 44], [74, 52]],
+    [[60, 44], [60, 62]],
+    [[60, 62], [68, 66]]
+  ];
+  var TRACKS = [
+    [[24, 30], [40, 28]],
+    [[40, 28], [56, 30]],
+    [[30, 56], [48, 60]],
+    [[48, 60], [58, 70]],
+    [[80, 40], [88, 52]]
   ];
   var TREES = [
-    [6, 25],
-    [14, 28],
-    [20, 33],
-    [26, 43],
-    [37, 25],
-    [43, 29],
-    [56, 27],
-    [61, 37],
-    [55, 47],
-    [20, 19],
-    [40, 45],
-    [33, 48],
-    [11, 44],
-    [47, 21],
-    [60, 20],
-    [5, 33],
-    [16, 39],
-    [31, 21],
-    [63, 44],
-    [24, 47],
-    [44, 19],
-    [52, 30]
+    [4, 34],
+    [10, 30],
+    [14, 40],
+    [22, 34],
+    [26, 42],
+    [30, 30],
+    [33, 46],
+    [20, 50],
+    [26, 58],
+    [18, 64],
+    [12, 56],
+    [8, 68],
+    [34, 66],
+    [42, 70],
+    [50, 58],
+    [56, 50],
+    [52, 40],
+    [58, 34],
+    [64, 26],
+    [70, 20],
+    [78, 26],
+    [86, 22],
+    [92, 34],
+    [96, 46],
+    [90, 60],
+    [96, 70],
+    [84, 72],
+    [70, 72],
+    [62, 68],
+    [46, 24],
+    [34, 10],
+    [56, 14],
+    [62, 40],
+    [33, 15],
+    [2, 26],
+    [44, 48],
+    [72, 36],
+    [82, 44],
+    [50, 74],
+    [88, 14],
+    [62, 54],
+    [24, 72]
   ];
   var BUSHES = [
-    [18, 15],
-    [19, 17],
-    [38, 12],
-    [37, 15],
-    [12, 17],
-    [13, 19],
-    [52, 33],
-    [50, 44],
-    [27, 39],
-    [24, 27],
-    [58, 42],
-    [8, 21],
-    [17, 24],
-    [39, 33],
-    [45, 26],
-    [34, 36]
+    [6, 28],
+    [16, 32],
+    [24, 26],
+    [31, 38],
+    [28, 46],
+    [22, 44],
+    [14, 48],
+    [9, 60],
+    [16, 72],
+    [30, 62],
+    [38, 58],
+    [46, 64],
+    [54, 62],
+    [60, 56],
+    [56, 44],
+    [64, 32],
+    [72, 30],
+    [80, 32],
+    [86, 38],
+    [92, 44],
+    [88, 52],
+    [86, 54],
+    [80, 70],
+    [68, 70],
+    [58, 74],
+    [40, 74],
+    [34, 54],
+    [48, 52],
+    [52, 30],
+    [47, 22],
+    [32, 24],
+    [4, 22],
+    [3, 30],
+    [66, 46],
+    [74, 44],
+    [86, 30]
   ];
   var PROPS = [
-    { kind: "bed", x: 6.6, y: 6.6 },
-    { kind: "tv", x: 13.4, y: 4.6 },
-    { kind: "bowl", x: 5, y: 9.8 },
-    { kind: "bench", x: 30, y: 28.5 },
-    { kind: "lamp", x: 24, y: 26.5 }
+    // Entertainment room.
+    { kind: "sofa", x: 9, y: 7.6 },
+    { kind: "tv", x: 12.2, y: 6.2 },
+    { kind: "table", x: 10.4, y: 11 },
+    // Ani and Varun's room: his bed, and the pile goes on it.
+    { kind: "bed", x: 16.4, y: 7.4 },
+    { kind: "wardrobe", x: 19.6, y: 6.4 },
+    // Papa's room.
+    { kind: "cot", x: 23.4, y: 7.4 },
+    { kind: "table", x: 26.2, y: 11.4 },
+    // Dadu's room.
+    { kind: "cot", x: 9.4, y: 16.6 },
+    { kind: "bench", x: 11.8, y: 21.4 },
+    // Living room.
+    { kind: "sofa", x: 16.4, y: 16.6 },
+    { kind: "tv", x: 18.6, y: 21 },
+    { kind: "table", x: 16.4, y: 20.4 },
+    // Kitchen.
+    { kind: "counter", x: 23.4, y: 15.6 },
+    { kind: "fridge", x: 26.6, y: 15.6 },
+    { kind: "table", x: 24, y: 20.6 },
+    { kind: "bowl", x: 22.2, y: 18.4 },
+    // Outside: a bench under the trees, a lamp by the path, the garden bench.
+    { kind: "bench", x: 9, y: 44.4 },
+    { kind: "lamp", x: 20, y: 35.4 },
+    { kind: "lamp", x: 43.5, y: 30 },
+    { kind: "bench", x: 43.5, y: 12 },
+    { kind: "basket", x: 25.6, y: 22.4 }
+  ];
+  var PILLOWS = [
+    { x: 18.6, y: 10.4 },
+    { x: 9.6, y: 8.4 },
+    { x: 23.2, y: 8.4 },
+    { x: 9.2, y: 17.6 },
+    { x: 16.2, y: 17.4 },
+    { x: 19.4, y: 6.6 },
+    { x: 39.5, y: 12.5 },
+    { x: 56, y: 31 },
+    { x: 66, y: 52 }
   ];
   var DIG_SPOTS = [
-    { item: "sock", x: 12.6, y: 8.6 },
-    { item: "bone", x: 26.5, y: 9.5 },
-    { item: "stick", x: 45.5, y: 34.5 },
-    { item: "pinecone", x: 20.5, y: 35.5 },
-    { item: "toast", x: 20.5, y: 16.5 },
-    { item: "ball", x: 41.5, y: 27.5 }
+    { item: "sock", x: 12.4, y: 11.6 },
+    { item: "bone", x: 44, y: 10.5 },
+    { item: "stick", x: 62, y: 47 },
+    { item: "pinecone", x: 24, y: 60 },
+    { item: "toast", x: 24.6, y: 26.5 },
+    { item: "ball", x: 84, y: 66 }
   ];
   var SMELLS = [
-    { x: 27, y: 6.5, line: "FLOWERS. LOVELY." },
-    { x: 12, y: 18, line: "SOMEBODY WAS HERE." },
-    { x: 24, y: 26.5, line: "A LAMP. NO SMELL. CHECKED ANYWAY." },
-    { x: 43, y: 35, line: "POND. DUCKS, PROBABLY." },
-    { x: 31, y: 28, line: "THE HUMAN. GOOD." },
-    { x: 9.5, y: 14.5, line: "HOME. THE BEST ONE." }
+    { x: 39, y: 9, line: "FLOWERS. LOVELY." },
+    { x: 20, y: 30, line: "SOMEBODY WAS HERE." },
+    { x: 43.5, y: 30, line: "A LAMP. NO SMELL. CHECKED ANYWAY." },
+    { x: 70, y: 52, line: "POND. DUCKS, PROBABLY." },
+    { x: 56, y: 44, line: "THE HUMAN. GOOD." },
+    { x: 17.5, y: 27, line: "HOME. THE BEST ONE." },
+    { x: 62, y: 60, line: "SOMETHING DIED HERE. NICE." },
+    { x: 88, y: 40, line: "SUN ON STONE. WARM." }
   ];
   var LANDMARKS = {
-    bedSpot: { x: 6.6, y: 8.4 },
-    bowlSpot: { x: 5, y: 10.8 },
-    ballHome: { x: 33, y: 30.5 },
-    houseDoor: { x: 9.5, y: 13.6 }
+    bedSpot: { x: 16.4, y: 9.4 },
+    bowlSpot: { x: 22.2, y: 19.4 },
+    ballHome: { x: 58, y: 46 },
+    houseDoor: { x: 17.5, y: 25.4 }
   };
-  var BUTTERFLIES = { count: 7, x: 24, y: 7, dx: 3.5, dy: 6 };
+  var BUTTERFLIES = { count: 12, x: 36, y: 10, dx: 7, dy: 6 };
 
   // src/game/world.ts
   function mulberry(seed) {
@@ -641,6 +881,7 @@ var Oscar = (() => {
       g.fillRect(Math.round(cx - w), Math.round(cy + dy), w * 2, 1);
     }
   }
+  var isDoor = (tx, ty, list) => list.some(([dx, dy]) => dx === tx && dy === ty);
   function buildWorld() {
     const solid = new Uint8Array(MAP_W * MAP_H);
     const setSolid = (tx, ty, v) => {
@@ -655,6 +896,17 @@ var Oscar = (() => {
         }
       }
       for (const [dx, dy] of region.door) setSolid(dx, dy, 0);
+    }
+    for (const room of ROOMS) {
+      for (let ty = room.y0; ty <= room.y1; ty++) {
+        for (let tx = room.x0; tx <= room.x1; tx++) {
+          const edge = tx === room.x0 || tx === room.x1 || ty === room.y0 || ty === room.y1;
+          if (!edge) continue;
+          if (isDoor(tx, ty, ROOM_DOORS)) continue;
+          if (isDoor(tx, ty, HOUSE.door)) continue;
+          setSolid(tx, ty, 1);
+        }
+      }
     }
     const pond = { x: POND.tx * TILE, y: POND.ty * TILE, rx: POND.rx * TILE, ry: POND.ry * TILE };
     for (let ty = 0; ty < MAP_H; ty++) {
@@ -676,7 +928,11 @@ var Oscar = (() => {
     for (const p of PROPS) {
       props.push({ x: p.x * TILE, y: p.y * TILE, kind: p.kind, variant: 0 });
     }
+    for (const p of PILLOWS) {
+      props.push({ x: p.x * TILE, y: p.y * TILE, kind: "pillow", variant: 0 });
+    }
     for (let tx = GARDEN.x0; tx <= GARDEN.x1; tx += 1) {
+      if (tx === GARDEN.door[0][0] || tx === GARDEN.door[1][0]) continue;
       props.push({ x: tx * TILE + TILE / 2, y: GARDEN.y0 * TILE + TILE, kind: "fence", variant: 0 });
       props.push({ x: tx * TILE + TILE / 2, y: GARDEN.y1 * TILE + TILE, kind: "fence", variant: 0 });
     }
@@ -691,6 +947,7 @@ var Oscar = (() => {
       label: d.item
     }));
     const smells = SMELLS.map((s) => ({ x: s.x * TILE, y: s.y * TILE, line: s.line }));
+    const pillows = PILLOWS.map((p) => ({ x: p.x * TILE, y: p.y * TILE }));
     const ground = renderGround(solid, mulberry(20260828), pond, spots);
     return {
       solid,
@@ -698,6 +955,8 @@ var Oscar = (() => {
       ground,
       spots,
       smells,
+      pillows,
+      rooms: ROOMS,
       bedSpot: { x: LANDMARKS.bedSpot.x * TILE, y: LANDMARKS.bedSpot.y * TILE },
       bowlSpot: { x: LANDMARKS.bowlSpot.x * TILE, y: LANDMARKS.bowlSpot.y * TILE },
       pond,
@@ -723,20 +982,27 @@ var Oscar = (() => {
       g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
     };
     rect(0, 0, WORLD_W, WORLD_H, P.grass1);
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < 520; i++) {
+      const tone = rand();
       ell2(
         g,
         rand() * WORLD_W,
         rand() * WORLD_H,
-        8 + rand() * 22,
-        5 + rand() * 12,
-        rand() > 0.5 ? P.grass2 : P.grass1
+        10 + rand() * 30,
+        6 + rand() * 16,
+        tone > 0.72 ? P.grass2 : tone > 0.44 ? P.grass1 : tone > 0.2 ? P.meadow : P.grass4
       );
     }
-    for (let i = 0; i < 220; i++) {
-      ell2(g, rand() * WORLD_W, rand() * WORLD_H, 4 + rand() * 8, 3 + rand() * 5, P.grass2);
+    for (let i = 0; i < 300; i++) {
+      ell2(g, rand() * WORLD_W, rand() * WORLD_H, 4 + rand() * 10, 3 + rand() * 6, P.grass2);
     }
-    for (let i = 0; i < 2600; i++) {
+    for (let i = 0; i < 90; i++) {
+      const x = rand() * WORLD_W;
+      const y = rand() * WORLD_H;
+      ell2(g, x, y, 6 + rand() * 16, 4 + rand() * 9, P.dirt);
+      ell2(g, x - 2, y - 1, 4 + rand() * 8, 2 + rand() * 4, P.dirtDark);
+    }
+    for (let i = 0; i < 6e3; i++) {
       const x = Math.round(rand() * WORLD_W);
       const y = Math.round(rand() * WORLD_H);
       g.fillStyle = P.grass3;
@@ -751,10 +1017,11 @@ var Oscar = (() => {
     mask.width = WORLD_W;
     mask.height = WORLD_H;
     const m = mask.getContext("2d");
-    if (m) {
+    const pathData = (radius, list) => {
+      if (!m) return null;
+      m.clearRect(0, 0, WORLD_W, WORLD_H);
       m.fillStyle = "#ffffff";
-      const r = 13;
-      for (const [a, b] of PATHS) {
+      for (const [a, b] of list) {
         const x0 = a[0] * TILE;
         const y0 = a[1] * TILE;
         const x1 = b[0] * TILE;
@@ -763,41 +1030,53 @@ var Oscar = (() => {
         for (let s = 0; s <= steps; s++) {
           const k = s / steps;
           m.beginPath();
-          m.arc(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, r, 0, Math.PI * 2);
+          m.arc(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, radius, 0, Math.PI * 2);
           m.fill();
         }
       }
-      const data = m.getImageData(0, 0, WORLD_W, WORLD_H).data;
+      return m.getImageData(0, 0, WORLD_W, WORLD_H).data;
+    };
+    const paintPath = (radius, list, base, fleck) => {
+      const data = pathData(radius, list);
+      if (!data || !m) return;
       const pathCv = document.createElement("canvas");
       pathCv.width = WORLD_W;
       pathCv.height = WORLD_H;
       const pc = pathCv.getContext("2d");
-      if (pc) {
-        pc.fillStyle = P.path;
-        pc.fillRect(0, 0, WORLD_W, WORLD_H);
-        pc.globalCompositeOperation = "destination-in";
-        pc.drawImage(mask, 0, 0);
-        g.drawImage(pathCv, 0, 0);
-      }
-      for (let i = 0; i < 4200; i++) {
+      if (!pc) return;
+      pc.fillStyle = base;
+      pc.fillRect(0, 0, WORLD_W, WORLD_H);
+      pc.globalCompositeOperation = "destination-in";
+      pc.drawImage(mask, 0, 0);
+      g.drawImage(pathCv, 0, 0);
+      for (let i = 0; i < 9e3; i++) {
         const x = Math.floor(rand() * WORLD_W);
         const y = Math.floor(rand() * WORLD_H);
         const idx = (y * WORLD_W + x) * 4 + 3;
         if (data[idx] > 200) {
-          g.fillStyle = rand() > 0.55 ? P.path2 : P.pathEdge;
+          g.fillStyle = rand() > 0.55 ? fleck : P.pathEdge;
           g.fillRect(x, y, 1 + Math.round(rand()), 1);
         } else if (data[idx] > 0) {
           g.fillStyle = P.grass3;
           g.fillRect(x, y, 1, 1);
         }
       }
+    };
+    paintPath(6, TRACKS, P.track, P.path2);
+    paintPath(13, PATHS, P.path, P.path2);
+    for (let i = 0; i < 70; i++) {
+      const x = Math.round(rand() * WORLD_W);
+      const y = Math.round(rand() * WORLD_H);
+      if (isSolidPixel(solid, x, y)) continue;
+      ell2(g, x, y, 3 + rand() * 3, 2 + rand() * 2, P.stone);
+      ell2(g, x - 1, y - 1, 2, 1, P.stone2);
     }
-    for (let row = 0; row < 3; row++) {
-      const y = (6.5 + row * 3) * TILE;
+    for (let row = 0; row < 4; row++) {
+      const y = (8.5 + row * 3) * TILE;
       const bx0 = (GARDEN.x0 + 2) * TILE;
       const bw = (GARDEN.x1 - GARDEN.x0 - 3) * TILE;
       rect(bx0, y, bw, 2 * TILE, P.soil);
-      for (let fy2 = y + 3; fy2 < y + 2 * TILE - 1; fy2 += 5) rect(bx0, fy2, bw, 1, P.soil2);
+      for (let fy = y + 3; fy < y + 2 * TILE - 1; fy += 5) rect(bx0, fy, bw, 1, P.soil2);
       rect(bx0, y, bw, 1, P.soilDark);
       rect(bx0, y + 2 * TILE - 1, bw, 1, P.soilDark);
       rect(bx0, y, 1, 2 * TILE, P.soilDark);
@@ -813,25 +1092,62 @@ var Oscar = (() => {
         rect(x + 4, base + 3 - h, 3, 1, P.leaf3);
       }
     }
-    const fx = (HOUSE.x0 + 1) * TILE;
-    const fy = (HOUSE.y0 + 1) * TILE;
-    const fw = (HOUSE.x1 - HOUSE.x0 - 1) * TILE;
-    const fh = (HOUSE.y1 - HOUSE.y0 - 1) * TILE;
-    rect(fx, fy, fw, fh, P.floor);
-    for (let y = fy; y < fy + fh; y += 9) {
-      rect(fx, y, fw, 1, P.floorLine);
-      for (let x = fx + (y / 9 % 2 === 0 ? 0 : 26); x < fx + fw; x += 52) {
-        rect(x, y, 1, 9, P.floorLine);
+    const floorStyles = {
+      wood: [P.floor, P.floor2, P.floorLine],
+      oak: [P.floor3, P.floor2, P.floorLine],
+      tile: [P.tileA, P.tileB, P.stone2],
+      carpet: [P.carpet, P.carpet2, P.carpet2],
+      dark: [P.floor2, P.floor3, P.floorLine]
+    };
+    for (const room of ROOMS) {
+      const fx = (room.x0 + 1) * TILE;
+      const fy = (room.y0 + 1) * TILE;
+      const fw = (room.x1 - room.x0 - 1) * TILE;
+      const fh = (room.y1 - room.y0 - 1) * TILE;
+      const [base, alt, line] = floorStyles[room.floor];
+      rect(fx, fy, fw, fh, base);
+      if (room.floor === "tile") {
+        for (let y = fy; y < fy + fh; y += TILE) {
+          for (let x = fx; x < fx + fw; x += TILE) {
+            if ((x / TILE + y / TILE) % 2 === 0) rect(x, y, TILE, TILE, alt);
+          }
+        }
+      } else if (room.floor === "carpet") {
+        for (let y = fy + 4; y < fy + fh; y += 12) rect(fx, y, fw, 1, line);
+        for (let x = fx + 6; x < fx + fw; x += 14) rect(x, fy, 1, fh, line);
+      } else {
+        for (let y = fy; y < fy + fh; y += 9) {
+          rect(fx, y, fw, 1, line);
+          for (let x = fx + (y / 9 % 2 === 0 ? 0 : 26); x < fx + fw; x += 52) {
+            rect(x, y, 1, 9, line);
+          }
+        }
       }
     }
-    rect(8.5 * TILE, 8.2 * TILE, 4 * TILE, 2.6 * TILE, P.woodLight);
-    rect(8.5 * TILE + 1, 8.2 * TILE + 1, 4 * TILE - 2, 2.6 * TILE - 2, P.pathEdge);
-    rect(8.5 * TILE + 3, 8.2 * TILE + 3, 4 * TILE - 6, 2.6 * TILE - 6, P.woodLight);
-    for (let x = 8.5 * TILE + 6; x < 12.5 * TILE - 5; x += 7) rect(x, 8.2 * TILE + 3, 1, 2.6 * TILE - 6, P.path2);
-    rect(9 * TILE + 2, 13 * TILE + 2, 2 * TILE - 4, 6, P.path2);
-    rect(6 * TILE + 2, HOUSE.y0 * TILE + 4, 12, 8, P.woodDark);
-    rect(6 * TILE + 3, HOUSE.y0 * TILE + 5, 10, 6, P.sky);
-    rect(6 * TILE + 5, HOUSE.y0 * TILE + 8, 6, 3, P.leaf2);
+    const rugColours = {
+      blue: [P.rugBlue, P.rugBlueDark],
+      red: [P.rugRed, P.rugRedDark],
+      green: [P.rugGreen, P.rugGreenDark],
+      plum: [P.rugPlum, P.rugPlumDark],
+      sand: [P.rugSand, P.rugSandDark]
+    };
+    for (const room of ROOMS) {
+      if (!room.rug) continue;
+      const [base, dark] = rugColours[room.rug];
+      const cx = (room.x0 + room.x1) / 2 * TILE;
+      const cy = (room.y0 + room.y1) / 2 * TILE;
+      const rw = Math.round((room.x1 - room.x0 - 1) * TILE * 0.58);
+      const rh = Math.round((room.y1 - room.y0 - 1) * TILE * 0.52);
+      const rx = Math.round(cx - rw / 2);
+      const ry = Math.round(cy - rh / 2);
+      rect(rx - 1, ry - 1, rw + 2, rh + 2, dark);
+      rect(rx, ry, rw, rh, base);
+      rect(rx + 3, ry + 3, rw - 6, 1, dark);
+      rect(rx + 3, ry + rh - 4, rw - 6, 1, dark);
+      rect(rx + 3, ry + 3, 1, rh - 6, dark);
+      rect(rx + rw - 4, ry + 3, 1, rh - 6, dark);
+    }
+    rect(17 * TILE + 2, 23 * TILE + 4, 2 * TILE - 4, 8, P.path2);
     for (let ty = HOUSE.y0; ty <= HOUSE.y1; ty++) {
       for (let tx = HOUSE.x0; tx <= HOUSE.x1; tx++) {
         const edge = tx === HOUSE.x0 || tx === HOUSE.x1 || ty === HOUSE.y0 || ty === HOUSE.y1;
@@ -849,22 +1165,43 @@ var Oscar = (() => {
         }
       }
     }
-    rect(9 * TILE, HOUSE.y1 * TILE, 2 * TILE, TILE, P.floor2);
-    rect(9 * TILE, HOUSE.y1 * TILE + TILE - 3, 2 * TILE, 3, P.wood);
-    rect(9 * TILE, HOUSE.y1 * TILE, 2, TILE, P.woodDark);
-    rect(11 * TILE - 2, HOUSE.y1 * TILE, 2, TILE, P.woodDark);
-    for (let a = 0; a < 80; a++) {
-      const ang = a / 80 * Math.PI * 2;
+    for (const room of ROOMS) {
+      for (let ty = room.y0; ty <= room.y1; ty++) {
+        for (let tx = room.x0; tx <= room.x1; tx++) {
+          const edge = tx === room.x0 || tx === room.x1 || ty === room.y0 || ty === room.y1;
+          if (!edge) continue;
+          if (isDoor(tx, ty, ROOM_DOORS)) continue;
+          if (isDoor(tx, ty, HOUSE.door)) continue;
+          if (tx === HOUSE.x0 || tx === HOUSE.x1 || ty === HOUSE.y0 || ty === HOUSE.y1) continue;
+          const x = tx * TILE;
+          const y = ty * TILE;
+          rect(x, y, TILE, TILE, P.wallShade);
+          rect(x, y, TILE, 1, P.wall);
+          rect(x, y + TILE - 2, TILE, 2, P.wall);
+        }
+      }
+    }
+    for (const [tx, ty] of ROOM_DOORS) {
+      rect(tx * TILE, ty * TILE, TILE, TILE, P.floor2);
+      rect(tx * TILE, ty * TILE + TILE - 3, TILE, 3, P.floorLine);
+    }
+    rect(17 * TILE, HOUSE.y1 * TILE, 2 * TILE, TILE, P.floor2);
+    rect(17 * TILE, HOUSE.y1 * TILE + TILE - 3, 2 * TILE, 3, P.wood);
+    rect(17 * TILE, HOUSE.y1 * TILE, 2, TILE, P.woodDark);
+    rect(19 * TILE - 2, HOUSE.y1 * TILE, 2, TILE, P.woodDark);
+    rect(GARDEN.door[0][0] * TILE, GARDEN.y1 * TILE, 2 * TILE, TILE, P.path);
+    for (let a = 0; a < 100; a++) {
+      const ang = a / 100 * Math.PI * 2;
       ell2(g, pond.x + Math.cos(ang) * pond.rx, pond.y + Math.sin(ang) * pond.ry, 3, 2, P.waterShallow);
     }
     ell2(g, pond.x, pond.y, pond.rx - 2, pond.ry - 2, P.water);
-    ell2(g, pond.x + 8, pond.y + 6, pond.rx - 20, pond.ry - 16, P.water2);
-    for (let i = 0; i < 46; i++) {
+    ell2(g, pond.x + 8, pond.y + 6, pond.rx - 24, pond.ry - 18, P.water2);
+    for (let i = 0; i < 60; i++) {
       const ang = rand() * Math.PI * 2;
       const rr = 0.35 + rand() * 0.55;
       rect(pond.x + Math.cos(ang) * pond.rx * rr, pond.y + Math.sin(ang) * pond.ry * rr, 2, 1, P.waterFoam);
     }
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 22; i++) {
       const ang = rand() * Math.PI * 2;
       const x = pond.x + Math.cos(ang) * (pond.rx + 1);
       const y = pond.y + Math.sin(ang) * (pond.ry + 1);
@@ -872,24 +1209,24 @@ var Oscar = (() => {
       rect(x - 1, y - 9, 3, 2, P.leaf2);
       rect(x - 2, y - 10, 1, 2, P.leaf1);
     }
-    for (let i = 0; i < 220; i++) {
+    for (let i = 0; i < 420; i++) {
       const x = Math.floor(rand() * WORLD_W);
       const y = Math.floor(rand() * WORLD_H);
       if (isSolidPixel(solid, x, y)) continue;
       const c = rand();
-      const col = c > 0.66 ? P.heart : c > 0.33 ? P.sparkle : "#bda0d8";
+      const col = c > 0.7 ? P.heart : c > 0.5 ? P.sparkle : c > 0.3 ? "#bda0d8" : "#f2b0c0";
       g.fillStyle = P.grassDark;
       g.fillRect(x, y, 1, 3);
       g.fillStyle = col;
       g.fillRect(x - 1, y - 2, 3, 2);
       g.fillRect(x, y - 3, 1, 1);
     }
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 90; i++) {
       const x = Math.floor(rand() * WORLD_W);
       const y = Math.floor(rand() * WORLD_H);
       if (isSolidPixel(solid, x, y)) continue;
-      ell2(g, x, y, 4, 2.6, P.pathEdge);
-      ell2(g, x - 1, y - 1, 2.6, 1.4, P.path2);
+      ell2(g, x, y, 4, 2.6, P.stoneDark);
+      ell2(g, x - 1, y - 1, 2.6, 1.4, P.stone2);
     }
     for (const s of spots) {
       g.fillStyle = P.grass3;
@@ -1020,8 +1357,16 @@ var Oscar = (() => {
       // the player leans in.
       id: "papa",
       name: "Papa",
-      at: { x: 25, y: 22 },
-      look: { shirt: "#5b6b8c", shirtDark: "#4a5875", skin: "#c98d67", hair: "#2b2320" },
+      at: { x: 24.4, y: 11.4 },
+      look: {
+        shirt: "#4f6390",
+        shirtDark: "#3f5074",
+        skin: "#c4865e",
+        hair: "#3a2f2a",
+        build: "stocky",
+        hairStyle: "parted",
+        moustache: true
+      },
       who: "oscar",
       beats: [
         {
@@ -1048,8 +1393,15 @@ var Oscar = (() => {
       // Cuddles, either way round. Both routes land in the same cuddle.
       id: "ani",
       name: "Ani",
-      at: { x: 28, y: 11 },
-      look: { shirt: "#a45f78", shirtDark: "#8b4d63", skin: "#d29a72", hair: "#241a18" },
+      at: { x: 17.6, y: 11.4 },
+      look: {
+        shirt: "#a45f78",
+        shirtDark: "#8b4d63",
+        skin: "#d9a179",
+        hair: "#241a18",
+        build: "slim",
+        hairStyle: "long"
+      },
       who: "both",
       cooldown: 24,
       beats: [
@@ -1071,8 +1423,16 @@ var Oscar = (() => {
       // starts it, or Oscar asks him to play.
       id: "human",
       name: "Human",
-      at: { x: 24, y: 32 },
-      look: { shirt: "#8b8f96", shirtDark: "#767a82", skin: "#c98d67", hair: "#2a1f1c", glasses: true },
+      at: { x: 16.6, y: 19.4 },
+      look: {
+        shirt: "#7b8794",
+        shirtDark: "#65707b",
+        skin: "#c98d67",
+        hair: "#241c1a",
+        glasses: true,
+        build: "regular",
+        hairStyle: "short"
+      },
       who: "both",
       cooldown: 20,
       playsBall: true,
@@ -1095,8 +1455,16 @@ var Oscar = (() => {
       // Food is its own beat: the prompt rotates.
       id: "mamma",
       name: "Mamma",
-      at: { x: 12.5, y: 9.5 },
-      look: { shirt: "#6d8a5f", shirtDark: "#5b7550", skin: "#c98d67", hair: "#2e2320" },
+      at: { x: 25.2, y: 18.6 },
+      look: {
+        shirt: "#6d8a5f",
+        shirtDark: "#57734c",
+        skin: "#c98d67",
+        hair: "#3a2b26",
+        build: "round",
+        saree: true,
+        bun: true
+      },
       who: "both",
       cooldown: 26,
       beats: [
@@ -1138,14 +1506,15 @@ var Oscar = (() => {
       // them means it or minds it.
       id: "mausi",
       name: "Mausi",
-      at: { x: 9.5, y: 7.6 },
+      at: { x: 22.6, y: 19.4 },
       look: {
         shirt: "#8a5a6b",
         shirtDark: "#75495a",
-        skin: "#c98d67",
+        skin: "#b87f5c",
         hair: "#241a18",
         apron: "#e3dcc8",
-        bun: true
+        bun: true,
+        build: "stocky"
       },
       who: "oscar",
       cooldown: 18,
@@ -1178,8 +1547,17 @@ var Oscar = (() => {
       // Oscar is delighted. Nanu is not. Nobody is sad about it.
       id: "nanu",
       name: "Nanu",
-      at: { x: 32.5, y: 29 },
-      look: { shirt: "#b9b3a4", shirtDark: "#a09a8c", skin: "#c08a63", hair: "#8d8d8d" },
+      at: { x: 10.4, y: 18.4 },
+      look: {
+        shirt: "#b9b3a4",
+        shirtDark: "#a09a8c",
+        skin: "#bd8663",
+        hair: "#d8d4cc",
+        build: "slim",
+        hairStyle: "bald",
+        old: true,
+        glasses: true
+      },
       who: "oscar",
       beats: [
         {
@@ -1195,7 +1573,7 @@ var Oscar = (() => {
     }
   ];
   var CALLER_ID = "human";
-  var MEETING_SPOT = { x: 10.5, y: 14.6 };
+  var MEETING_SPOT = { x: 16.4, y: 10.6 };
 
   // src/game/content/text.ts
   var TEXT = {
@@ -1207,9 +1585,26 @@ var Oscar = (() => {
       tagline: "A LITTLE WORLD FOR A GOOD BOY"
     },
     hint: {
-      keys: "ARROWS OR WASD TO WANDER  -  SPACE TO ACT",
-      keysShort: "WASD TO WANDER  -  SPACE TO ACT",
+      keys: "ARROWS OR WASD TO WANDER  -  SPACE TO ACT  -  M FOR THE MAP",
+      keysShort: "WASD  -  SPACE  -  M FOR MAP",
       touch: "PAW"
+    },
+    /** The day's job, said once at the start and kept in the corner. */
+    goal: {
+      title: "TODAY",
+      line: "SIX THINGS. ONE PILE. LIE DOWN.",
+      lineShort: "SIX THINGS. ONE PILE.",
+      progress: "OF SIX",
+      ready: "THE PILE IS READY",
+      atBed: "PILE ON THE BED"
+    },
+    map: {
+      title: "THE NEIGHBOURHOOD",
+      close: "CLOSE",
+      key: "M",
+      here: "YOU ARE HERE",
+      found: "FOUND",
+      missing: "STILL OUT THERE"
     },
     prompts: {
       home: "HEAD IN",
@@ -1220,7 +1615,9 @@ var Oscar = (() => {
       give: "GIVE BALL",
       pick: "PICK UP",
       pat: "GET PATTED",
-      paddle: "PADDLE"
+      paddle: "PADDLE",
+      pillow: "PILLOW",
+      pile: "PILE UP"
     },
     floaters: {
       something: "SOMETHING HERE",
@@ -1228,12 +1625,16 @@ var Oscar = (() => {
       nap: "ZZZ",
       drink: "SLURP",
       give: "GO ON THEN",
-      splash: "SPLASH"
+      splash: "SPLASH",
+      pillow: "PILLOW.",
+      pillow2: "I LIVE HERE NOW.",
+      pile: "SIX THINGS. ONE PILE."
     },
     ending: {
       headline: "THAT WAS A GOOD DAY",
-      line: "SIX LITTLE THINGS. ONE GOOD BOY.",
-      again: "WANDER AGAIN"
+      line: "SIX LITTLE THINGS. ONE PILE. ONE GOOD BOY.",
+      again: "WANDER AGAIN",
+      pillows: "PILLOWS FLOOFED"
     }
   };
 
@@ -1254,8 +1655,8 @@ var Oscar = (() => {
     let raf = 0;
     let fade = 0;
     const oscar = {
-      x: 9.5 * TILE,
-      y: 15 * TILE,
+      x: 17.5 * TILE,
+      y: 26.5 * TILE,
       dir: "down",
       frame: 0,
       anim: 0,
@@ -1303,6 +1704,9 @@ var Oscar = (() => {
     }
     const cam = { x: 0, y: 0 };
     let golden = false;
+    let floofed = 0;
+    let mapOpen = false;
+    let goalSaid = false;
     let flash = 0;
     let hintT = 0;
     let endT = 0;
@@ -1355,13 +1759,19 @@ var Oscar = (() => {
     }
     function currentPrompt() {
       if (mode !== "play" || oscar.poseT > 0) return null;
-      if (golden && near(world.houseDoor.x, world.houseDoor.y, 34)) return { label: TEXT.prompts.home, kind: "home" };
       for (let i = 0; i < world.spots.length; i++) {
         const s = world.spots[i];
         if (found[s.item]) continue;
         if (near(s.x, s.y, 22)) {
           return sniffed[i] ? { label: TEXT.prompts.dig, kind: "dig:" + i } : { label: TEXT.prompts.sniff, kind: "sniff:" + i };
         }
+      }
+      if (golden && near(world.bedSpot.x, world.bedSpot.y, 26)) {
+        return { label: TEXT.prompts.pile, kind: "pile" };
+      }
+      for (let i = 0; i < world.pillows.length; i++) {
+        const pl = world.pillows[i];
+        if (near(pl.x, pl.y, 20)) return { label: TEXT.prompts.pillow, kind: "pillow:" + i };
       }
       if (near(world.bedSpot.x, world.bedSpot.y, 26)) return { label: TEXT.prompts.nap, kind: "nap" };
       if (near(world.bowlSpot.x, world.bowlSpot.y, 22)) return { label: TEXT.prompts.drink, kind: "drink" };
@@ -1391,8 +1801,8 @@ var Oscar = (() => {
     function actorById(id) {
       return actors.find((a) => a.def.id === id) || null;
     }
-    function say(text, x, y, color, life = 1.8) {
-      floaters.push({ x, y, text, life, color });
+    function say(text, x, y, color, life = 1.8, who = "OSCAR", think = true) {
+      floaters.push({ x, y, text, life, color, who, think });
     }
     function throwBall(a) {
       oscar.carry = false;
@@ -1415,7 +1825,7 @@ var Oscar = (() => {
       ball2.vy = (ty - ball2.y) / flight;
       ball2.vz = 130;
       ball2.z = 10;
-      say(TEXT.floaters.give, a.x, a.y - 34, P.paper, 1.3);
+      say(TEXT.floaters.give, a.x, a.y - 34, P.paper, 1.3, a.def.name.toUpperCase(), false);
       oscar.happy = 2;
     }
     function canStart(a, beat, by) {
@@ -1484,10 +1894,10 @@ var Oscar = (() => {
         a.ty = a.y + beat.theyWalk.dy * TILE;
       }
       if (by === "them" && beat.theyStart) {
-        say(beat.theyStart, a.x, a.y - 40, P.paper, 1.1);
+        say(beat.theyStart, a.x, a.y - 40, P.paper, 1.1, a.def.name.toUpperCase(), false);
       }
       if (by === "oscar" && beat.ask) {
-        say(beat.ask, oscar.x, oscar.y - 30, P.paper, 1);
+        say(beat.ask, oscar.x, oscar.y - 30, P.paper, 1, "OSCAR", false);
       }
       const delay = by === "oscar" && beat.ask ? 400 : 120;
       window.setTimeout(() => {
@@ -1495,11 +1905,11 @@ var Oscar = (() => {
         if (by === "oscar") startPose(beat.pose, beat.duration);
         oscar.happy = Math.max(oscar.happy, beat.duration);
         castEffect(beat.effect);
-        if (beat.line) say(beat.line, a.x, a.y - 40, P.paper, 1.2);
+        if (beat.line) say(beat.line, a.x, a.y - 40, P.paper, 1.2, a.def.name.toUpperCase(), false);
         const ox = oscar.x;
         const oy = oscar.y;
         window.setTimeout(() => {
-          if (mode === "play") say(beat.caption, ox, oy - 30, P.paper, 1.8);
+          if (mode === "play") say(beat.caption, ox, oy - 30, P.paper, 1.8, "OSCAR", true);
         }, 430);
       }, delay);
       if (first) {
@@ -1525,7 +1935,7 @@ var Oscar = (() => {
         startPose("sniff", 0.7);
         const s = world.spots[i];
         addParticles(s.x, s.y - 2, 10, [P.sparkle, P.sparkle2], 12, 6, -4);
-        floaters.push({ x: s.x, y: s.y - 16, text: TEXT.floaters.something, life: 1.4, color: P.paper });
+        floaters.push({ x: s.x, y: s.y - 16, text: TEXT.floaters.something, life: 1.4, color: P.paper, who: "OSCAR", think: true });
         return;
       }
       if (p.kind.startsWith("dig:")) {
@@ -1537,11 +1947,24 @@ var Oscar = (() => {
           found[s.item] = true;
           addParticles(s.x, s.y - 2, 18, [P.soil, P.soil2, P.soilDark], 26, 30, 60);
           addParticles(s.x, s.y - 6, 10, [P.sparkle, P.sparkle2], 16, 20, 10);
-          floaters.push({ x: s.x, y: s.y - 22, text: CAPTIONS[s.item], life: 2.2, color: P.paper });
+          floaters.push({ x: s.x, y: s.y - 22, text: CAPTIONS[s.item], life: 2.2, color: P.paper, who: "OSCAR", think: true });
           oscar.happy = 2.5;
           if (foundCount() === ITEM_IDS.length && !golden) {
             golden = true;
-            floaters.push({ x: oscar.x, y: oscar.y - 40, text: TEXT.floaters.allSix, life: 3, color: P.sparkle });
+            window.setTimeout(() => {
+              if (mode === "play") {
+                floaters.push({
+                  x: oscar.x,
+                  y: oscar.y - 30,
+                  text: TEXT.goal.ready,
+                  life: 3,
+                  color: P.sparkle,
+                  who: "OSCAR",
+                  think: true
+                });
+              }
+            }, 1400);
+            floaters.push({ x: oscar.x, y: oscar.y - 40, text: TEXT.floaters.allSix, life: 3, color: P.sparkle, who: "OSCAR", think: true });
             if (caller) {
               caller.calling = true;
               caller.tx = MEETING_SPOT.x * TILE;
@@ -1553,19 +1976,19 @@ var Oscar = (() => {
       }
       if (p.kind.startsWith("smell:")) {
         startPose("sniff", 0.9);
-        floaters.push({ x: oscar.x, y: oscar.y - 34, text: p.kind.slice(6), life: 1.8, color: P.paper });
+        floaters.push({ x: oscar.x, y: oscar.y - 34, text: p.kind.slice(6), life: 1.8, color: P.paper, who: "OSCAR", think: true });
         addParticles(oscar.x, oscar.y - 8, 6, [P.sparkle2, P.paper], 10, 8, -3);
         return;
       }
       if (p.kind === "nap") {
         startPose("nap", 5.5);
-        floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.nap, life: 2, color: P.paper });
+        floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.nap, life: 2, color: P.paper, who: "OSCAR", think: true });
         return;
       }
       if (p.kind === "drink") {
         startPose("sniff", 1.2);
         addParticles(world.bowlSpot.x, world.bowlSpot.y - 6, 8, [P.waterShallow, P.waterFoam], 10, 10, 30);
-        floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.drink, life: 1.2, color: P.paper });
+        floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.drink, life: 1.2, color: P.paper, who: "OSCAR", think: true });
         return;
       }
       if (p.kind === "pick") {
@@ -1587,10 +2010,41 @@ var Oscar = (() => {
       if (p.kind === "paddle") {
         startPose("paddle", 2.4);
         addParticles(oscar.x, oscar.y - 2, 16, [P.waterShallow, P.waterFoam, P.water], 24, 18, 40);
-        floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.splash, life: 1.2, color: P.paper });
+        floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.splash, life: 1.2, color: P.paper, who: "OSCAR", think: true });
         return;
       }
-      if (p.kind === "home") {
+      if (p.kind.startsWith("pillow:")) {
+        const i = Number(p.kind.slice(7));
+        const pl = world.pillows[i];
+        startPose("nap", 3.6);
+        oscar.happy = 4;
+        floofed += 1;
+        addParticles(pl.x, pl.y - 6, 26, [P.paper, P.paperEdge, P.sparkle2], 30, 34, -4);
+        floaters.push({
+          x: pl.x,
+          y: pl.y - 20,
+          text: TEXT.floaters.pillow,
+          life: 1.8,
+          color: P.paper,
+          who: "OSCAR",
+          think: true
+        });
+        window.setTimeout(() => {
+          if (mode === "play") {
+            floaters.push({
+              x: pl.x,
+              y: pl.y - 20,
+              text: TEXT.floaters.pillow2,
+              life: 1.8,
+              color: P.paper,
+              who: "OSCAR",
+              think: true
+            });
+          }
+        }, 950);
+        return;
+      }
+      if (p.kind === "pile") {
         mode = "ending";
         endT = 0;
         oscar.carry = false;
@@ -1620,6 +2074,10 @@ var Oscar = (() => {
           mode = "play";
           actionQueued = false;
           fade = 1;
+          if (!goalSaid) {
+            goalSaid = true;
+            say(TEXT.goal.lineShort, oscar.x, oscar.y - 34, P.paper, 3.6, "OSCAR", true);
+          }
         }
         actionQueued = false;
         updateParticles(dt);
@@ -1657,6 +2115,10 @@ var Oscar = (() => {
         return;
       }
       if (fade > 0) fade = Math.max(0, fade - dt * 2.2);
+      if (mapOpen) {
+        updateParticles(dt);
+        return;
+      }
       let mx = 0;
       let my = 0;
       if (keys.has("arrowleft") || keys.has("a")) mx -= 1;
@@ -1875,6 +2337,14 @@ var Oscar = (() => {
             else if (prop.kind === "bed") drawBed(ctx);
             else if (prop.kind === "tv") drawTv(ctx, t);
             else if (prop.kind === "fence") drawFence(ctx);
+            else if (prop.kind === "sofa") drawSofa(ctx);
+            else if (prop.kind === "table") drawTable(ctx);
+            else if (prop.kind === "counter") drawCounter(ctx);
+            else if (prop.kind === "fridge") drawFridge(ctx);
+            else if (prop.kind === "cot") drawCot(ctx);
+            else if (prop.kind === "wardrobe") drawWardrobe(ctx);
+            else if (prop.kind === "basket") drawBasket(ctx);
+            else if (prop.kind === "pillow") drawPillow(ctx, Math.round(prop.x / 97) % 3);
             ctx.restore();
           }
         });
@@ -1952,15 +2422,28 @@ var Oscar = (() => {
         ctx.fillRect(0, 0, viewW, viewH);
       }
       if (mode !== "endcard") drawHud();
-      for (let i = 0; i < floaters.length; i++) {
-        const f = floaters[i];
-        const ly = 28 + i * 11;
+      let bandY = 28;
+      for (const f of floaters) {
         ctx.globalAlpha = Math.min(1, f.life);
-        const w2 = textWidth(f.text, 1);
-        const fx = viewW / 2;
-        ctx.fillStyle = "rgba(47,38,32,0.55)";
-        ctx.fillRect(Math.round(fx - w2 / 2) - 4, ly, w2 + 8, 11);
-        drawTextCentered(ctx, f.text, fx, ly + 2, f.color, 1);
+        const name = f.who;
+        const chipW = textWidth(name, 1) + 5;
+        const avail = viewW - 24 - chipW;
+        const lines = wrapLine(f.text, avail);
+        for (let li = 0; li < lines.length; li++) {
+          const line = lines[li];
+          const lw = textWidth(line, 1);
+          const bw = chipW + lw + 6;
+          const bx = Math.round((viewW - bw) / 2);
+          ctx.fillStyle = f.think ? "rgba(47,38,32,0.42)" : "rgba(47,38,32,0.72)";
+          ctx.fillRect(bx - 2, bandY, bw + 4, 11);
+          if (li === 0) {
+            ctx.fillStyle = f.think ? "rgba(251,241,220,0.28)" : P.paper;
+            ctx.fillRect(bx, bandY + 1, chipW, 9);
+            drawText(ctx, name, bx + 2, bandY + 3, f.think ? P.paper : P.ink, 1);
+          }
+          drawText(ctx, line, bx + chipW + 3, bandY + 3, f.color, 1);
+          bandY += 11;
+        }
         ctx.globalAlpha = 1;
       }
       if (fade > 0) {
@@ -1970,6 +2453,7 @@ var Oscar = (() => {
       if (mode === "endcard") {
         drawEndCard();
       }
+      if (mapOpen && mode === "play") drawMap();
     }
     function drawHud() {
       const n = foundCount();
@@ -1990,8 +2474,21 @@ var Oscar = (() => {
         }
       }
       if (n > 0) {
-        drawText(ctx, String(n) + "/" + ITEM_IDS.length, 6 + stripW + 8, 11, P.paper, 1, "rgba(47,38,32,0.65)");
+        drawText(ctx, String(n) + " " + TEXT.goal.progress, 6 + stripW + 8, 11, P.paper, 1, "rgba(47,38,32,0.65)");
       }
+      mapButton = { x: viewW - 24, y: 6, w: 18, h: 16 };
+      ctx.fillStyle = "rgba(47,38,32,0.55)";
+      ctx.fillRect(mapButton.x - 1, mapButton.y - 1, mapButton.w + 2, mapButton.h + 2);
+      ctx.fillStyle = P.paper;
+      ctx.fillRect(mapButton.x, mapButton.y, mapButton.w, mapButton.h);
+      ctx.fillStyle = P.grass3;
+      ctx.fillRect(mapButton.x + 2, mapButton.y + 3, 14, 10);
+      ctx.fillStyle = P.path;
+      ctx.fillRect(mapButton.x + 3, mapButton.y + 6, 12, 2);
+      ctx.fillRect(mapButton.x + 8, mapButton.y + 3, 2, 10);
+      ctx.fillStyle = P.wallShade;
+      ctx.fillRect(mapButton.x + 5, mapButton.y + 3, 1, 10);
+      ctx.fillRect(mapButton.x + 12, mapButton.y + 3, 1, 10);
       const p = currentPrompt();
       if (p) {
         const label = p.label;
@@ -2014,6 +2511,23 @@ var Oscar = (() => {
         const hint = textWidth(TEXT.hint.keys, 1) <= room ? TEXT.hint.keys : TEXT.hint.keysShort;
         drawFitted(hint, viewW / 2, viewH - 16, P.paper, 1, "rgba(47,38,32,0.65)");
       }
+    }
+    function wrapLine(text, maxW) {
+      if (textWidth(text, 1) <= maxW) return [text];
+      const words = text.split(" ");
+      const lines = [];
+      let cur = "";
+      for (const word of words) {
+        const next = cur ? cur + " " + word : word;
+        if (cur && textWidth(next, 1) > maxW) {
+          lines.push(cur);
+          cur = word;
+        } else {
+          cur = next;
+        }
+      }
+      if (cur) lines.push(cur);
+      return lines.slice(0, 3);
     }
     function drawFitted(text, cx, y, color, maxScale = 1, shadow) {
       const maxW = viewW - 16;
@@ -2080,6 +2594,120 @@ var Oscar = (() => {
       ctx.fillRect(px0 - 1, py0 - 7, 3, 3);
       ctx.fillRect(px0 + 4, py0 - 5, 3, 3);
     }
+    function drawMap() {
+      const w2 = viewW;
+      const h = viewH;
+      ctx.fillStyle = "rgba(47,38,32,0.72)";
+      ctx.fillRect(0, 0, w2, h);
+      const pad = 6;
+      const top = 16;
+      const availW = w2 - pad * 2;
+      const availH = h - top - 16;
+      const mw = MAP_W * TILE;
+      const mh = MAP_H * TILE;
+      const k = Math.min(availW / mw, availH / mh);
+      const ox = Math.round((w2 - mw * k) / 2);
+      const oy = top + Math.round((availH - mh * k) / 2);
+      ctx.fillStyle = P.paperEdge;
+      ctx.fillRect(ox - 3, oy - 3, Math.round(mw * k) + 6, Math.round(mh * k) + 6);
+      ctx.fillStyle = P.grass1;
+      ctx.fillRect(ox, oy, Math.round(mw * k), Math.round(mh * k));
+      const box = (x0, y0, x1, y1, c) => {
+        ctx.fillStyle = c;
+        ctx.fillRect(
+          Math.round(ox + x0 * TILE * k),
+          Math.round(oy + y0 * TILE * k),
+          Math.max(1, Math.round((x1 - x0) * TILE * k)),
+          Math.max(1, Math.round((y1 - y0) * TILE * k))
+        );
+      };
+      const dot = Math.max(2, Math.round(w2 / 90));
+      for (const t2 of TREES) {
+        const tx = Math.round(ox + (t2[0] + 0.5) * TILE * k);
+        const ty = Math.round(oy + (t2[1] + 0.5) * TILE * k);
+        ctx.fillStyle = P.leaf2;
+        ctx.fillRect(tx - dot, ty - dot, dot * 2 + 1, dot * 2 + 1);
+      }
+      ctx.strokeStyle = P.path;
+      ctx.lineWidth = Math.max(1, 8 * k);
+      ctx.lineCap = "round";
+      for (const [a, b] of PATHS) {
+        ctx.beginPath();
+        ctx.moveTo(ox + a[0] * TILE * k, oy + a[1] * TILE * k);
+        ctx.lineTo(ox + b[0] * TILE * k, oy + b[1] * TILE * k);
+        ctx.stroke();
+      }
+      ctx.lineWidth = 1;
+      ell(ctx, ox + POND.tx * TILE * k, oy + POND.ty * TILE * k, POND.rx * TILE * k, POND.ry * TILE * k, P.water);
+      box(GARDEN.x0, GARDEN.y0, GARDEN.x1 + 1, GARDEN.y1 + 1, P.leaf3);
+      box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.wall);
+      for (const room of world.rooms) {
+        box(room.x0, room.y0, room.x1, room.y1, P.floor2);
+      }
+      for (const room of world.rooms) {
+        const x0 = Math.round(ox + room.x0 * TILE * k);
+        const y0 = Math.round(oy + room.y0 * TILE * k);
+        const x1 = Math.round(ox + room.x1 * TILE * k);
+        const y1 = Math.round(oy + room.y1 * TILE * k);
+        ctx.fillStyle = P.wallShade;
+        ctx.fillRect(x0, y0, Math.max(1, x1 - x0), 1);
+        ctx.fillRect(x0, y1 - 1, Math.max(1, x1 - x0), 1);
+        ctx.fillRect(x0, y0, 1, Math.max(1, y1 - y0));
+        ctx.fillRect(x1 - 1, y0, 1, Math.max(1, y1 - y0));
+      }
+      const label = (text, tx, ty) => {
+        const lx = Math.round(ox + tx * TILE * k);
+        const ly = Math.round(oy + ty * TILE * k);
+        const tw = textWidth(text, 1);
+        ctx.fillStyle = "rgba(47,38,32,0.6)";
+        ctx.fillRect(lx - 2, ly - 1, tw + 4, 9);
+        drawText(ctx, text, lx, ly, P.paper, 1);
+      };
+      label("HOUSE", HOUSE.x0, HOUSE.y0 - 1.7);
+      label("GARDEN", GARDEN.x0, GARDEN.y0 - 1.7);
+      if (availW > 150) label("POND", POND.tx - 3, POND.ty + POND.ry + 0.6);
+      for (let i = 0; i < world.spots.length; i++) {
+        const sp = world.spots[i];
+        const px0 = Math.round(ox + sp.x * k);
+        const py0 = Math.round(oy + sp.y * k);
+        const s2 = dot + 1;
+        if (found[sp.item]) {
+          ctx.fillStyle = P.panel;
+          ctx.fillRect(px0 - s2, py0 - s2, s2 * 2 + 1, s2 * 2 + 1);
+          ctx.fillStyle = P.sparkle;
+          ctx.fillRect(px0 - s2 + 1, py0 - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
+        } else {
+          ctx.fillStyle = P.panel;
+          ctx.fillRect(px0 - s2, py0 - s2, s2 * 2 + 1, s2 * 2 + 1);
+          ctx.fillStyle = P.paper;
+          ctx.fillRect(px0 - s2 + 1, py0 - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
+          ctx.fillStyle = P.inkSoft;
+          ctx.fillRect(px0, py0, 1, 1);
+        }
+      }
+      for (const a of actors) {
+        const ax = Math.round(ox + a.x * k);
+        const ay = Math.round(oy + a.y * k);
+        ctx.fillStyle = P.panel;
+        ctx.fillRect(ax - dot, ay - dot, dot * 2 + 1, dot * 2 + 1);
+        ctx.fillStyle = a.def.look.shirt;
+        ctx.fillRect(ax - dot + 1, ay - dot + 1, dot * 2 - 1, dot * 2 - 1);
+      }
+      const hx = Math.round(ox + oscar.x * k);
+      const hy = Math.round(oy + oscar.y * k);
+      const hd = dot + 2;
+      ctx.fillStyle = P.panel;
+      ctx.fillRect(hx - hd, hy - hd, hd * 2 + 1, hd * 2 + 1);
+      ctx.fillStyle = Math.sin(t * 6) > 0 ? P.oscarBack : P.oscarLight;
+      ctx.fillRect(hx - hd + 1, hy - hd + 1, hd * 2 - 1, hd * 2 - 1);
+      ctx.fillStyle = P.fur;
+      ctx.fillRect(hx - 2, hy - 2, 5, 5);
+      ctx.fillStyle = P.paper;
+      ctx.fillRect(hx - 1, hy - 1, 1, 1);
+      drawFitted(TEXT.map.title, w2 / 2, 4, P.paper, 1, "rgba(47,38,32,0.6)");
+      const hint = isTouch() ? TEXT.map.close : TEXT.map.key + " TO CLOSE";
+      drawFitted(hint, w2 / 2, h - 11, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+    }
     function drawTitle() {
       const w2 = viewW;
       const h = viewH;
@@ -2089,10 +2717,14 @@ var Oscar = (() => {
         ctx.fillStyle = i % 3 === 0 ? P.grassTuft : P.grass1;
         ctx.fillRect(i * 37 % w2, i * 53 % h, 2, 2);
       }
-      const pw = Math.min(w2 - 40, 116);
-      const ph = Math.round(Math.min(pw * 0.78, h * 0.46));
+      const goalText = TEXT.goal.line;
+      const goalTwo = textWidth(goalText, 1) > w2 - 16;
+      const goalTop = h - 6 - (goalTwo ? 17 : 7);
+      const startTop = goalTop - 11;
+      const pw = Math.min(w2 - 36, 116);
+      const ph = Math.round(Math.min(pw * 0.78, h * (h < 200 ? 0.42 : 0.3)));
       const pxx = Math.round((w2 - pw) / 2);
-      const pyy = Math.max(8, Math.round(h * 0.07));
+      const pyy = Math.max(4, Math.round(h * 0.05));
       ctx.fillStyle = P.panel;
       ctx.fillRect(pxx - 4, pyy - 4, pw + 8, ph + 8);
       ctx.save();
@@ -2102,20 +2734,26 @@ var Oscar = (() => {
       ctx.translate(pxx, pyy);
       drawPortrait(ctx, pw, ph);
       ctx.restore();
-      const titleY = pyy + ph + 14;
-      drawFitted(TEXT.title.line1, w2 / 2, titleY, P.paper, 3, "rgba(47,38,32,0.65)");
-      drawFitted(TEXT.title.line2, w2 / 2, titleY + 26, P.paper, 2, "rgba(47,38,32,0.65)");
+      const s1 = w2 < 220 ? 2 : 3;
+      let y = pyy + ph + 10;
+      drawFitted(TEXT.title.line1, w2 / 2, y, P.paper, s1, "rgba(47,38,32,0.65)");
+      y += 7 * s1 + 4;
+      drawFitted(TEXT.title.line2, w2 / 2, y, P.paper, 2, "rgba(47,38,32,0.65)");
+      y += 14 + 8;
+      const tagText = TEXT.title.tagline;
+      const tagTwo = textWidth(tagText, 1) > w2 - 16;
+      const tagBottom = y + (tagTwo ? 12 : 0) + 7;
+      if (tagBottom <= startTop - 2) {
+        drawFitted(tagText, w2 / 2, y, P.inkSoft, 1);
+      }
       const blink = Math.sin(t * 3) > -0.3;
       if (blink) {
-        drawFitted(isTouch() ? TEXT.title.startTouch : TEXT.title.startKey, w2 / 2, titleY + 50, P.ink, 1);
+        drawFitted(isTouch() ? TEXT.title.startTouch : TEXT.title.startKey, w2 / 2, startTop, P.ink, 1);
       }
-      const tag = TEXT.title.tagline;
-      const tagLines = textWidth(tag, 1) <= w2 - 16 ? 1 : 2;
-      if (titleY + 62 + (tagLines - 1) * 10 + 7 <= h - 2) {
-        drawFitted(tag, w2 / 2, titleY + 62, P.inkSoft, 1);
-      }
+      drawFitted(goalText, w2 / 2, goalTop, P.paper, 1, "rgba(47,38,32,0.6)");
     }
     let lastButton = null;
+    let mapButton = null;
     function drawEndCard() {
       const w2 = viewW;
       const h = viewH;
@@ -2136,10 +2774,13 @@ var Oscar = (() => {
       ctx.restore();
       drawFitted(TEXT.ending.headline, w2 / 2, pyy + ph + 16, P.paper, 2, "rgba(47,38,32,0.6)");
       drawFitted(TEXT.ending.line, w2 / 2, pyy + ph + 36, P.paper, 1);
+      if (floofed > 0) {
+        drawFitted(TEXT.ending.pillows + " " + floofed, w2 / 2, pyy + ph + 46, P.paperEdge, 1);
+      }
       const bw = Math.min(108, w2 - 40);
       const bh = 16;
       const bx = Math.round((w2 - bw) / 2);
-      const by = Math.min(pyy + ph + 50, h - bh - 6);
+      const by = Math.min(pyy + ph + (floofed > 0 ? 58 : 50), h - bh - 4);
       ctx.fillStyle = P.paper;
       ctx.fillRect(bx, by, bw, bh);
       ctx.fillStyle = P.paperEdge;
@@ -2163,6 +2804,14 @@ var Oscar = (() => {
         if (lastButton && p.x > lastButton.x && p.x < lastButton.x + lastButton.w && p.y > lastButton.y && p.y < lastButton.y + lastButton.h) {
           resetDay();
         }
+        return;
+      }
+      if (mapOpen) {
+        mapOpen = false;
+        return;
+      }
+      if (mapButton && p.x > mapButton.x - 2 && p.x < mapButton.x + mapButton.w + 2 && p.y > mapButton.y - 2 && p.y < mapButton.y + mapButton.h + 2) {
+        mapOpen = true;
         return;
       }
       if (!lastInputTouch) {
@@ -2196,6 +2845,15 @@ var Oscar = (() => {
         actionQueued = true;
         ev.preventDefault();
       }
+      if (k === "m") {
+        mapOpen = !mapOpen;
+        ev.preventDefault();
+        return;
+      }
+      if (k === "escape" && mapOpen) {
+        mapOpen = false;
+        return;
+      }
       if (k.startsWith("arrow")) ev.preventDefault();
     }
     function onKeyUp(ev) {
@@ -2205,8 +2863,8 @@ var Oscar = (() => {
       for (const k of ITEM_IDS) found[k] = false;
       for (const k of Object.keys(sniffed)) delete sniffed[Number(k)];
       golden = false;
-      oscar.x = 9.5 * TILE;
-      oscar.y = 15 * TILE;
+      oscar.x = 17.5 * TILE;
+      oscar.y = 26.5 * TILE;
       oscar.pose = "idle";
       oscar.poseT = 0;
       oscar.carry = false;
