@@ -31375,6 +31375,17 @@ void main() {
     canvas.addEventListener("pointerup", onPointerUp);
     canvas.addEventListener("pointercancel", onPointerUp);
     canvas.addEventListener("pointermove", onPointerMove);
+    const contact = new Group();
+    for (const [r, o] of [[0.72, 0.12], [0.52, 0.12], [0.34, 0.12]]) {
+      const disc = new Mesh(
+        new CircleGeometry(r, 24),
+        new MeshBasicMaterial({ color: 1708556, transparent: true, opacity: o, depthWrite: false })
+      );
+      disc.rotation.x = -Math.PI / 2;
+      contact.add(disc);
+    }
+    contact.position.y = 0.05;
+    scene.add(contact);
     const marker = new Mesh(
       new RingGeometry(0.34, 0.5, 24),
       new MeshBasicMaterial({ color: c(feather), transparent: true, opacity: 0.95, side: DoubleSide, depthWrite: false })
@@ -31461,9 +31472,30 @@ void main() {
           if (blockedAt(x, z)) return false;
           return hisSide ? houseSide(x, z, 0) : !houseSide(x, z, WALL_T + 0.65);
         };
-        while (t > 0.12 && !legal(t)) t -= 0.05;
+        const reach = Math.hypot(desired.x - camTarget.x, desired.z - camTarget.z);
+        const floor = reach > 1e-3 ? Math.min(1, 1.6 / reach) : 1;
+        while (t > floor && !legal(t)) t -= 0.05;
         desired.x = camTarget.x + (desired.x - camTarget.x) * t;
         desired.z = camTarget.z + (desired.z - camTarget.z) * t;
+      };
+      const NEAR = 1.6;
+      const pushOut = () => {
+        const dx = desired.x - camTarget.x;
+        const dz = desired.z - camTarget.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 1e-3 && d < NEAR) {
+          const ux = dx / d;
+          const uz = dz / d;
+          for (let k = NEAR; k > d; k -= 0.05) {
+            const x = camTarget.x + ux * k;
+            const z = camTarget.z + uz * k;
+            if (!blockedAt(x, z)) {
+              desired.x = x;
+              desired.z = z;
+              break;
+            }
+          }
+        }
       };
       raycaster.set(camTarget, desired.clone().sub(camTarget).normalize());
       raycaster.far = back * 1.6;
@@ -31472,6 +31504,7 @@ void main() {
         desired.z = Math.max(wz(room.y0) + 0.55, Math.min(wz(room.y1) - 0.55, desired.z));
         desired.y = Math.max(1, Math.min(WALL_H - 0.35, desired.y));
         clearOfWalls();
+        pushOut();
         if (first) camPos.copy(desired);
         camPos.lerp(desired, 1 - Math.exp(-9 * dt));
         camera.position.copy(camPos);
@@ -31491,6 +31524,7 @@ void main() {
         desired.copy(camTarget).addScaledVector(raycaster.ray.direction, d);
       }
       clearOfWalls();
+      pushOut();
       if (first) camPos.copy(desired);
       camPos.lerp(desired, 1 - Math.exp(-9 * dt));
       camera.position.copy(camPos);
@@ -31736,6 +31770,8 @@ void main() {
         body.position.y = 0.64 + Math.sin(performance.now() / 700) * 0.012;
         haunch.position.y = 0.6 + Math.sin(performance.now() / 700) * 0.012;
       }
+      contact.position.x = player.x;
+      contact.position.z = player.z;
       const wag = Math.sin(performance.now() / (fwd !== 0 || strafe !== 0 ? 90 : 190));
       tailRoot.rotation.z = wag * 0.45;
       tailRoot.rotation.x = -0.5 + Math.sin(performance.now() / 400) * 0.1;

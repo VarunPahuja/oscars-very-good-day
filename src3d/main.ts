@@ -1040,6 +1040,23 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     canvas.addEventListener('pointercancel', onPointerUp);
     canvas.addEventListener('pointermove', onPointerMove);
 
+    /**
+     * A soft dark patch on the ground under him. He is the same gold as the
+     * wooden furniture, so without something to stand on he disappears into a
+     * room made of wood. Flat, no palette change, works on floor, grass and path.
+     */
+    const contact = new THREE.Group();
+    for (const [r, o] of [[0.72, 0.12], [0.52, 0.12], [0.34, 0.12]] as [number, number][]) {
+        const disc = new THREE.Mesh(
+            new THREE.CircleGeometry(r, 24),
+            new THREE.MeshBasicMaterial({ color: 0x1a120c, transparent: true, opacity: o, depthWrite: false }),
+        );
+        disc.rotation.x = -Math.PI / 2;
+        contact.add(disc);
+    }
+    contact.position.y = 0.05;
+    scene.add(contact);
+
     /** A ring on the ground where a click asked him to go. */
     const marker = new THREE.Mesh(
         new THREE.RingGeometry(0.34, 0.5, 24),
@@ -1164,9 +1181,35 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
                 // Inside with him: stay in the house.
                 return hisSide ? houseSide(x, z, 0) : !houseSide(x, z, WALL_T + 0.65);
             };
-            while (t > 0.12 && !legal(t)) t -= 0.05;
+            // Never closer than this to him: a camera inside the dog is a wall of
+            // gold, and it is worse than being slightly in a wall.
+            const reach = Math.hypot(desired.x - camTarget.x, desired.z - camTarget.z);
+            const floor = reach > 0.001 ? Math.min(1, 1.6 / reach) : 1;
+            while (t > floor && !legal(t)) t -= 0.05;
             desired.x = camTarget.x + (desired.x - camTarget.x) * t;
             desired.z = camTarget.z + (desired.z - camTarget.z) * t;
+        };
+        // A room clamp can leave the camera right on top of him. If it is closer
+        // than the near limit, push it back out along the same line, as far as
+        // the space allows.
+        const NEAR = 1.6;
+        const pushOut = (): void => {
+            const dx = desired.x - camTarget.x;
+            const dz = desired.z - camTarget.z;
+            const d = Math.hypot(dx, dz);
+            if (d > 0.001 && d < NEAR) {
+                const ux = dx / d;
+                const uz = dz / d;
+                for (let k = NEAR; k > d; k -= 0.05) {
+                    const x = camTarget.x + ux * k;
+                    const z = camTarget.z + uz * k;
+                    if (!blockedAt(x, z)) {
+                        desired.x = x;
+                        desired.z = z;
+                        break;
+                    }
+                }
+            }
         };
         // Pull in if a wall is between him and where the camera wants to be.
         raycaster.set(camTarget, desired.clone().sub(camTarget).normalize());
@@ -1178,6 +1221,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             desired.z = Math.max(wz(room.y0) + 0.55, Math.min(wz(room.y1) - 0.55, desired.z));
             desired.y = Math.max(1.0, Math.min(WALL_H - 0.35, desired.y));
             clearOfWalls();
+            pushOut();
             if (first) camPos.copy(desired);
             camPos.lerp(desired, 1 - Math.exp(-9 * dt));
             camera.position.copy(camPos);
@@ -1197,6 +1241,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             desired.copy(camTarget).addScaledVector(raycaster.ray.direction, d);
         }
         clearOfWalls();
+        pushOut();
         if (first) camPos.copy(desired);
         camPos.lerp(desired, 1 - Math.exp(-9 * dt));
         camera.position.copy(camPos);
@@ -1479,6 +1524,9 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             body.position.y = 0.64 + Math.sin(performance.now() / 700) * 0.012;
             haunch.position.y = 0.6 + Math.sin(performance.now() / 700) * 0.012;
         }
+        // The contact shadow follows him whether he walked or not.
+        contact.position.x = player.x;
+        contact.position.z = player.z;
         // The tail never stops.
         const wag = Math.sin(performance.now() / (fwd !== 0 || strafe !== 0 ? 90 : 190));
         tailRoot.rotation.z = wag * 0.45;
