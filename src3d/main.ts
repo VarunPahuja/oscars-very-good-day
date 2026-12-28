@@ -564,70 +564,80 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
 
     const oscar = new THREE.Group();
 
-    // Oscar, built so he reads as a golden retriever from directly behind, which
-    // is the only angle the player ever has on him: a broad head with a cream
-    // muzzle, ears that hang, a plume of a tail that wags, and the cream chest and
-    // feathering that make him him.
+    // Oscar, in the same blocky language as the family but built as a dog: a
+    // long body that tapers at the shoulders, a proper head with a muzzle and
+    // ears that hang beside it, a chest of cream, and a plume of a tail carried
+    // up and back so it reads from the only angle the player usually has on him.
     const coatDark = '#c9852b';
     const feather = '#f2d29a';
 
-    const body = box(0.6, 0.42, 1.02, gold);
-    body.position.set(0, 0.64, 0);
-    const haunch = box(0.66, 0.4, 0.5, gold);
-    haunch.position.set(0, 0.6, 0.34);
-    const chest = box(0.46, 0.36, 0.3, cream);
-    chest.position.set(0, 0.62, -0.5);
-    const featherL = box(0.14, 0.3, 0.36, c(feather));
-    featherL.position.set(-0.32, 0.48, 0.34);
-    const featherR = featherL.clone();
-    featherR.position.x = 0.32;
-    const neck = box(0.34, 0.3, 0.3, gold);
-    neck.position.set(0, 0.86, -0.52);
-    const head = box(0.5, 0.44, 0.46, gold);
-    head.position.set(0, 1.02, -0.7);
-    const skull = box(0.42, 0.16, 0.4, gold);
-    skull.position.set(0, 1.22, -0.72);
-    const muzzle = box(0.28, 0.2, 0.3, cream);
-    muzzle.position.set(0, 0.96, -0.95);
-    const nose = box(0.14, 0.1, 0.08, ink);
-    nose.position.set(0, 1.0, -1.09);
-    const eyeL = box(0.06, 0.07, 0.05, ink);
-    eyeL.position.set(-0.14, 1.08, -0.93);
-    const eyeR = eyeL.clone();
-    eyeR.position.x = 0.14;
-    const earL = box(0.15, 0.34, 0.2, c(coatDark));
-    earL.position.set(-0.3, 0.94, -0.62);
-    earL.rotation.z = 0.12;
-    const earR = box(0.15, 0.34, 0.2, c(coatDark));
-    earR.position.set(0.3, 0.94, -0.62);
-    earR.rotation.z = -0.12;
-    // The tail: a plume carried up and back, so from behind it reads as a tail
-    // and not as the back of a box. Three segments, cream at the tip.
-    const tailRoot = new THREE.Group();
-    tailRoot.position.set(0, 0.82, 0.46);
-    const tailA = box(0.17, 0.17, 0.34, gold);
-    tailA.position.set(0, 0.06, 0.15);
-    const tailB = box(0.15, 0.15, 0.34, goldDark);
-    tailB.position.set(0, 0.2, 0.4);
-    tailB.rotation.x = -0.35;
-    const tailTip = box(0.14, 0.14, 0.24, c(feather));
-    tailTip.position.set(0, 0.36, 0.6);
-    tailTip.rotation.x = -0.55;
-    tailRoot.add(tailA, tailB, tailTip);
-    tailRoot.rotation.x = -0.5;
+    // The body: a long box with a wider chest and a lower haunch, so the
+    // silhouette is a dog's and not a crate's.
+    const body = box(0.54, 0.38, 0.92, gold);
+    body.position.set(0, 0.62, 0.02);
+    const chestBox = box(0.58, 0.44, 0.34, gold);
+    chestBox.position.set(0, 0.62, -0.34);
+    const haunch = box(0.6, 0.42, 0.34, gold);
+    haunch.position.set(0, 0.6, 0.38);
+    const bib = box(0.34, 0.3, 0.12, c(feather));
+    bib.position.set(0, 0.56, -0.51);
 
+    // The neck rises a little, then the head sits on it: a cube with a muzzle
+    // in front, eyes on the front face and ears hanging either side.
+    const neck = box(0.32, 0.26, 0.26, gold);
+    neck.position.set(0, 0.86, -0.44);
+    const head = box(0.42, 0.38, 0.4, gold);
+    head.position.set(0, 1.02, -0.56);
+    const muzzle = box(0.26, 0.2, 0.24, c(feather));
+    muzzle.position.set(0, 0.95, -0.78);
+    const nose = box(0.12, 0.09, 0.07, ink);
+    nose.position.set(0, 1.0, -0.9);
+    const eyeL = box(0.06, 0.07, 0.04, ink);
+    eyeL.position.set(-0.11, 1.08, -0.75);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.11;
+    // Ears: slabs hanging down the sides of the head, longer than they are wide.
+    const earL = box(0.1, 0.32, 0.2, c(coatDark));
+    earL.position.set(-0.25, 0.94, -0.54);
+    earL.rotation.z = 0.08;
+    const earR = box(0.1, 0.32, 0.2, c(coatDark));
+    earR.position.set(0.25, 0.94, -0.54);
+    earR.rotation.z = -0.08;
+
+    // The tail: three chunky segments carried up and back, cream at the tip.
+    const tailRoot = new THREE.Group();
+    tailRoot.position.set(0, 0.76, 0.54);
+    const tailA = box(0.16, 0.16, 0.3, gold);
+    tailA.position.set(0, 0.08, 0.13);
+    const tailB = box(0.14, 0.14, 0.28, c(coatDark));
+    tailB.position.set(0, 0.22, 0.34);
+    tailB.rotation.x = -0.4;
+    const tailTip = box(0.13, 0.13, 0.22, c(feather));
+    tailTip.position.set(0, 0.4, 0.5);
+    tailTip.rotation.x = -0.7;
+    tailRoot.add(tailA, tailB, tailTip);
+    tailRoot.rotation.x = -0.35;
+
+    // Legs: four, with cream paws, under the chest and the haunch.
     const legs: THREE.Mesh[] = [];
-    for (const [lx, lz] of [[-0.22, -0.34], [0.22, -0.34], [-0.22, 0.34], [0.22, 0.34]]) {
-        const leg = box(0.16, 0.46, 0.16, gold);
-        leg.position.set(lx, 0.23, lz);
-        const paw = box(0.17, 0.09, 0.22, c(feather));
-        paw.position.set(lx, 0.045, lz - 0.02);
+    for (const [lx, lz] of [[-0.19, -0.3], [0.19, -0.3], [-0.19, 0.36], [0.19, 0.36]]) {
+        const leg = box(0.15, 0.44, 0.15, gold);
+        leg.position.set(lx, 0.22, lz);
+        const paw = box(0.17, 0.08, 0.22, c(feather));
+        paw.position.set(lx, 0.04, lz - 0.02);
         legs.push(leg);
         oscar.add(leg, paw);
     }
-    const rump = box(0.34, 0.22, 0.1, c(feather));
-    rump.position.set(0, 0.62, 0.52);
-    oscar.add(body, haunch, chest, featherL, featherR, neck, head, skull, muzzle, nose, eyeL, eyeR, earL, earR, rump, tailRoot);
+    // Feathering: the cream trousers a golden retriever has on his back legs.
+    const featherL = box(0.12, 0.26, 0.3, c(feather));
+    featherL.position.set(-0.28, 0.44, 0.36);
+    const featherR = featherL.clone();
+    featherR.position.x = 0.28;
+
+    oscar.add(
+        body, chestBox, haunch, bib, neck, head, muzzle, nose, eyeL, eyeR,
+        earL, earR, featherL, featherR, tailRoot,
+    );
     // He starts on the path outside the front door, not in the doorway.
     oscar.position.set(wx(LANDMARKS.houseDoor.x), 0, wz(LANDMARKS.houseDoor.y + 4));
     scene.add(oscar);
@@ -639,6 +649,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         glasses?: boolean; apron?: string; bun?: boolean;
         build?: 'slim' | 'regular' | 'stocky' | 'round';
         hairStyle?: 'short' | 'long' | 'bald' | 'curly' | 'tied' | 'parted';
+        moustache?: boolean; frown?: boolean;
         old?: boolean; saree?: boolean;
     }): Look {
         const build: Look['build'] = l.build === 'slim' ? 'thin'
@@ -646,11 +657,13 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
                 : 'regular';
         const hairStyle: Look['hairStyle'] = l.hairStyle === 'bald' ? 'bald'
             : l.bun || l.hairStyle === 'tied' ? 'bun'
-                : l.hairStyle === 'curly' || l.hairStyle === 'long' ? 'crop'
-                    : 'cap';
+                : l.hairStyle === 'long' ? 'sides'
+                    : l.hairStyle === 'parted' ? 'parted'
+                        : 'cap';
         return {
             build, shirt: l.shirt, shirtDark: l.shirtDark, skin: l.skin, hair: l.hair,
             hairStyle, glasses: l.glasses, saree: l.saree, apron: l.apron,
+            moustache: l.moustache, frown: l.frown,
         };
     }
 
@@ -936,8 +949,8 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         const near = nearestPerson();
         const nearD = near ? Math.hypot(near.x - player.x, near.z - player.z) : 99;
         const twoShot = nearD < 2.8;
-        const back = indoors ? (twoShot ? 3.9 : 3.4) : 5.1;
-        const up = indoors ? 1.45 : 1.55;
+        const back = indoors ? (twoShot ? 3.5 : 3.4) : 5.1;
+        const up = indoors ? 0.95 : 1.55;
         camera.fov = indoors ? 68 : 55;
         camera.updateProjectionMatrix();
         // With someone right beside him, the camera swings round to the side so
@@ -950,10 +963,10 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             while (diff < -Math.PI) diff += Math.PI * 2;
             camYaw = yaw + Math.sign(diff || 1) * 0.55;
         }
-        camTarget.set(player.x, 0.75, player.z);
+        camTarget.set(player.x, indoors ? 0.95 : 0.75, player.z);
         desired.set(
             player.x + Math.sin(camYaw) * back,
-            0.75 + up,
+            (indoors ? 0.95 : 0.75) + up,
             player.z + Math.cos(camYaw) * back,
         );
         // And it keeps its distance from anyone standing about: a camera inside
@@ -1217,6 +1230,18 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             const tooClose = Math.hypot(camera.position.x - m.x, camera.position.z - m.z) < 1.15;
             m.group.visible = present(m) && !tooClose;
             tickBeat(m.beats, dt);
+            // Whoever is standing turns to face him when he comes up to them, so
+            // the player is looking at a face rather than at the back of a head.
+            // The ones sitting down keep their eyes on the telly.
+            if (m.def.pose !== 'sit') {
+                const tdx = player.x - m.x;
+                const tdz = player.z - m.z;
+                const want = Math.hypot(tdx, tdz) < 3.4 ? Math.atan2(tdx, tdz) : Math.PI;
+                let turn = want - m.group.rotation.y;
+                while (turn > Math.PI) turn -= Math.PI * 2;
+                while (turn < -Math.PI) turn += Math.PI * 2;
+                m.group.rotation.y += turn * Math.min(1, 6 * dt);
+            }
             // Arms and legs swing in opposite phase, with a bob: the thing that
             // makes a blocky person read as alive.
             const limbs = m.group.userData.limbs as Limbs | undefined;

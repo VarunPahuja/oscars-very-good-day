@@ -72,7 +72,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, w: number, h: number, u: 
     const ox = Math.round((w - mw) / 2);
     // A phone has more height than a 4:3 map can use, so the block sits at the
     // top as one piece rather than floating in the middle of a brown field.
-    const blockTop = narrow ? 6 * u : Math.round((h - blockH) / 2);
+    const blockTop = Math.round((h - blockH) / 2);
     const oy = blockTop + titleH + gap;
     const detailed = mw >= 120;
 
@@ -210,7 +210,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, w: number, h: number, u: 
     for (const m of data.people) {
         const ax = X(m.x);
         const ay = Y(m.y);
-        const mine = m.mine;
+        const mine = false; // the ring belongs to Oscar, not to a family member
         // People are small marks: the house is only a few dozen pixels across,
         // so six of them have to fit inside it without turning into a pile.
         const r = mine ? dot + 1 : Math.max(1, dot - 1);
@@ -227,20 +227,22 @@ export function drawMap(ctx: CanvasRenderingContext2D, w: number, h: number, u: 
             ctx.fillRect(ax + r, ay - r - 2, 2, r * 2 + 5);
         }
     }
-    // Oscar last, bigger, in his own colour, and pulsing so the eye finds him.
-    {
-        const hx = X(data.player.x);
-        const hy = Y(data.player.y);
-        const hd = dot + 3;
+    // Oscar last, bigger, in his own colour, ringed in cream and pulsing, so the
+    // eye finds him. The legend below draws exactly this: same colours, same ring.
+    const oscarMark = (x: number, y: number, d: number): void => {
         ctx.fillStyle = P.panel;
-        ctx.fillRect(hx - hd, hy - hd, hd * 2 + 1, hd * 2 + 1);
+        ctx.fillRect(x - d, y - d, d * 2 + 1, d * 2 + 1);
         ctx.fillStyle = Math.sin(performance.now() / 180) > 0 ? P.coatHi : P.fur;
-        ctx.fillRect(hx - hd + 1, hy - hd + 1, hd * 2 - 1, hd * 2 - 1);
+        ctx.fillRect(x - d + 1, y - d + 1, d * 2 - 1, d * 2 - 1);
         ctx.fillStyle = P.furDeep;
-        ctx.fillRect(hx - 2, hy - 2, 5, 5);
+        ctx.fillRect(x - 1, y - 1, 3, 3);
         ctx.fillStyle = P.paper;
-        ctx.fillRect(hx - 1, hy - 1, 2, 2);
-    }
+        ctx.fillRect(x - d - 1, y - d - 1, d * 2 + 3, 1);
+        ctx.fillRect(x - d - 1, y + d + 1, d * 2 + 3, 1);
+        ctx.fillRect(x - d - 1, y - d - 1, 1, d * 2 + 3);
+        ctx.fillRect(x + d + 1, y - d - 1, 1, d * 2 + 3);
+    };
+    oscarMark(X(data.player.x), Y(data.player.y), dot + 3);
 
     // The legend and the way out, right under the map.
     const legend = data.here;
@@ -249,18 +251,18 @@ export function drawMap(ctx: CanvasRenderingContext2D, w: number, h: number, u: 
     const legendW = ring + 4 + textWidth(legend, 1);
     const hintW = textWidth(hint, 1);
     const rowY = oy + mh + 5;
-    const mineColour = (data.people.find((m) => m.mine) || { shirt: P.paper }).shirt;
     const drawLegend = (lx: number, ly: number): void => {
-        // Exactly his marker: his own colour, with the cream ring round it.
+        // Exactly his marker on the map: his own colour, ringed in cream. Same
+        // drawing code, so the key cannot drift from the thing it names.
         ctx.fillStyle = P.panel;
-        ctx.fillRect(lx, ly + 1, ring, ring);
-        ctx.fillStyle = mineColour;
-        ctx.fillRect(lx + 1, ly + 2, ring - 2, ring - 2);
+        ctx.fillRect(lx + 1, ly + 1, ring - 2, ring - 2);
+        ctx.fillStyle = P.fur;
+        ctx.fillRect(lx + 2, ly + 2, ring - 4, ring - 4);
         ctx.fillStyle = P.paper;
-        ctx.fillRect(lx - 1, ly, ring + 2, 1);
-        ctx.fillRect(lx - 1, ly + ring + 1, ring + 2, 1);
-        ctx.fillRect(lx - 1, ly, 1, ring + 2);
-        ctx.fillRect(lx + ring, ly, 1, ring + 2);
+        ctx.fillRect(lx, ly, ring, 1);
+        ctx.fillRect(lx, ly + ring - 1, ring, 1);
+        ctx.fillRect(lx, ly, 1, ring);
+        ctx.fillRect(lx + ring - 1, ly, 1, ring);
         drawText(ctx, legend, lx + ring + 5, ly, P.paperEdge, 1, 'rgba(47,38,32,0.6)');
     };
     if (narrow) {

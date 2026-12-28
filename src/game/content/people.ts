@@ -74,6 +74,8 @@ export interface Character {
     pose?: 'sit';
     /** Placeholders must not ship. */
     placeholder?: boolean;
+    /** Brows down at the middle: the ones who are not pleased to see him. */
+    frown?: boolean;
 }
 
 export const CAST: Character[] = [
@@ -270,7 +272,7 @@ export const CAST: Character[] = [
         at: { x: 10.4, y: 18.4 },
         look: {
             shirt: '#b9b3a4', shirtDark: '#a09a8c', skin: '#bd8663', hair: '#d8d4cc',
-            build: 'slim', hairStyle: 'bald', old: true, glasses: true,
+            build: 'slim', hairStyle: 'bald', old: true, glasses: true, frown: true,
         },
         who: 'oscar',
         beats: [

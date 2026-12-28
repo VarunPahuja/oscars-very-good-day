@@ -1949,8 +1949,7 @@ var Oscar = (() => {
     const narrow = w < 170;
     const dot = Math.max(2, Math.round(w / 90));
     const pad = narrow ? 2 : 6;
-    const slot = (narrow ? 9 : 10) * u;
-    const stripH = 14;
+    const stripH = 0;
     const titleH = 9;
     const legendH = 11;
     const gap = narrow ? 6 : 8;
@@ -1960,31 +1959,12 @@ var Oscar = (() => {
     const k = Math.min(availW / MAP_W, availH / MAP_H);
     const mw = Math.max(8, Math.round(MAP_W * k));
     const mh = Math.max(6, Math.round(MAP_H * k));
-    const blockH = titleH + gap + stripH + gap + mh + gap + underRows * 10;
+    const blockH = titleH + gap + mh + gap + underRows * 10;
     const ox = Math.round((w - mw) / 2);
-    let oy = Math.round((h - blockH) / 2) + titleH + gap + stripH + gap;
+    const blockTop = Math.round((h - blockH) / 2);
+    const oy = blockTop + titleH + gap;
     const detailed = mw >= 120;
-    drawTightTitle(ctx, w, data.title, Math.round((h - blockH) / 2), P.paper, "rgba(47,38,32,0.6)");
-    {
-      const stripW = data.items.length * slot + 4;
-      const sx = Math.round((w - stripW) / 2);
-      const sy = Math.round((h - blockH) / 2) + titleH + gap;
-      ctx.fillStyle = "rgba(251,241,220,0.12)";
-      ctx.fillRect(sx, sy, stripW, stripH);
-      data.items.forEach((id, i) => {
-        const bx = sx + 2 + i * slot;
-        const by = sy + 3;
-        if (data.found[id]) {
-          ctx.fillStyle = P.paper;
-          ctx.fillRect(bx, by, slot - 3, 8);
-        } else {
-          ctx.fillStyle = "rgba(251,241,220,0.32)";
-          ctx.fillRect(bx, by, slot - 3, 8);
-          ctx.fillStyle = P.paper;
-          ctx.fillRect(bx + 1, by + 3, slot - 5, 2);
-        }
-      });
-    }
+    drawTightTitle(ctx, w, data.title, blockTop, P.paper, "rgba(47,38,32,0.6)");
     ctx.fillStyle = P.paperEdge;
     ctx.fillRect(ox - 2, oy - 2, mw + 4, mh + 4);
     ctx.fillStyle = P.grass1;
@@ -2100,7 +2080,7 @@ var Oscar = (() => {
     for (const m of data.people) {
       const ax = X(m.x);
       const ay = Y(m.y);
-      const mine = m.mine;
+      const mine = false;
       const r = mine ? dot + 1 : Math.max(1, dot - 1);
       ctx.fillStyle = P.panel;
       ctx.fillRect(ax - r, ay - r, r * 2 + 1, r * 2 + 1);
@@ -2114,19 +2094,20 @@ var Oscar = (() => {
         ctx.fillRect(ax + r, ay - r - 2, 2, r * 2 + 5);
       }
     }
-    {
-      const hx = X(data.player.x);
-      const hy = Y(data.player.y);
-      const hd = dot + 3;
+    const oscarMark = (x, y, d) => {
       ctx.fillStyle = P.panel;
-      ctx.fillRect(hx - hd, hy - hd, hd * 2 + 1, hd * 2 + 1);
+      ctx.fillRect(x - d, y - d, d * 2 + 1, d * 2 + 1);
       ctx.fillStyle = Math.sin(performance.now() / 180) > 0 ? P.coatHi : P.fur;
-      ctx.fillRect(hx - hd + 1, hy - hd + 1, hd * 2 - 1, hd * 2 - 1);
+      ctx.fillRect(x - d + 1, y - d + 1, d * 2 - 1, d * 2 - 1);
       ctx.fillStyle = P.furDeep;
-      ctx.fillRect(hx - 2, hy - 2, 5, 5);
+      ctx.fillRect(x - 1, y - 1, 3, 3);
       ctx.fillStyle = P.paper;
-      ctx.fillRect(hx - 1, hy - 1, 2, 2);
-    }
+      ctx.fillRect(x - d - 1, y - d - 1, d * 2 + 3, 1);
+      ctx.fillRect(x - d - 1, y + d + 1, d * 2 + 3, 1);
+      ctx.fillRect(x - d - 1, y - d - 1, 1, d * 2 + 3);
+      ctx.fillRect(x + d + 1, y - d - 1, 1, d * 2 + 3);
+    };
+    oscarMark(X(data.player.x), Y(data.player.y), dot + 3);
     const legend = data.here;
     const hint = data.touch ? data.close : data.key + " TO CLOSE";
     const ring = 7;
@@ -2135,12 +2116,15 @@ var Oscar = (() => {
     const rowY = oy + mh + 5;
     const drawLegend = (lx, ly) => {
       ctx.fillStyle = P.panel;
-      ctx.fillRect(lx, ly + 1, ring, ring);
+      ctx.fillRect(lx + 1, ly + 1, ring - 2, ring - 2);
+      ctx.fillStyle = P.fur;
+      ctx.fillRect(lx + 2, ly + 2, ring - 4, ring - 4);
       ctx.fillStyle = P.paper;
-      ctx.fillRect(lx + 1, ly + 2, ring - 2, ring - 2);
-      ctx.fillStyle = P.panel;
-      ctx.fillRect(lx + 2, ly + 3, ring - 4, ring - 4);
-      drawText(ctx, legend, lx + ring + 4, ly, P.paperEdge, 1, "rgba(47,38,32,0.6)");
+      ctx.fillRect(lx, ly, ring, 1);
+      ctx.fillRect(lx, ly + ring - 1, ring, 1);
+      ctx.fillRect(lx, ly, 1, ring);
+      ctx.fillRect(lx + ring - 1, ly, 1, ring);
+      drawText(ctx, legend, lx + ring + 5, ly, P.paperEdge, 1, "rgba(47,38,32,0.6)");
     };
     if (narrow) {
       drawLegend(Math.round((w - legendW) / 2), rowY);

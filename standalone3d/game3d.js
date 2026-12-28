@@ -29342,7 +29342,7 @@ void main() {
     const mh = Math.max(6, Math.round(MAP_H * k));
     const blockH = titleH + gap + mh + gap + underRows * 10;
     const ox = Math.round((w - mw) / 2);
-    const blockTop = narrow ? 6 * u : Math.round((h - blockH) / 2);
+    const blockTop = Math.round((h - blockH) / 2);
     const oy = blockTop + titleH + gap;
     const detailed = mw >= 120;
     drawTightTitle(ctx, w, data.title, blockTop, P.paper, "rgba(47,38,32,0.6)");
@@ -29461,7 +29461,7 @@ void main() {
     for (const m of data.people) {
       const ax = X(m.x);
       const ay = Y(m.y);
-      const mine = m.mine;
+      const mine = false;
       const r = mine ? dot + 1 : Math.max(1, dot - 1);
       ctx.fillStyle = P.panel;
       ctx.fillRect(ax - r, ay - r, r * 2 + 1, r * 2 + 1);
@@ -29475,36 +29475,36 @@ void main() {
         ctx.fillRect(ax + r, ay - r - 2, 2, r * 2 + 5);
       }
     }
-    {
-      const hx = X(data.player.x);
-      const hy = Y(data.player.y);
-      const hd = dot + 3;
+    const oscarMark = (x, y, d) => {
       ctx.fillStyle = P.panel;
-      ctx.fillRect(hx - hd, hy - hd, hd * 2 + 1, hd * 2 + 1);
+      ctx.fillRect(x - d, y - d, d * 2 + 1, d * 2 + 1);
       ctx.fillStyle = Math.sin(performance.now() / 180) > 0 ? P.coatHi : P.fur;
-      ctx.fillRect(hx - hd + 1, hy - hd + 1, hd * 2 - 1, hd * 2 - 1);
+      ctx.fillRect(x - d + 1, y - d + 1, d * 2 - 1, d * 2 - 1);
       ctx.fillStyle = P.furDeep;
-      ctx.fillRect(hx - 2, hy - 2, 5, 5);
+      ctx.fillRect(x - 1, y - 1, 3, 3);
       ctx.fillStyle = P.paper;
-      ctx.fillRect(hx - 1, hy - 1, 2, 2);
-    }
+      ctx.fillRect(x - d - 1, y - d - 1, d * 2 + 3, 1);
+      ctx.fillRect(x - d - 1, y + d + 1, d * 2 + 3, 1);
+      ctx.fillRect(x - d - 1, y - d - 1, 1, d * 2 + 3);
+      ctx.fillRect(x + d + 1, y - d - 1, 1, d * 2 + 3);
+    };
+    oscarMark(X(data.player.x), Y(data.player.y), dot + 3);
     const legend = data.here;
     const hint = data.touch ? data.close : data.key + " TO CLOSE";
     const ring = 7;
     const legendW = ring + 4 + textWidth(legend, 1);
     const hintW = textWidth(hint, 1);
     const rowY = oy + mh + 5;
-    const mineColour = (data.people.find((m) => m.mine) || { shirt: P.paper }).shirt;
     const drawLegend = (lx, ly) => {
       ctx.fillStyle = P.panel;
-      ctx.fillRect(lx, ly + 1, ring, ring);
-      ctx.fillStyle = mineColour;
-      ctx.fillRect(lx + 1, ly + 2, ring - 2, ring - 2);
+      ctx.fillRect(lx + 1, ly + 1, ring - 2, ring - 2);
+      ctx.fillStyle = P.fur;
+      ctx.fillRect(lx + 2, ly + 2, ring - 4, ring - 4);
       ctx.fillStyle = P.paper;
-      ctx.fillRect(lx - 1, ly, ring + 2, 1);
-      ctx.fillRect(lx - 1, ly + ring + 1, ring + 2, 1);
-      ctx.fillRect(lx - 1, ly, 1, ring + 2);
-      ctx.fillRect(lx + ring, ly, 1, ring + 2);
+      ctx.fillRect(lx, ly, ring, 1);
+      ctx.fillRect(lx, ly + ring - 1, ring, 1);
+      ctx.fillRect(lx, ly, 1, ring);
+      ctx.fillRect(lx + ring - 1, ly, 1, ring);
       drawText(ctx, legend, lx + ring + 5, ly, P.paperEdge, 1, "rgba(47,38,32,0.6)");
     };
     if (narrow) {
@@ -29783,80 +29783,122 @@ void main() {
   }
 
   // src3d/people.ts
-  var BUILD_H = { thin: 1.85, regular: 1.8, stocky: 1.72, small: 1.42 };
-  var BUILD_W = { thin: 0.44, regular: 0.52, stocky: 0.62, small: 0.4 };
+  var U = 32;
+  var HEAD = 8;
+  var BODY = 12;
+  var LIMB = 12;
+  var HEAD_W = 8;
+  var BODY_W = 8;
+  var LIMB_W = 4;
+  var BUILD_H = { thin: 1.86, regular: 1.8, stocky: 1.68, small: 1.44 };
+  var BUILD_SCALE = { thin: 0.94, regular: 1, stocky: 1.08, small: 0.98 };
   function bx(w, h, d, color, x, y, z) {
     const m = new Mesh(
       new BoxGeometry(w, h, d),
-      new MeshLambertMaterial({ color: new Color(color) })
+      new MeshLambertMaterial({ color: new Color(color), flatShading: true })
     );
     m.position.set(x, y, z);
     m.castShadow = true;
     return m;
   }
+  function limb(unit, w, len, d, color, x, y) {
+    const g = new Group();
+    g.position.set(x, y, 0);
+    const box = bx(w, len, d, color, 0, -len / 2, 0);
+    g.add(box);
+    return g;
+  }
   function buildHuman(look, pose) {
     const g = new Group();
     const h = BUILD_H[look.build];
-    const w = BUILD_W[look.build];
+    const k = h / U * BUILD_SCALE[look.build];
     const seated = pose === "sit";
     const seatH = 0.46;
-    const legH = seated ? 0 : h * 0.46;
-    const torsoH = h * (seated ? 0.4 : 0.34);
-    const headH = h * 0.2;
-    const torsoY = (seated ? seatH : 0) + torsoH / 2;
+    const headH = HEAD * k;
+    const bodyH = BODY * k;
+    const legH = LIMB * k;
+    const headW = HEAD_W * k;
+    const bodyW = BODY_W * k;
+    const limbW = LIMB_W * k;
+    const bodyD = bodyW * 0.5;
+    const hips = seated ? seatH : legH;
+    const bodyY = hips + bodyH;
+    const shoulderY = bodyY - 0.5 * k;
+    const legL = limb(k, limbW, seated ? legH * 0.55 : legH, limbW, look.shirtDark, -limbW / 2 - 0.5 * k, seated ? seatH : legH);
+    const legR = limb(k, limbW, seated ? legH * 0.55 : legH, limbW, look.shirtDark, limbW / 2 + 0.5 * k, seated ? seatH : legH);
     if (seated) {
-      const thigh = bx(w * 0.4, 0.18, 0.62, look.shirtDark, -w * 0.22, seatH + 0.06, 0.3);
-      const thigh2 = bx(w * 0.4, 0.18, 0.62, look.shirtDark, w * 0.22, seatH + 0.06, 0.3);
-      const shin = bx(w * 0.32, seatH - 0.02, 0.18, look.shirtDark, -w * 0.22, (seatH - 0.02) / 2, 0.58);
-      const shin2 = bx(w * 0.32, seatH - 0.02, 0.18, look.shirtDark, w * 0.22, (seatH - 0.02) / 2, 0.58);
-      const foot = bx(w * 0.34, 0.12, 0.26, "#2f2620", -w * 0.22, 0.06, 0.7);
-      const foot2 = bx(w * 0.34, 0.12, 0.26, "#2f2620", w * 0.22, 0.06, 0.7);
-      g.add(thigh, thigh2, shin, shin2, foot, foot2);
-    } else {
-      const leg = bx(w * 0.34, legH, w * 0.34, look.shirtDark, -w * 0.22, legH / 2, 0);
-      const leg2 = bx(w * 0.34, legH, w * 0.34, look.shirtDark, w * 0.22, legH / 2, 0);
-      const foot = bx(w * 0.36, 0.14, w * 0.52, "#2f2620", -w * 0.22, 0.07, 0.06);
-      const foot2 = bx(w * 0.36, 0.14, w * 0.52, "#2f2620", w * 0.22, 0.07, 0.06);
-      g.add(leg, leg2, foot, foot2);
+      legL.rotation.x = -Math.PI / 2;
+      legR.rotation.x = -Math.PI / 2;
+      for (const side of [-1, 1]) {
+        const shin = bx(limbW, seatH - 0.04, limbW, look.shirtDark, side * (limbW / 2 + 0.5 * k), (seatH - 0.04) / 2, legH * 0.55);
+        g.add(shin);
+        g.add(bx(limbW, 0.06, limbW * 1.5, "#2f2620", side * (limbW / 2 + 0.5 * k), 0.03, legH * 0.62));
+      }
     }
-    const torso = bx(w, torsoH, w * 0.62, look.shirt, 0, torsoY, 0);
-    g.add(torso);
+    g.add(legL, legR);
+    const body = new Group();
+    body.position.set(0, hips, 0);
+    body.add(bx(bodyW, bodyH * 0.62, bodyD, look.shirt, 0, bodyH * 0.69, 0));
+    body.add(bx(bodyW * 0.92, bodyH * 0.38, bodyD * 0.95, look.shirt, 0, bodyH * 0.19, 0));
     if (look.saree) {
-      g.add(bx(w * 0.34, torsoH * 1.5, w * 0.5, look.shirtDark, -w * 0.3, torsoY - torsoH * 0.2, 0.02));
+      body.add(bx(bodyW * 0.34, bodyH * 0.9, bodyD * 1.02, look.shirtDark, -bodyW * 0.3, bodyH * 0.5, 5e-3));
     }
     if (look.apron) {
-      g.add(bx(w * 0.72, torsoH * 0.8, w * 0.66, look.apron, 0, torsoY - torsoH * 0.1, 0.01));
+      body.add(bx(bodyW * 0.7, bodyH * 0.55, bodyD * 1.04, look.apron, 0, bodyH * 0.35, 5e-3));
     }
-    const headY = torsoY + torsoH / 2 + headH / 2;
-    const head = bx(w * 0.74, headH, w * 0.68, look.skin, 0, headY, 0);
-    g.add(head);
+    g.add(body);
+    const armL = limb(k, limbW, LIMB * k, limbW, look.shirt, -(bodyW / 2 + limbW / 2), shoulderY);
+    const armR = limb(k, limbW, LIMB * k, limbW, look.shirt, bodyW / 2 + limbW / 2, shoulderY);
+    armL.add(bx(limbW, k * 1.4, limbW, look.skin, 0, -LIMB * k + k * 0.7, 0));
+    armR.add(bx(limbW, k * 1.4, limbW, look.skin, 0, -LIMB * k + k * 0.7, 0));
+    g.add(armL, armR);
+    const head = new Group();
+    head.position.set(0, bodyY, 0);
+    head.add(bx(headW, headH, headW, look.skin, 0, headH / 2, 0));
     if (look.hairStyle === "cap") {
-      g.add(bx(w * 0.78, headH * 0.34, w * 0.7, look.hair, 0, headY + headH * 0.4, -0.02));
+      head.add(bx(headW * 1.02, headH * 0.28, headW * 1.02, look.hair, 0, headH * 0.88, 0));
     } else if (look.hairStyle === "bun") {
-      g.add(bx(w * 0.78, headH * 0.42, w * 0.7, look.hair, 0, headY + headH * 0.36, -0.02));
-      g.add(bx(w * 0.3, headH * 0.3, w * 0.3, look.hair, 0, headY + headH * 0.1, -w * 0.42));
+      head.add(bx(headW * 1.02, headH * 0.34, headW * 1.02, look.hair, 0, headH * 0.84, 0));
+      head.add(bx(headW * 0.36, headH * 0.3, headW * 0.36, look.hair, 0, headH * 0.5, -headW * 0.52));
+    } else if (look.hairStyle === "parted") {
+      head.add(bx(headW * 1.02, headH * 0.3, headW * 1.02, look.hair, 0, headH * 0.87, 0));
+      head.add(bx(headW * 0.42, headH * 0.22, headW * 0.16, look.hair, headW * 0.24, headH * 0.72, headW * 0.44));
+    } else if (look.hairStyle === "sides") {
+      head.add(bx(headW * 1.02, headH * 0.26, headW * 1.02, look.hair, 0, headH * 0.9, 0));
+      head.add(bx(headW * 1.02, headH * 0.62, headW * 0.2, look.hair, 0, headH * 0.58, -headW * 0.42));
+      for (const side of [-1, 1]) {
+        head.add(bx(headW * 0.2, headH * 0.72, headW * 0.98, look.hair, side * headW * 0.46, headH * 0.54, 0));
+      }
     } else if (look.hairStyle === "crop") {
-      g.add(bx(w * 0.76, headH * 0.3, w * 0.68, look.hair, 0, headY + headH * 0.42, 0));
+      head.add(bx(headW * 1, headH * 0.24, headW * 1, look.hair, 0, headH * 0.9, 0));
+      head.add(bx(headW * 1, headH * 0.5, headW * 0.22, look.hair, 0, headH * 0.6, -headW * 0.42));
     }
-    const faceZ = w * 0.37;
-    g.add(bx(w * 0.12, 0.09, 0.04, "#2f2620", -w * 0.2, headY + headH * 0.12, faceZ));
-    g.add(bx(w * 0.12, 0.09, 0.04, "#2f2620", w * 0.2, headY + headH * 0.12, faceZ));
-    g.add(bx(w * 0.1, 0.12, 0.06, look.skin, 0, headY - headH * 0.05, faceZ + 0.02));
+    const faceZ = headW * 0.5;
+    const eyeY = headH * 0.58;
+    const eyeX = headW * 0.2;
+    head.add(bx(headW * 0.15, headH * 0.11, 0.02, "#2f2620", -eyeX, eyeY, faceZ));
+    head.add(bx(headW * 0.15, headH * 0.11, 0.02, "#2f2620", eyeX, eyeY, faceZ));
+    for (const side of [-1, 1]) {
+      const brow = bx(headW * 0.17, headH * 0.055, 0.02, "#2f2620", side * eyeX, headH * 0.68, faceZ + 5e-3);
+      brow.rotation.z = look.frown ? side * 0.26 : 0;
+      head.add(brow);
+    }
+    head.add(bx(headW * 0.13, headH * 0.1, 0.03, look.skin, 0, headH * 0.44, faceZ + 0.012));
+    if (look.moustache) {
+      head.add(bx(headW * 0.36, headH * 0.06, 0.03, "#3a2b22", 0, headH * 0.34, faceZ + 0.02));
+    }
+    head.add(bx(headW * 0.16, headH * 0.04, 0.02, "#8a5c48", 0, headH * 0.22, faceZ + 5e-3));
     if (look.glasses) {
-      g.add(bx(w * 0.62, 0.07, 0.05, "#2f2620", 0, headY + headH * 0.12, faceZ + 0.01));
+      for (const side of [-1, 1]) {
+        const x = side * eyeX;
+        head.add(bx(headW * 0.3, headH * 0.03, 0.03, "#2f2620", x, eyeY + headH * 0.1, faceZ + 0.02));
+        head.add(bx(headW * 0.3, headH * 0.03, 0.03, "#2f2620", x, eyeY - headH * 0.1, faceZ + 0.02));
+        head.add(bx(headW * 0.03, headH * 0.23, 0.03, "#2f2620", side * (eyeX + headW * 0.135), eyeY, faceZ + 0.02));
+      }
+      head.add(bx(headW * 0.12, headH * 0.03, 0.03, "#2f2620", 0, eyeY, faceZ + 0.02));
     }
-    const armY = torsoY + torsoH * 0.1;
-    const armLen = torsoH * 0.95;
-    if (seated) {
-      const armL = bx(w * 0.26, armLen * 0.8, w * 0.26, look.shirt, -w * 0.58, armY, 0.1);
-      armL.rotation.x = -0.9;
-      const armR = bx(w * 0.26, armLen * 0.8, w * 0.26, look.shirt, w * 0.58, armY, 0.1);
-      armR.rotation.x = -0.9;
-      g.add(armL, armR);
-    } else {
-      g.add(bx(w * 0.26, armLen, w * 0.26, look.shirt, -w * 0.6, armY - armLen * 0.1, 0));
-      g.add(bx(w * 0.26, armLen, w * 0.26, look.shirt, w * 0.6, armY - armLen * 0.1, 0));
-    }
+    g.add(head);
+    g.userData.limbs = { armL, armR, legL, legR, body };
     return g;
   }
   function buildChair() {
@@ -30200,7 +30242,8 @@ void main() {
         build: "slim",
         hairStyle: "bald",
         old: true,
-        glasses: true
+        glasses: true,
+        frown: true
       },
       who: "oscar",
       beats: [
@@ -30806,65 +30849,79 @@ void main() {
     const oscar = new Group();
     const coatDark = "#c9852b";
     const feather = "#f2d29a";
-    const body = box(0.6, 0.42, 1.02, gold);
-    body.position.set(0, 0.64, 0);
-    const haunch = box(0.66, 0.4, 0.5, gold);
-    haunch.position.set(0, 0.6, 0.34);
-    const chest = box(0.46, 0.36, 0.3, cream);
-    chest.position.set(0, 0.62, -0.5);
-    const featherL = box(0.14, 0.3, 0.36, c(feather));
-    featherL.position.set(-0.32, 0.48, 0.34);
-    const featherR = featherL.clone();
-    featherR.position.x = 0.32;
-    const neck = box(0.34, 0.3, 0.3, gold);
-    neck.position.set(0, 0.86, -0.52);
-    const head = box(0.5, 0.44, 0.46, gold);
-    head.position.set(0, 1.02, -0.7);
-    const skull = box(0.42, 0.16, 0.4, gold);
-    skull.position.set(0, 1.22, -0.72);
-    const muzzle = box(0.28, 0.2, 0.3, cream);
-    muzzle.position.set(0, 0.96, -0.95);
-    const nose = box(0.14, 0.1, 0.08, ink);
-    nose.position.set(0, 1, -1.09);
-    const eyeL = box(0.06, 0.07, 0.05, ink);
-    eyeL.position.set(-0.14, 1.08, -0.93);
+    const body = box(0.54, 0.38, 0.92, gold);
+    body.position.set(0, 0.62, 0.02);
+    const chestBox = box(0.58, 0.44, 0.34, gold);
+    chestBox.position.set(0, 0.62, -0.34);
+    const haunch = box(0.6, 0.42, 0.34, gold);
+    haunch.position.set(0, 0.6, 0.38);
+    const bib = box(0.34, 0.3, 0.12, c(feather));
+    bib.position.set(0, 0.56, -0.51);
+    const neck = box(0.32, 0.26, 0.26, gold);
+    neck.position.set(0, 0.86, -0.44);
+    const head = box(0.42, 0.38, 0.4, gold);
+    head.position.set(0, 1.02, -0.56);
+    const muzzle = box(0.26, 0.2, 0.24, c(feather));
+    muzzle.position.set(0, 0.95, -0.78);
+    const nose = box(0.12, 0.09, 0.07, ink);
+    nose.position.set(0, 1, -0.9);
+    const eyeL = box(0.06, 0.07, 0.04, ink);
+    eyeL.position.set(-0.11, 1.08, -0.75);
     const eyeR = eyeL.clone();
-    eyeR.position.x = 0.14;
-    const earL = box(0.15, 0.34, 0.2, c(coatDark));
-    earL.position.set(-0.3, 0.94, -0.62);
-    earL.rotation.z = 0.12;
-    const earR = box(0.15, 0.34, 0.2, c(coatDark));
-    earR.position.set(0.3, 0.94, -0.62);
-    earR.rotation.z = -0.12;
+    eyeR.position.x = 0.11;
+    const earL = box(0.1, 0.32, 0.2, c(coatDark));
+    earL.position.set(-0.25, 0.94, -0.54);
+    earL.rotation.z = 0.08;
+    const earR = box(0.1, 0.32, 0.2, c(coatDark));
+    earR.position.set(0.25, 0.94, -0.54);
+    earR.rotation.z = -0.08;
     const tailRoot = new Group();
-    tailRoot.position.set(0, 0.82, 0.46);
-    const tailA = box(0.17, 0.17, 0.34, gold);
-    tailA.position.set(0, 0.06, 0.15);
-    const tailB = box(0.15, 0.15, 0.34, goldDark);
-    tailB.position.set(0, 0.2, 0.4);
-    tailB.rotation.x = -0.35;
-    const tailTip = box(0.14, 0.14, 0.24, c(feather));
-    tailTip.position.set(0, 0.36, 0.6);
-    tailTip.rotation.x = -0.55;
+    tailRoot.position.set(0, 0.76, 0.54);
+    const tailA = box(0.16, 0.16, 0.3, gold);
+    tailA.position.set(0, 0.08, 0.13);
+    const tailB = box(0.14, 0.14, 0.28, c(coatDark));
+    tailB.position.set(0, 0.22, 0.34);
+    tailB.rotation.x = -0.4;
+    const tailTip = box(0.13, 0.13, 0.22, c(feather));
+    tailTip.position.set(0, 0.4, 0.5);
+    tailTip.rotation.x = -0.7;
     tailRoot.add(tailA, tailB, tailTip);
-    tailRoot.rotation.x = -0.5;
+    tailRoot.rotation.x = -0.35;
     const legs = [];
-    for (const [lx, lz] of [[-0.22, -0.34], [0.22, -0.34], [-0.22, 0.34], [0.22, 0.34]]) {
-      const leg = box(0.16, 0.46, 0.16, gold);
-      leg.position.set(lx, 0.23, lz);
-      const paw = box(0.17, 0.09, 0.22, c(feather));
-      paw.position.set(lx, 0.045, lz - 0.02);
+    for (const [lx, lz] of [[-0.19, -0.3], [0.19, -0.3], [-0.19, 0.36], [0.19, 0.36]]) {
+      const leg = box(0.15, 0.44, 0.15, gold);
+      leg.position.set(lx, 0.22, lz);
+      const paw = box(0.17, 0.08, 0.22, c(feather));
+      paw.position.set(lx, 0.04, lz - 0.02);
       legs.push(leg);
       oscar.add(leg, paw);
     }
-    const rump = box(0.34, 0.22, 0.1, c(feather));
-    rump.position.set(0, 0.62, 0.52);
-    oscar.add(body, haunch, chest, featherL, featherR, neck, head, skull, muzzle, nose, eyeL, eyeR, earL, earR, rump, tailRoot);
+    const featherL = box(0.12, 0.26, 0.3, c(feather));
+    featherL.position.set(-0.28, 0.44, 0.36);
+    const featherR = featherL.clone();
+    featherR.position.x = 0.28;
+    oscar.add(
+      body,
+      chestBox,
+      haunch,
+      bib,
+      neck,
+      head,
+      muzzle,
+      nose,
+      eyeL,
+      eyeR,
+      earL,
+      earR,
+      featherL,
+      featherR,
+      tailRoot
+    );
     oscar.position.set(wx(LANDMARKS.houseDoor.x), 0, wz(LANDMARKS.houseDoor.y + 4));
     scene.add(oscar);
     function lookFor(l) {
       const build = l.build === "slim" ? "thin" : l.build === "stocky" || l.build === "round" ? "stocky" : "regular";
-      const hairStyle = l.hairStyle === "bald" ? "bald" : l.bun || l.hairStyle === "tied" ? "bun" : l.hairStyle === "curly" || l.hairStyle === "long" ? "crop" : "cap";
+      const hairStyle = l.hairStyle === "bald" ? "bald" : l.bun || l.hairStyle === "tied" ? "bun" : l.hairStyle === "long" ? "sides" : l.hairStyle === "parted" ? "parted" : "cap";
       return {
         build,
         shirt: l.shirt,
@@ -30874,7 +30931,9 @@ void main() {
         hairStyle,
         glasses: l.glasses,
         saree: l.saree,
-        apron: l.apron
+        apron: l.apron,
+        moustache: l.moustache,
+        frown: l.frown
       };
     }
     const family = CAST.map((c2) => {
@@ -30923,6 +30982,7 @@ void main() {
     }
     let plate = null;
     let mapOpen = false;
+    let familyWalking = false;
     let firstPerson = false;
     function dwellFor(text) {
       return Math.max(1.2, Math.min(4, 0.6 + text.length * 0.048));
@@ -31107,8 +31167,8 @@ void main() {
       const near = nearestPerson();
       const nearD = near ? Math.hypot(near.x - player.x, near.z - player.z) : 99;
       const twoShot = nearD < 2.8;
-      const back = indoors ? twoShot ? 3.9 : 3.4 : 5.1;
-      const up = indoors ? 1.45 : 1.55;
+      const back = indoors ? twoShot ? 3.5 : 3.4 : 5.1;
+      const up = indoors ? 0.95 : 1.55;
       camera.fov = indoors ? 68 : 55;
       camera.updateProjectionMatrix();
       let camYaw = yaw;
@@ -31119,10 +31179,10 @@ void main() {
         while (diff < -Math.PI) diff += Math.PI * 2;
         camYaw = yaw + Math.sign(diff || 1) * 0.55;
       }
-      camTarget.set(player.x, 0.75, player.z);
+      camTarget.set(player.x, indoors ? 0.95 : 0.75, player.z);
       desired.set(
         player.x + Math.sin(camYaw) * back,
-        0.75 + up,
+        (indoors ? 0.95 : 0.75) + up,
         player.z + Math.cos(camYaw) * back
       );
       for (const m of family) {
@@ -31345,6 +31405,26 @@ void main() {
         const tooClose = Math.hypot(camera.position.x - m.x, camera.position.z - m.z) < 1.15;
         m.group.visible = present(m) && !tooClose;
         tickBeat(m.beats, dt);
+        if (m.def.pose !== "sit") {
+          const tdx = player.x - m.x;
+          const tdz = player.z - m.z;
+          const want = Math.hypot(tdx, tdz) < 3.4 ? Math.atan2(tdx, tdz) : Math.PI;
+          let turn = want - m.group.rotation.y;
+          while (turn > Math.PI) turn -= Math.PI * 2;
+          while (turn < -Math.PI) turn += Math.PI * 2;
+          m.group.rotation.y += turn * Math.min(1, 6 * dt);
+        }
+        const limbs = m.group.userData.limbs;
+        if (limbs && m.def.pose !== "sit") {
+          m.phase = (m.phase || 0) + dt * (familyWalking ? 8.5 : 1.9);
+          const swing = familyWalking ? 0.62 : 0.05;
+          const sw = Math.sin(m.phase);
+          limbs.legL.rotation.x = sw * swing;
+          limbs.legR.rotation.x = -sw * swing;
+          limbs.armL.rotation.x = -sw * swing * 0.85;
+          limbs.armR.rotation.x = sw * swing * 0.85;
+          m.group.position.y = Math.abs(Math.sin(m.phase)) * (familyWalking ? 0.045 : 8e-3);
+        }
       }
       for (let i = puffs.length - 1; i >= 0; i--) {
         const p = puffs[i];
@@ -31407,6 +31487,20 @@ void main() {
       },
       look: (y) => {
         yaw = y;
+      },
+      walk: (on) => {
+        familyWalking = on;
+      },
+      // A line-up, for looking at all seven at once while working on them.
+      lineUp: () => {
+        family.forEach((m, i) => {
+          const x = player.x + (i - (family.length - 1) / 2) * 0.9;
+          const z = player.z - 3.2;
+          m.x = x;
+          m.z = z;
+          m.group.position.set(x, 0, z);
+          m.group.rotation.y = Math.PI;
+        });
       }
     };
     return {

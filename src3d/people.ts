@@ -16,7 +16,9 @@ export interface Look {
     skin: string;
     hair: string;
     /** bald, a flat cap of hair, a bun, a small crop */
-    hairStyle: 'bald' | 'cap' | 'bun' | 'crop';
+    hairStyle: 'bald' | 'cap' | 'bun' | 'crop' | 'sides' | 'parted';
+    moustache?: boolean;
+    frown?: boolean;
     glasses?: boolean;
     saree?: boolean;
     apron?: string;
@@ -140,17 +142,55 @@ export function buildHuman(look: Look, pose: Pose): THREE.Group {
     } else if (look.hairStyle === 'bun') {
         head.add(bx(headW * 1.02, headH * 0.34, headW * 1.02, look.hair, 0, headH * 0.84, 0));
         head.add(bx(headW * 0.36, headH * 0.3, headW * 0.36, look.hair, 0, headH * 0.5, -headW * 0.52));
+    } else if (look.hairStyle === 'parted') {
+        // A side parting: the cap sits a touch lower on one side and a fringe
+        // comes down over the brow.
+        head.add(bx(headW * 1.02, headH * 0.3, headW * 1.02, look.hair, 0, headH * 0.87, 0));
+        head.add(bx(headW * 0.42, headH * 0.22, headW * 0.16, look.hair, headW * 0.24, headH * 0.72, headW * 0.44));
+    } else if (look.hairStyle === 'sides') {
+        // Long hair: over the crown, down the back, and down both sides of the
+        // face, past the jaw.
+        head.add(bx(headW * 1.02, headH * 0.26, headW * 1.02, look.hair, 0, headH * 0.9, 0));
+        head.add(bx(headW * 1.02, headH * 0.62, headW * 0.2, look.hair, 0, headH * 0.58, -headW * 0.42));
+        for (const side of [-1, 1]) {
+            // Down both cheeks, in front of the ears as well as behind them, so it
+            // reads as long hair from the front and not as a hat.
+            head.add(bx(headW * 0.2, headH * 0.72, headW * 0.98, look.hair, side * headW * 0.46, headH * 0.54, 0));
+        }
     } else if (look.hairStyle === 'crop') {
         head.add(bx(headW * 1.0, headH * 0.24, headW * 1.0, look.hair, 0, headH * 0.9, 0));
         // Longer at the back, for the one with long hair.
         head.add(bx(headW * 1.0, headH * 0.5, headW * 0.22, look.hair, 0, headH * 0.6, -headW * 0.42));
     }
     const faceZ = headW * 0.5;
-    head.add(bx(headW * 0.16, headH * 0.1, 0.02, '#2f2620', -headW * 0.22, headH * 0.56, faceZ));
-    head.add(bx(headW * 0.16, headH * 0.1, 0.02, '#2f2620', headW * 0.22, headH * 0.56, faceZ));
-    head.add(bx(headW * 0.12, headH * 0.14, 0.03, look.skin, 0, headH * 0.4, faceZ + 0.01));
+    // Eyes, brows, nose, mouth: the whole of a face on one flat side of a cube.
+    const eyeY = headH * 0.58;
+    const eyeX = headW * 0.2;
+    head.add(bx(headW * 0.15, headH * 0.11, 0.02, '#2f2620', -eyeX, eyeY, faceZ));
+    head.add(bx(headW * 0.15, headH * 0.11, 0.02, '#2f2620', eyeX, eyeY, faceZ));
+    // Brows. Tilted down at the middle they are a frown, which is all a frown is.
+    for (const side of [-1, 1]) {
+        const brow = bx(headW * 0.17, headH * 0.055, 0.02, '#2f2620', side * eyeX, headH * 0.68, faceZ + 0.005);
+        brow.rotation.z = look.frown ? side * 0.26 : 0;
+        head.add(brow);
+    }
+    head.add(bx(headW * 0.13, headH * 0.1, 0.03, look.skin, 0, headH * 0.44, faceZ + 0.012));
+    if (look.moustache) {
+        head.add(bx(headW * 0.36, headH * 0.06, 0.03, '#3a2b22', 0, headH * 0.34, faceZ + 0.02));
+    }
+    // A mouth: small, and lower on the face than the nose by a good margin, so it
+    // is a mouth and not a second moustache.
+    head.add(bx(headW * 0.16, headH * 0.04, 0.02, '#8a5c48', 0, headH * 0.22, faceZ + 0.005));
     if (look.glasses) {
-        head.add(bx(headW * 0.76, headH * 0.08, 0.03, '#2f2620', 0, headH * 0.56, faceZ + 0.015));
+        // Spectacles: a frame round each eye and a bridge, not a bar across the
+        // face, which reads as a moustache.
+        for (const side of [-1, 1]) {
+            const x = side * eyeX;
+            head.add(bx(headW * 0.3, headH * 0.03, 0.03, '#2f2620', x, eyeY + headH * 0.1, faceZ + 0.02));
+            head.add(bx(headW * 0.3, headH * 0.03, 0.03, '#2f2620', x, eyeY - headH * 0.1, faceZ + 0.02));
+            head.add(bx(headW * 0.03, headH * 0.23, 0.03, '#2f2620', side * (eyeX + headW * 0.135), eyeY, faceZ + 0.02));
+        }
+        head.add(bx(headW * 0.12, headH * 0.03, 0.03, '#2f2620', 0, eyeY, faceZ + 0.02));
     }
     g.add(head);
 
