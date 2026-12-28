@@ -310,6 +310,8 @@ roof.position.set(
 roof.castShadow = true;
 scene.add(roof);
 
+const windowPanes: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>[] = [];
+
 // The front door and the windows, so the house reads as the house from the
 // path and not as a fence.
 {
@@ -326,15 +328,16 @@ scene.add(roof);
     lintel.position.set(doorX, 2.42, doorZ);
     scene.add(lintel);
 
-    const glass = new THREE.MeshLambertMaterial({ color: c('#8fb6c9') });
+    const glass = new THREE.MeshBasicMaterial({ color: c('#8fb6c9') });
     const winFrame = new THREE.MeshLambertMaterial({ color: c(P.paper) });
     for (const tx of [HOUSE.x0 + 4, HOUSE.x0 + 8, HOUSE.x0 + 15, HOUSE.x0 + 19]) {
         const w = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.3, 0.16), winFrame);
         w.position.set(wx(tx), 1.6, wz(HOUSE.y1) + WALL_T / 2);
         scene.add(w);
-        const pane = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.95, 0.1), glass);
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.95, 0.1), glass.clone());
         pane.position.set(wx(tx), 1.6, wz(HOUSE.y1) + WALL_T / 2 + 0.06);
         scene.add(pane);
+        windowPanes.push(pane);
     }
 }
 
@@ -352,31 +355,63 @@ function box(w: number, h: number, d: number, color: THREE.Color): THREE.Mesh {
 }
 
 const oscar = new THREE.Group();
-const body = box(0.62, 0.44, 1.0, gold);
-body.position.set(0, 0.62, 0);
-const chest = box(0.5, 0.3, 0.28, cream);
-chest.position.set(0, 0.56, -0.5);
-const head = box(0.52, 0.46, 0.44, gold);
-head.position.set(0, 0.92, -0.62);
-const muzzle = box(0.3, 0.22, 0.26, cream);
-muzzle.position.set(0, 0.84, -0.86);
-const nose = box(0.14, 0.12, 0.08, ink);
-nose.position.set(0, 0.88, -0.98);
-const earL = box(0.16, 0.3, 0.2, goldDark);
-earL.position.set(-0.3, 0.8, -0.6);
-const earR = earL.clone();
-earR.position.x = 0.3;
-const tail = box(0.16, 0.16, 0.5, gold);
-tail.position.set(0, 0.86, 0.62);
-tail.rotation.x = -0.5;
+
+// Oscar, built so he reads as a golden retriever from directly behind, which
+// is the only angle the player ever has on him: a broad head with a cream
+// muzzle, ears that hang, a plume of a tail that wags, and the cream chest and
+// feathering that make him him.
+const coatDark = '#c9852b';
+const feather = '#f2d29a';
+
+const body = box(0.6, 0.42, 1.02, gold);
+body.position.set(0, 0.64, 0);
+const haunch = box(0.66, 0.4, 0.5, gold);
+haunch.position.set(0, 0.6, 0.34);
+const chest = box(0.46, 0.36, 0.3, cream);
+chest.position.set(0, 0.62, -0.5);
+const featherL = box(0.14, 0.3, 0.36, c(feather));
+featherL.position.set(-0.32, 0.48, 0.34);
+const featherR = featherL.clone();
+featherR.position.x = 0.32;
+const neck = box(0.34, 0.3, 0.3, gold);
+neck.position.set(0, 0.86, -0.52);
+const head = box(0.5, 0.44, 0.46, gold);
+head.position.set(0, 1.02, -0.7);
+const skull = box(0.42, 0.16, 0.4, gold);
+skull.position.set(0, 1.22, -0.72);
+const muzzle = box(0.28, 0.2, 0.3, cream);
+muzzle.position.set(0, 0.96, -0.95);
+const nose = box(0.14, 0.1, 0.08, ink);
+nose.position.set(0, 1.0, -1.09);
+const eyeL = box(0.06, 0.07, 0.05, ink);
+eyeL.position.set(-0.14, 1.08, -0.93);
+const eyeR = eyeL.clone();
+eyeR.position.x = 0.14;
+const earL = box(0.15, 0.34, 0.2, c(coatDark));
+earL.position.set(-0.3, 0.94, -0.62);
+earL.rotation.z = 0.12;
+const earR = box(0.15, 0.34, 0.2, c(coatDark));
+earR.position.set(0.3, 0.94, -0.62);
+earR.rotation.z = -0.12;
+const tailRoot = new THREE.Group();
+tailRoot.position.set(0, 0.86, 0.5);
+const tail = box(0.15, 0.15, 0.56, gold);
+tail.position.set(0, 0.1, 0.24);
+const tailTip = box(0.13, 0.13, 0.2, c(feather));
+tailTip.position.set(0, 0.14, 0.5);
+tailRoot.add(tail, tailTip);
+tailRoot.rotation.x = -0.75;
+
 const legs: THREE.Mesh[] = [];
-for (const [lx, lz] of [[-0.22, -0.3], [0.22, -0.3], [-0.22, 0.3], [0.22, 0.3]]) {
-    const leg = box(0.18, 0.44, 0.18, goldDark);
-    leg.position.set(lx, 0.22, lz);
+for (const [lx, lz] of [[-0.22, -0.34], [0.22, -0.34], [-0.22, 0.34], [0.22, 0.34]]) {
+    const leg = box(0.16, 0.46, 0.16, gold);
+    leg.position.set(lx, 0.23, lz);
+    const paw = box(0.17, 0.09, 0.22, c(feather));
+    paw.position.set(lx, 0.045, lz - 0.02);
     legs.push(leg);
-    oscar.add(leg);
+    oscar.add(leg, paw);
 }
-oscar.add(body, chest, head, muzzle, nose, earL, earR, tail);
+oscar.add(body, haunch, chest, featherL, featherR, neck, head, skull, muzzle, nose, eyeL, eyeR, earL, earR, tailRoot);
 // He starts on the path outside the front door, not in the doorway.
 oscar.position.set(wx(LANDMARKS.houseDoor.x), 0, wz(LANDMARKS.houseDoor.y + 4));
 scene.add(oscar);
@@ -428,12 +463,12 @@ const raycaster = new THREE.Raycaster();
 function updateCamera(dt: number, first: boolean): void {
     // Close enough that he fills a good share of the frame, high enough to see
     // over the walls into a room, and behind him so the world turns around him.
-    const back = 3.7;
-    const up = 2.7;
-    camTarget.set(player.x, 0.9, player.z);
+    const back = 5.1;
+    const up = 1.55;
+    camTarget.set(player.x, 0.75, player.z);
     desired.set(
         player.x + Math.sin(yaw) * back,
-        0.9 + up,
+        0.75 + up,
         player.z + Math.cos(yaw) * back,
     );
     // Pull in if a wall is between him and where the camera wants to be.
@@ -481,9 +516,14 @@ function updateLight(): void {
     sun.intensity = 0.38 + daylight * 1.2;
     sun.color.copy(SUN_LOW).lerp(SUN_MID, Math.max(0, Math.min(1, height * 3)));
     // Night is dim, not dark: he still has to be able to find his way around.
-    hemi.intensity = 0.95 + daylight * 0.45;
+    hemi.intensity = 1.35 + daylight * 0.35;
     hemi.color.copy(NIGHT).lerp(c('#ffe6bd'), daylight);
     const skyDay = c(P.grass2);
+    // Windows glow once the sun is low, so the house reads as inhabited.
+    for (const pane of windowPanes) {
+        const warm = 1 - daylight;
+        pane.material.color.copy(c('#8fb6c9')).lerp(c('#ffd79a'), warm);
+    }
     const sky = NIGHT.clone().lerp(skyDay, daylight);
     (scene.background as THREE.Color).copy(sky);
     (scene.fog as THREE.Fog).color.copy(sky);
@@ -534,8 +574,15 @@ function step(): void {
         body.position.y = 0.62 + Math.abs(Math.sin(w * 2)) * 0.03;
     } else {
         legs.forEach((leg) => { leg.rotation.x *= 0.85; });
-        body.position.y = 0.62 + Math.sin(performance.now() / 700) * 0.01;
+        body.position.y = 0.64 + Math.sin(performance.now() / 700) * 0.012;
+        haunch.position.y = 0.6 + Math.sin(performance.now() / 700) * 0.012;
     }
+    // The tail never stops.
+    const wag = Math.sin(performance.now() / (fwd !== 0 || strafe !== 0 ? 90 : 190));
+    tailRoot.rotation.z = wag * 0.5;
+    tailRoot.rotation.x = -0.75 + Math.sin(performance.now() / 400) * 0.08;
+    earL.rotation.x = Math.sin(performance.now() / 300) * 0.08;
+    earR.rotation.x = Math.sin(performance.now() / 300 + 1) * 0.08;
     // Face the way he is going, damped.
     let diff = player.face - oscar.rotation.y;
     while (diff > Math.PI) diff -= Math.PI * 2;
