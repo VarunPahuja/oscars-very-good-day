@@ -16,7 +16,7 @@ import { drawMap as drawSharedMap } from '../shared/map';
 import { drawPlate } from '../shared/hud';
 import { type Typing, newTyping, tickTyping, finishTyping } from '../shared/typewriter';
 import { beginBeat, castPrompt as sharedPrompt, finishBeat, pickBeat, type BeatEvent } from '../shared/beats';
-import { hudLayout, measureList, drawChecklist, drawGoal, drawClock, drawMapButton, type HudState } from '../shared/hud';
+import { hudLayout, measureList, drawChecklist, drawClock, drawMapButton, type HudState } from '../shared/hud';
 
 type Mode = 'title' | 'play' | 'ending' | 'endcard';
 
@@ -1016,7 +1016,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             drawPlate(ctx, viewW, viewH - 4, {
                 who: f.who, text: f.text, think: f.think,
                 shown: f.typing.shown, arrow: f.typing.done,
-            }, 1);
+            }, 1, viewW < 200);
         }
 
         if (fade > 0) {
@@ -1038,17 +1038,16 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
     function drawHud(): void {
         // The HUD is shared with the 3D build (src/shared/hud): slots, clock,
         // map button and goal band in one place, so the two builds cannot drift.
-        const goalLine = golden ? TEXT.goal.ready : TEXT.goal.lineShort;
+        // No goal line in this build: the panel already carries the list and the
+        // count, and a second line of the same information landed on top of it.
         const state: HudState = {
             items: ITEM_IDS,
             found,
             clock: clockText(),
-            goal: { text: goalLine, ready: golden },
         };
         const list = measureList(ITEM_IDS, 1, viewW);
         const at = hudLayout(viewW, 1, list);
         drawChecklist(ctx, at.slots, state, 1);
-        drawGoal(ctx, viewW, at, state, 1);
         mapButton = drawMapButton(ctx, at, 1);
         drawClock(ctx, viewW, at, state, 1);
 

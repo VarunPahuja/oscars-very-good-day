@@ -1007,6 +1007,18 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
                 desired.z = m.z + dz * k;
             }
         }
+        // Never leave the camera inside masonry: walk it back along the line to
+        // him until the spot is clear. A camera in a wall is a brown screen.
+        const clearOfWalls = (): void => {
+            let t = 1;
+            while (t > 0.15 && blockedAt(
+                camTarget.x + (desired.x - camTarget.x) * t,
+                camTarget.z + (desired.z - camTarget.z) * t,
+            )) t -= 0.08;
+            desired.x = camTarget.x + (desired.x - camTarget.x) * t;
+            desired.z = camTarget.z + (desired.z - camTarget.z) * t;
+        };
+        clearOfWalls();
         // Pull in if a wall is between him and where the camera wants to be.
         raycaster.set(camTarget, desired.clone().sub(camTarget).normalize());
         raycaster.far = back * 1.6;
@@ -1016,6 +1028,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             desired.x = Math.max(wx(room.x0) + 0.55, Math.min(wx(room.x1) - 0.55, desired.x));
             desired.z = Math.max(wz(room.y0) + 0.55, Math.min(wz(room.y1) - 0.55, desired.z));
             desired.y = Math.max(1.0, Math.min(WALL_H - 0.35, desired.y));
+            clearOfWalls();
             if (first) camPos.copy(desired);
             camPos.lerp(desired, 1 - Math.exp(-9 * dt));
             camera.position.copy(camPos);
@@ -1175,7 +1188,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         mapButton = drawMapButton(hctx, at, u);
         if (state.end) drawEndCard(hctx, internalW, internalH, state.end, u);
         let plateH = 0;
-        if (state.plate) plateH = drawPlate(hctx, internalW, internalH - 5 * u, state.plate, u);
+        if (state.plate) plateH = drawPlate(hctx, internalW, internalH - 5 * u, state.plate, u, internalW < 200);
         if (state.prompt) {
             drawPrompt(hctx, internalW, internalH - 8 * u - plateH - 13 * u, state.prompt, u);
         }

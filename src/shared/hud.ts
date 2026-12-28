@@ -236,21 +236,28 @@ export function drawMapButton(ctx: CanvasRenderingContext2D, at: HudLayout, u: n
  */
 export function drawPlate(
     ctx: CanvasRenderingContext2D, w: number, bottom: number, plate: PlateLine, u: number,
+    tight = false,
 ): number {
-    const side = 4 * u;
-    const foot = 3 * u;
-    const padX = 6 * u;
-    const padY = 4 * u;
-    const lineH = 9 * u;
+    // A phone has less room, so the box takes less: a narrower margin and a
+    // tighter frame round the same type.
+    const side = (tight ? 2 : 4) * u;
+    const padX = (tight ? 4 : 6) * u;
+    const padY = (tight ? 3 : 4) * u;
+    const lineH = (tight ? 8 : 9) * u;
     const boxW = w - side * 2;
-    // Measured on the whole line, not on what has typed: the box must not grow
-    // a row halfway through a sentence.
-    const rows = wrapWords(plate.text, (boxW - padX * 2) / u);
-    const lines = Math.max(2, rows.length);
-    const boxH = padY * 2 + lines * lineH;
+    // Sized to what is on screen right now, not to the whole line: a short line
+    // gets one row, and the box grows upward as the words arrive. Never a slab
+    // of empty cream under the text.
+    const shownChars = plate.shown === undefined ? plate.text.length : Math.max(0, Math.floor(plate.shown));
+    const rows = wrapWords(plate.text.slice(0, shownChars), (boxW - padX * 2) / u);
+    const lines = Math.max(1, rows.length);
+    // A thin strip along the bottom for the arrow, so it never sits on the last
+    // row of words. It is there whether the arrow is showing or not, so the box
+    // does not jump when the line finishes.
+    const boxH = padY * 2 + lines * lineH + 6 * u;
     const bx = side;
     const by = bottom - boxH;
-    const shown = plate.shown === undefined ? plate.text.length : Math.max(0, Math.floor(plate.shown));
+    const shown = shownChars;
 
     ctx.globalAlpha = plate.alpha === undefined ? 1 : Math.max(0, Math.min(1, plate.alpha));
 
@@ -294,7 +301,7 @@ export function drawPlate(
     // The arrow: on and off twice a second, in the bottom right corner.
     if (plate.arrow && Math.floor(performance.now() / 250) % 2 === 0) {
         const ax = bx + boxW - 8 * u;
-        const ay = by + boxH - 7 * u;
+        const ay = by + boxH - 5 * u;
         ctx.fillStyle = P.panel;
         for (let i = 0; i < 4; i++) {
             ctx.fillRect(ax + i * u, ay + i * u, (7 - i * 2) * u, u);

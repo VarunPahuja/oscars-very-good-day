@@ -2205,20 +2205,6 @@
       }
     }
   }
-  function drawGoal(ctx, w, at, state, u) {
-    if (!state.goal || at.narrow) return;
-    const text = state.goal.text.toUpperCase();
-    const tw = textWidth(text, 1) * u;
-    const gw = Math.min(w - 12 * u, tw + 8 * u);
-    ctx.fillStyle = "rgba(47,38,32,0.5)";
-    ctx.fillRect(at.slots.x - u, at.goalY - u, gw + 2 * u, 11 * u);
-    const tx = Math.round(at.slots.x + gw / 2 - tw / 2);
-    ctx.save();
-    ctx.translate(tx, at.goalY);
-    ctx.scale(u, u);
-    drawText(ctx, text, 0, 1, state.goal.ready ? P.ink : P.paper, 1, state.goal.ready ? void 0 : "rgba(47,38,32,0.6)");
-    ctx.restore();
-  }
   function drawClock(ctx, w, at, state, u) {
     const tw = textWidth(state.clock, 1) * u;
     const x = at.narrow ? at.clock.x : w - tw - 7 * u;
@@ -2248,19 +2234,19 @@
     ctx.fillRect(b.x + 8 * k, b.y + 2 * k, k, b.h - 4 * k);
     return b;
   }
-  function drawPlate(ctx, w, bottom, plate, u) {
-    const side2 = 4 * u;
-    const foot = 3 * u;
-    const padX = 6 * u;
-    const padY = 4 * u;
-    const lineH = 9 * u;
+  function drawPlate(ctx, w, bottom, plate, u, tight = false) {
+    const side2 = (tight ? 2 : 4) * u;
+    const padX = (tight ? 4 : 6) * u;
+    const padY = (tight ? 3 : 4) * u;
+    const lineH = (tight ? 8 : 9) * u;
     const boxW = w - side2 * 2;
-    const rows = wrapWords(plate.text, (boxW - padX * 2) / u);
-    const lines = Math.max(2, rows.length);
-    const boxH = padY * 2 + lines * lineH;
+    const shownChars = plate.shown === void 0 ? plate.text.length : Math.max(0, Math.floor(plate.shown));
+    const rows = wrapWords(plate.text.slice(0, shownChars), (boxW - padX * 2) / u);
+    const lines = Math.max(1, rows.length);
+    const boxH = padY * 2 + lines * lineH + 6 * u;
     const bx2 = side2;
     const by = bottom - boxH;
-    const shown = plate.shown === void 0 ? plate.text.length : Math.max(0, Math.floor(plate.shown));
+    const shown = shownChars;
     ctx.globalAlpha = plate.alpha === void 0 ? 1 : Math.max(0, Math.min(1, plate.alpha));
     const b = 2 * u;
     ctx.fillStyle = P.panel;
@@ -2294,7 +2280,7 @@
     });
     if (plate.arrow && Math.floor(performance.now() / 250) % 2 === 0) {
       const ax = bx2 + boxW - 8 * u;
-      const ay = by + boxH - 7 * u;
+      const ay = by + boxH - 5 * u;
       ctx.fillStyle = P.panel;
       for (let i = 0; i < 4; i++) {
         ctx.fillRect(ax + i * u, ay + i * u, (7 - i * 2) * u, u);
@@ -3322,7 +3308,7 @@
           think: f.think,
           shown: f.typing.shown,
           arrow: f.typing.done
-        }, 1);
+        }, 1, viewW < 200);
       }
       if (fade > 0) {
         ctx.fillStyle = "rgba(24,17,12," + (fade * 0.85).toFixed(2) + ")";
@@ -3338,17 +3324,14 @@
       ctx.imageSmoothingEnabled = false;
     }
     function drawHud() {
-      const goalLine = golden ? TEXT.goal.ready : TEXT.goal.lineShort;
       const state = {
         items: ITEM_IDS,
         found,
-        clock: clockText(),
-        goal: { text: goalLine, ready: golden }
+        clock: clockText()
       };
       const list = measureList(ITEM_IDS, 1, viewW);
       const at = hudLayout(viewW, 1, list);
       drawChecklist(ctx, at.slots, state, 1);
-      drawGoal(ctx, viewW, at, state, 1);
       mapButton = drawMapButton(ctx, at, 1);
       drawClock(ctx, viewW, at, state, 1);
       const p = currentPrompt();
@@ -33502,12 +33485,23 @@ void main() {
           desired.z = m.z + dz * k;
         }
       }
+      const clearOfWalls = () => {
+        let t = 1;
+        while (t > 0.15 && blockedAt(
+          camTarget.x + (desired.x - camTarget.x) * t,
+          camTarget.z + (desired.z - camTarget.z) * t
+        )) t -= 0.08;
+        desired.x = camTarget.x + (desired.x - camTarget.x) * t;
+        desired.z = camTarget.z + (desired.z - camTarget.z) * t;
+      };
+      clearOfWalls();
       raycaster.set(camTarget, desired.clone().sub(camTarget).normalize());
       raycaster.far = back2 * 1.6;
       if (room) {
         desired.x = Math.max(wx(room.x0) + 0.55, Math.min(wx(room.x1) - 0.55, desired.x));
         desired.z = Math.max(wz(room.y0) + 0.55, Math.min(wz(room.y1) - 0.55, desired.z));
         desired.y = Math.max(1, Math.min(WALL_H - 0.35, desired.y));
+        clearOfWalls();
         if (first) camPos.copy(desired);
         camPos.lerp(desired, 1 - Math.exp(-9 * dt));
         camera.position.copy(camPos);
@@ -33652,7 +33646,7 @@ void main() {
       mapButton = drawMapButton(hctx, at, u);
       if (state.end) drawEndCard(hctx, internalW, internalH, state.end, u);
       let plateH = 0;
-      if (state.plate) plateH = drawPlate(hctx, internalW, internalH - 5 * u, state.plate, u);
+      if (state.plate) plateH = drawPlate(hctx, internalW, internalH - 5 * u, state.plate, u, internalW < 200);
       if (state.prompt) {
         drawPrompt(hctx, internalW, internalH - 8 * u - plateH - 13 * u, state.prompt, u);
       }
