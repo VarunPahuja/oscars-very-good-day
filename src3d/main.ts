@@ -1175,13 +1175,22 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     }
 
     function fadeBlockers(): void {
-        fadeDir.subVectors(camTarget, camera.position);
-        const len = fadeDir.length();
-        if (len < 0.4) return;
-        fadeDir.normalize();
-        fadeRay.set(camera.position, fadeDir);
-        fadeRay.far = len - 0.45;
         between.clear();
+        // Three lines, not one: his chest, his middle and his paws. A single line
+        // to his chest sails over a table top and leaves the table in the frame.
+        for (const y of [1.0, 0.6, 0.25]) {
+            fadeDir.set(camTarget.x - camera.position.x, y - camera.position.y, camTarget.z - camera.position.z);
+            const len = fadeDir.length();
+            if (len < 0.4) continue;
+            fadeDir.normalize();
+            fadeRay.set(camera.position, fadeDir);
+            fadeRay.far = len - 0.45;
+            for (const hit of fadeRay.intersectObject(propsGroup, true)) {
+                let node: THREE.Object3D | null = hit.object;
+                while (node && node.parent !== propsGroup) node = node.parent;
+                if (node) between.add(node);
+            }
+        }
         // A prop the camera is standing inside has no far face to hit, so it is
         // caught by its own bounds instead of by the ray.
         for (const child of propsGroup.children) {
@@ -1191,11 +1200,6 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
                 child.userData.bounds = bb;
             }
             if (bb.containsPoint(camera.position)) between.add(child);
-        }
-        for (const hit of fadeRay.intersectObject(propsGroup, true)) {
-            let node: THREE.Object3D | null = hit.object;
-            while (node && node.parent !== propsGroup) node = node.parent;
-            if (node) between.add(node);
         }
         for (const child of propsGroup.children) {
             const want = between.has(child) ? 0.22 : 1;

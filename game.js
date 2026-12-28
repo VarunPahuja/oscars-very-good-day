@@ -33657,13 +33657,20 @@ void main() {
       return list;
     }
     function fadeBlockers() {
-      fadeDir.subVectors(camTarget, camera.position);
-      const len = fadeDir.length();
-      if (len < 0.4) return;
-      fadeDir.normalize();
-      fadeRay.set(camera.position, fadeDir);
-      fadeRay.far = len - 0.45;
       between.clear();
+      for (const y of [1, 0.6, 0.25]) {
+        fadeDir.set(camTarget.x - camera.position.x, y - camera.position.y, camTarget.z - camera.position.z);
+        const len = fadeDir.length();
+        if (len < 0.4) continue;
+        fadeDir.normalize();
+        fadeRay.set(camera.position, fadeDir);
+        fadeRay.far = len - 0.45;
+        for (const hit of fadeRay.intersectObject(propsGroup, true)) {
+          let node = hit.object;
+          while (node && node.parent !== propsGroup) node = node.parent;
+          if (node) between.add(node);
+        }
+      }
       for (const child of propsGroup.children) {
         let bb = child.userData.bounds;
         if (!bb) {
@@ -33671,11 +33678,6 @@ void main() {
           child.userData.bounds = bb;
         }
         if (bb.containsPoint(camera.position)) between.add(child);
-      }
-      for (const hit of fadeRay.intersectObject(propsGroup, true)) {
-        let node = hit.object;
-        while (node && node.parent !== propsGroup) node = node.parent;
-        if (node) between.add(node);
       }
       for (const child of propsGroup.children) {
         const want = between.has(child) ? 0.22 : 1;
