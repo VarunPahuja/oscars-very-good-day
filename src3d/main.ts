@@ -1240,13 +1240,16 @@ function drawHud(): void {
     mapButton = { x: internalW - mbW - 4, y: 3, w: mbW, h: mbH };
     hctx.fillStyle = 'rgba(24,17,12,0.55)';
     hctx.fillRect(mapButton.x, mapButton.y, mbW, mbH);
-    // A folded map: three panels with a crease.
-    hctx.fillStyle = P.paper;
-    hctx.fillRect(mapButton.x + 2, mapButton.y + 3, 14, 10);
+    // A folded map: one sheet, creased down the middle, with a bit of land and
+    // a bit of water on it.
     hctx.fillStyle = P.paperEdge;
-    hctx.fillRect(mapButton.x + 8, mapButton.y + 3, 2, 10);
-    hctx.fillRect(mapButton.x + 5, mapButton.y + 3, 1, 10);
-    hctx.fillRect(mapButton.x + 12, mapButton.y + 3, 1, 10);
+    hctx.fillRect(mapButton.x + 2, mapButton.y + 3, 14, 10);
+    hctx.fillStyle = P.inkSoft;
+    hctx.fillRect(mapButton.x + 8, mapButton.y + 3, 1, 10);
+    hctx.fillStyle = P.leaf3;
+    hctx.fillRect(mapButton.x + 4, mapButton.y + 6, 3, 3);
+    hctx.fillStyle = P.water;
+    hctx.fillRect(mapButton.x + 10, mapButton.y + 8, 4, 3);
 
     const label = clockText();
     const w = textWidth(label, 1);
