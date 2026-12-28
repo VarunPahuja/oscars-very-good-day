@@ -1885,6 +1885,127 @@ var Oscar = (() => {
     }
   };
 
+  // src/shared/hud.ts
+  var ROW_H = 9;
+  var MAP_BTN_W = 18;
+  var MAP_BTN_H = 16;
+  function measureList(items, u, w) {
+    const longest = items.reduce((m, id) => Math.max(m, textWidth(labelFor(id), 1)), 0) * u;
+    const withIcons = 4 * u + 11 * u + 2 * u + longest + 6 * u;
+    const icons = withIcons <= w * 0.62;
+    const panelW = icons ? withIcons : 4 * u + longest + 8 * u;
+    return { w: Math.round(panelW), h: 9 * u + items.length * ROW_H * u + 4 * u, icons };
+  }
+  function labelFor(id) {
+    const f = FINDS.find((x) => x.id === id);
+    return (f ? f.label : id).toUpperCase();
+  }
+  function hudLayout(w, u, list) {
+    const narrow = w < 200 * u;
+    const btnW = narrow ? 14 : MAP_BTN_W;
+    const btnH = narrow ? 13 : MAP_BTN_H;
+    const slots = { x: 6 * u, y: 6 * u, w: list.w, h: list.h };
+    const map = { x: w - (btnW + 6) * u, y: 6 * u, w: btnW * u, h: btnH * u };
+    const clock = narrow ? { x: 6 * u, y: slots.y + slots.h + 3 * u } : { x: 0, y: map.y + map.h + 4 * u };
+    const goalY = narrow ? clock.y + 12 * u : slots.y + slots.h + 3 * u;
+    return { slots, clock, map, goalY, narrow };
+  }
+  function drawChecklist(ctx, at, state, u) {
+    const icons = measureList(state.items, u, at.w + 12 * u).icons;
+    const n = state.items.filter((id) => state.found[id]).length;
+    ctx.fillStyle = "rgba(47,38,32,0.74)";
+    ctx.fillRect(at.x - u, at.y - u, at.w + 2 * u, at.h + 2 * u);
+    const head = TEXT.goal.title;
+    const count = n + "/" + state.items.length;
+    ctx.save();
+    ctx.translate(at.x + 4 * u, at.y + 2 * u);
+    ctx.scale(u, u);
+    drawText(ctx, head, 0, 0, P.paperEdge, 1);
+    drawText(ctx, count, at.w / u - 4 - textWidth(count, 1) - 4, 0, n === state.items.length ? P.sparkle : P.paper, 1);
+    ctx.restore();
+    ctx.fillStyle = "rgba(251,241,220,0.22)";
+    ctx.fillRect(at.x + 3 * u, at.y + 11 * u, at.w - 6 * u, u);
+    for (let i = 0; i < state.items.length; i++) {
+      const id = state.items[i];
+      const label = labelFor(id);
+      const has = !!state.found[id];
+      const rowY = at.y + (13 + i * ROW_H) * u;
+      let x = at.x + 4 * u;
+      if (icons) {
+        ctx.save();
+        ctx.translate(x + 5 * u, rowY + 3 * u);
+        ctx.scale(u, u);
+        ctx.globalAlpha = has ? 1 : 0.3;
+        drawItemIcon(ctx, id, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.restore();
+        x += 12 * u;
+      }
+      ctx.save();
+      ctx.translate(x, rowY);
+      ctx.scale(u, u);
+      drawText(ctx, label, 0, 0, has ? "rgba(251,241,220,0.45)" : P.paper, 1);
+      if (has) {
+        ctx.fillStyle = "rgba(251,241,220,0.45)";
+        ctx.fillRect(-1, 3, textWidth(label, 1) + 1, 1);
+      }
+      ctx.restore();
+      if (has) {
+        const tx = at.x + at.w - 7 * u;
+        const ty = rowY + 1 * u;
+        ctx.fillStyle = P.leaf3;
+        ctx.fillRect(tx, ty + 2 * u, u, u);
+        ctx.fillRect(tx + u, ty + 3 * u, u, u);
+        ctx.fillRect(tx + 2 * u, ty + 2 * u, u, u);
+        ctx.fillRect(tx + 3 * u, ty + u, u, u);
+        ctx.fillRect(tx + 4 * u, ty, u, u);
+      }
+    }
+  }
+  function drawGoal(ctx, w, at, state, u) {
+    if (!state.goal) return;
+    const text = state.goal.text.toUpperCase();
+    const tw = textWidth(text, 1) * u;
+    const gw = Math.min(w - 12 * u, tw + 8 * u);
+    ctx.fillStyle = "rgba(47,38,32,0.5)";
+    ctx.fillRect(at.slots.x - u, at.goalY - u, gw + 2 * u, 11 * u);
+    const tx = Math.round(at.slots.x + gw / 2 - tw / 2);
+    ctx.save();
+    ctx.translate(tx, at.goalY);
+    ctx.scale(u, u);
+    drawText(ctx, text, 0, 1, state.goal.ready ? P.ink : P.paper, 1, state.goal.ready ? void 0 : "rgba(47,38,32,0.6)");
+    ctx.restore();
+  }
+  function drawClock(ctx, w, at, state, u) {
+    const tw = textWidth(state.clock, 1) * u;
+    const x = at.narrow ? at.clock.x : w - tw - 7 * u;
+    const y = at.clock.y;
+    ctx.fillStyle = "rgba(47,38,32,0.5)";
+    ctx.fillRect(x - 3 * u, y - u, tw + 6 * u, 11 * u);
+    ctx.save();
+    ctx.translate(Math.round(x), y + u);
+    ctx.scale(u, u);
+    drawText(ctx, state.clock, 0, 0, P.paper, 1, "rgba(24,17,12,0.5)");
+    ctx.restore();
+  }
+  function drawMapButton(ctx, at, u) {
+    const b = at.map;
+    const k = b.w / MAP_BTN_W;
+    ctx.fillStyle = "rgba(47,38,32,0.55)";
+    ctx.fillRect(b.x - k, b.y - k, b.w + 2 * k, b.h + 2 * k);
+    ctx.fillStyle = P.paper;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = P.grass3;
+    ctx.fillRect(b.x + 2 * k, b.y + 2 * k, b.w - 4 * k, b.h - 4 * k);
+    ctx.fillStyle = P.water;
+    ctx.fillRect(b.x + 9 * k, b.y + 8 * k, 6 * k, 4 * k);
+    ctx.fillStyle = P.path;
+    ctx.fillRect(b.x + 3 * k, b.y + 9 * k, 12 * k, k);
+    ctx.fillStyle = P.wallShade;
+    ctx.fillRect(b.x + 8 * k, b.y + 2 * k, k, b.h - 4 * k);
+    return b;
+  }
+
   // src/game/engine.ts
   function mountOscar(canvas, host) {
     const ctx = canvas.getContext("2d");
@@ -2811,54 +2932,19 @@ var Oscar = (() => {
       ctx.imageSmoothingEnabled = false;
     }
     function drawHud() {
-      const n = foundCount();
-      const stripW = ITEM_IDS.length * 14 + 6;
-      ctx.fillStyle = "rgba(47,38,32,0.55)";
-      ctx.fillRect(6, 6, stripW + 2, 18);
-      ctx.fillStyle = "rgba(251,241,220,0.92)";
-      ctx.fillRect(7, 7, stripW, 16);
-      for (let i = 0; i < ITEM_IDS.length; i++) {
-        const x = 10 + i * 14;
-        const y = 9;
-        if (found[ITEM_IDS[i]]) {
-          drawItemIcon(ctx, ITEM_IDS[i], x + 6, y + 6);
-        } else {
-          ctx.fillStyle = "rgba(107,86,71,0.35)";
-          ctx.fillRect(x + 4, y + 5, 4, 3);
-          ctx.fillRect(x + 5, y + 3, 2, 2);
-        }
-      }
-      if (n > 0) {
-        drawText(ctx, String(n) + " " + TEXT.goal.progress, 6 + stripW + 8, 11, P.paper, 1, "rgba(47,38,32,0.65)");
-      }
       const goalLine = golden ? TEXT.goal.ready : TEXT.goal.lineShort;
-      const gw = Math.min(viewW - 12, textWidth(goalLine, 1) + 8);
-      ctx.fillStyle = "rgba(47,38,32,0.5)";
-      ctx.fillRect(5, GOAL_BAND_Y - 1, gw + 2, 11);
-      ctx.fillStyle = golden ? P.sparkle : P.paper;
-      drawFitted(goalLine, 6 + gw / 2, GOAL_BAND_Y, golden ? P.ink : P.paper, 1);
-      mapButton = { x: viewW - 24, y: 6, w: 18, h: 16 };
-      ctx.fillStyle = "rgba(47,38,32,0.55)";
-      ctx.fillRect(mapButton.x - 1, mapButton.y - 1, mapButton.w + 2, mapButton.h + 2);
-      ctx.fillStyle = P.paper;
-      ctx.fillRect(mapButton.x, mapButton.y, mapButton.w, mapButton.h);
-      ctx.fillStyle = P.grass3;
-      ctx.fillRect(mapButton.x + 2, mapButton.y + 3, 14, 10);
-      ctx.fillStyle = P.path;
-      ctx.fillRect(mapButton.x + 3, mapButton.y + 6, 12, 2);
-      ctx.fillRect(mapButton.x + 8, mapButton.y + 3, 2, 10);
-      ctx.fillStyle = P.wallShade;
-      ctx.fillRect(mapButton.x + 5, mapButton.y + 3, 1, 10);
-      ctx.fillRect(mapButton.x + 12, mapButton.y + 3, 1, 10);
-      {
-        const label = clockText();
-        const cw2 = textWidth(label, 1);
-        const cx2 = viewW - cw2 - 7;
-        const cy2 = 26;
-        ctx.fillStyle = "rgba(47,38,32,0.5)";
-        ctx.fillRect(cx2 - 3, cy2 - 1, cw2 + 6, 11);
-        drawText(ctx, label, cx2, cy2 + 1, P.paper, 1, "rgba(24,17,12,0.5)");
-      }
+      const state = {
+        items: ITEM_IDS,
+        found,
+        clock: clockText(),
+        goal: { text: goalLine, ready: golden }
+      };
+      const list = measureList(ITEM_IDS, 1, viewW);
+      const at = hudLayout(viewW, 1, list);
+      drawChecklist(ctx, at.slots, state, 1);
+      drawGoal(ctx, viewW, at, state, 1);
+      mapButton = drawMapButton(ctx, at, 1);
+      drawClock(ctx, viewW, at, state, 1);
       const p = currentPrompt();
       if (p) {
         const label = p.label;

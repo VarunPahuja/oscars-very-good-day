@@ -6883,11 +6883,11 @@
       this.matrix.compose(this.position, this.quaternion, this.scale);
       const pivot = this.pivot;
       if (pivot !== null) {
-        const px = pivot.x, py = pivot.y, pz = pivot.z;
+        const px2 = pivot.x, py = pivot.y, pz = pivot.z;
         const te = this.matrix.elements;
-        te[12] += px - te[0] * px - te[4] * py - te[8] * pz;
-        te[13] += py - te[1] * px - te[5] * py - te[9] * pz;
-        te[14] += pz - te[2] * px - te[6] * py - te[10] * pz;
+        te[12] += px2 - te[0] * px2 - te[4] * py - te[8] * pz;
+        te[13] += py - te[1] * px2 - te[5] * py - te[9] * pz;
+        te[14] += pz - te[2] * px2 - te[6] * py - te[10] * pz;
       }
       this.matrixWorldNeedsUpdate = true;
     }
@@ -29305,6 +29305,258 @@ void main() {
     }
   }
 
+  // src/game/art.ts
+  function px(ctx, x, y, w, h, c) {
+    ctx.fillStyle = c;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+  function ell(ctx, cx, cy, rx, ry, c) {
+    ctx.fillStyle = c;
+    const r = Math.round(ry);
+    for (let dy = -r; dy <= r; dy++) {
+      const k = 1 - dy * dy / (ry * ry);
+      if (k <= 0) continue;
+      const w = Math.round(rx * Math.sqrt(k));
+      if (w <= 0) continue;
+      ctx.fillRect(Math.round(cx - w), Math.round(cy + dy), w * 2, 1);
+    }
+  }
+  function ballShape(ctx, x, y) {
+    ell(ctx, x, y, 3, 3, P.leaf3);
+    px(ctx, x - 2, y - 2, 2, 1, P.sparkle2);
+    px(ctx, x - 3, y, 1, 2, P.paper);
+    px(ctx, x + 1, y + 1, 2, 1, P.leaf1);
+  }
+  function drawItemIcon(ctx, kind, x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    if (kind === "ball") {
+      ballShape(ctx, 0, 0);
+    } else if (kind === "bone") {
+      px(ctx, -4, -1, 8, 3, P.paper);
+      ell(ctx, -4, -2, 2, 2, P.paper);
+      ell(ctx, -4, 2, 2, 2, P.paper);
+      ell(ctx, 4, -2, 2, 2, P.paper);
+      ell(ctx, 4, 2, 2, 2, P.paper);
+      px(ctx, -3, -1, 6, 1, P.paperEdge);
+    } else if (kind === "sock") {
+      px(ctx, -2, -4, 4, 6, P.heart);
+      px(ctx, -2, 1, 7, 3, P.heart);
+      px(ctx, 1, 2, 4, 1, P.paper);
+      px(ctx, -2, -4, 4, 1, P.paper);
+    } else if (kind === "stick") {
+      px(ctx, -6, 1, 12, 2, P.wood);
+      px(ctx, -6, 1, 3, 1, P.woodDark);
+      px(ctx, 4, 0, 2, 1, P.woodLight);
+    } else if (kind === "pinecone") {
+      ell(ctx, 0, 0, 3.2, 4.4, P.wood);
+      px(ctx, -2, -2, 2, 2, P.woodDark);
+      px(ctx, 1, 0, 2, 2, P.woodDark);
+      px(ctx, -2, 2, 2, 2, P.woodDark);
+      px(ctx, -1, -5, 2, 1, P.leaf1);
+    } else if (kind === "toast") {
+      px(ctx, -4, -3, 8, 6, P.sparkle);
+      px(ctx, -3, -4, 6, 1, P.sparkle);
+      px(ctx, -3, -2, 6, 1, P.paper);
+      px(ctx, -2, 0, 4, 2, P.woodLight);
+    }
+    ctx.restore();
+  }
+
+  // src/game/content/items.ts
+  var FINDS = [
+    { id: "sock", label: "sock", caption: "A SOCK. MINE NOW." },
+    { id: "bone", label: "bone", caption: "BONE. EXCELLENT." },
+    { id: "stick", label: "stick", caption: "THE BEST STICK." },
+    { id: "pinecone", label: "pinecone", caption: "A PINE CONE. CRUNCHY." },
+    { id: "toast", label: "toast", caption: "TOAST. DON'T ASK." },
+    { id: "ball", label: "ball", caption: "THE OLD BALL. FOUND IT." }
+  ];
+  var ITEM_IDS = FINDS.map((f) => f.id);
+  var CAPTIONS = FINDS.reduce((acc, f) => {
+    acc[f.id] = f.caption;
+    return acc;
+  }, {});
+
+  // src/shared/hud.ts
+  var ROW_H = 9;
+  var MAP_BTN_W = 18;
+  var MAP_BTN_H = 16;
+  function measureList(items, u, w) {
+    const longest = items.reduce((m, id) => Math.max(m, textWidth(labelFor(id), 1)), 0) * u;
+    const withIcons = 4 * u + 11 * u + 2 * u + longest + 6 * u;
+    const icons = withIcons <= w * 0.62;
+    const panelW = icons ? withIcons : 4 * u + longest + 8 * u;
+    return { w: Math.round(panelW), h: 9 * u + items.length * ROW_H * u + 4 * u, icons };
+  }
+  function labelFor(id) {
+    const f = FINDS.find((x) => x.id === id);
+    return (f ? f.label : id).toUpperCase();
+  }
+  function hudLayout(w, u, list) {
+    const narrow = w < 200 * u;
+    const btnW = narrow ? 14 : MAP_BTN_W;
+    const btnH = narrow ? 13 : MAP_BTN_H;
+    const slots = { x: 6 * u, y: 6 * u, w: list.w, h: list.h };
+    const map = { x: w - (btnW + 6) * u, y: 6 * u, w: btnW * u, h: btnH * u };
+    const clock = narrow ? { x: 6 * u, y: slots.y + slots.h + 3 * u } : { x: 0, y: map.y + map.h + 4 * u };
+    const goalY = narrow ? clock.y + 12 * u : slots.y + slots.h + 3 * u;
+    return { slots, clock, map, goalY, narrow };
+  }
+  function wrapWords(text, maxW) {
+    const words = text.toUpperCase().split(" ");
+    const rows = [];
+    let row = "";
+    for (const w of words) {
+      const next = row ? row + " " + w : w;
+      if (textWidth(next, 1) > maxW && row) {
+        rows.push(row);
+        row = w;
+      } else {
+        row = next;
+      }
+    }
+    if (row) rows.push(row);
+    return rows;
+  }
+  function drawChecklist(ctx, at, state, u) {
+    const icons = measureList(state.items, u, at.w + 12 * u).icons;
+    const n = state.items.filter((id) => state.found[id]).length;
+    ctx.fillStyle = "rgba(47,38,32,0.74)";
+    ctx.fillRect(at.x - u, at.y - u, at.w + 2 * u, at.h + 2 * u);
+    const head = TEXT.goal.title;
+    const count = n + "/" + state.items.length;
+    ctx.save();
+    ctx.translate(at.x + 4 * u, at.y + 2 * u);
+    ctx.scale(u, u);
+    drawText(ctx, head, 0, 0, P.paperEdge, 1);
+    drawText(ctx, count, at.w / u - 4 - textWidth(count, 1) - 4, 0, n === state.items.length ? P.sparkle : P.paper, 1);
+    ctx.restore();
+    ctx.fillStyle = "rgba(251,241,220,0.22)";
+    ctx.fillRect(at.x + 3 * u, at.y + 11 * u, at.w - 6 * u, u);
+    for (let i = 0; i < state.items.length; i++) {
+      const id = state.items[i];
+      const label = labelFor(id);
+      const has = !!state.found[id];
+      const rowY = at.y + (13 + i * ROW_H) * u;
+      let x = at.x + 4 * u;
+      if (icons) {
+        ctx.save();
+        ctx.translate(x + 5 * u, rowY + 3 * u);
+        ctx.scale(u, u);
+        ctx.globalAlpha = has ? 1 : 0.3;
+        drawItemIcon(ctx, id, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.restore();
+        x += 12 * u;
+      }
+      ctx.save();
+      ctx.translate(x, rowY);
+      ctx.scale(u, u);
+      drawText(ctx, label, 0, 0, has ? "rgba(251,241,220,0.45)" : P.paper, 1);
+      if (has) {
+        ctx.fillStyle = "rgba(251,241,220,0.45)";
+        ctx.fillRect(-1, 3, textWidth(label, 1) + 1, 1);
+      }
+      ctx.restore();
+      if (has) {
+        const tx = at.x + at.w - 7 * u;
+        const ty = rowY + 1 * u;
+        ctx.fillStyle = P.leaf3;
+        ctx.fillRect(tx, ty + 2 * u, u, u);
+        ctx.fillRect(tx + u, ty + 3 * u, u, u);
+        ctx.fillRect(tx + 2 * u, ty + 2 * u, u, u);
+        ctx.fillRect(tx + 3 * u, ty + u, u, u);
+        ctx.fillRect(tx + 4 * u, ty, u, u);
+      }
+    }
+  }
+  function drawClock(ctx, w, at, state, u) {
+    const tw = textWidth(state.clock, 1) * u;
+    const x = at.narrow ? at.clock.x : w - tw - 7 * u;
+    const y = at.clock.y;
+    ctx.fillStyle = "rgba(47,38,32,0.5)";
+    ctx.fillRect(x - 3 * u, y - u, tw + 6 * u, 11 * u);
+    ctx.save();
+    ctx.translate(Math.round(x), y + u);
+    ctx.scale(u, u);
+    drawText(ctx, state.clock, 0, 0, P.paper, 1, "rgba(24,17,12,0.5)");
+    ctx.restore();
+  }
+  function drawMapButton(ctx, at, u) {
+    const b = at.map;
+    const k = b.w / MAP_BTN_W;
+    ctx.fillStyle = "rgba(47,38,32,0.55)";
+    ctx.fillRect(b.x - k, b.y - k, b.w + 2 * k, b.h + 2 * k);
+    ctx.fillStyle = P.paper;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = P.grass3;
+    ctx.fillRect(b.x + 2 * k, b.y + 2 * k, b.w - 4 * k, b.h - 4 * k);
+    ctx.fillStyle = P.water;
+    ctx.fillRect(b.x + 9 * k, b.y + 8 * k, 6 * k, 4 * k);
+    ctx.fillStyle = P.path;
+    ctx.fillRect(b.x + 3 * k, b.y + 9 * k, 12 * k, k);
+    ctx.fillStyle = P.wallShade;
+    ctx.fillRect(b.x + 8 * k, b.y + 2 * k, k, b.h - 4 * k);
+    return b;
+  }
+  function drawPlate(ctx, w, bottom, plate, u) {
+    const padX = 5 * u;
+    const bandW = w - 12 * u;
+    const nameW = textWidth(plate.who, 1) * u + 4 * u;
+    const rows = wrapWords(plate.text, (bandW - padX * 2) / u);
+    const boxH = (6 + rows.length * 9 + 3) * u;
+    const bx2 = 6 * u;
+    const by = bottom - boxH;
+    ctx.globalAlpha = plate.alpha === void 0 ? 1 : Math.max(0, Math.min(1, plate.alpha));
+    ctx.fillStyle = plate.think ? "rgba(47,38,32,0.5)" : "rgba(24,17,12,0.78)";
+    ctx.fillRect(bx2 - 2 * u, by - 2 * u, bandW + 4 * u, boxH + 4 * u);
+    ctx.fillStyle = plate.think ? "rgba(251,241,220,0.3)" : P.paper;
+    ctx.fillRect(bx2, by, nameW, 9 * u);
+    ctx.save();
+    ctx.translate(bx2 + 2 * u, by + u);
+    ctx.scale(u, u);
+    drawText(ctx, plate.who, 0, 0, plate.think ? P.paper : P.ink, 1);
+    ctx.restore();
+    rows.forEach((row, i) => {
+      ctx.save();
+      ctx.translate(bx2 + padX, by + (12 + i * 9) * u);
+      ctx.scale(u, u);
+      drawText(ctx, row, 0, 0, P.paper, 1);
+      ctx.restore();
+    });
+    ctx.globalAlpha = 1;
+    return boxH;
+  }
+  function drawEndCard(ctx, w, h, end, u) {
+    const sc = textWidth(end.headline, 2) * u <= w - 10 * u ? 2 : 1;
+    const headRows = wrapWords(end.headline, (w - 12 * u) / u);
+    const subRows = wrapWords(end.sub, (w - 12 * u) / u);
+    const bandH = (headRows.length * (7 * sc + 3) + subRows.length * 9 + 8) * u;
+    const top = Math.round(h / 2 - bandH / 2);
+    ctx.fillStyle = "rgba(24,17,12,0.72)";
+    ctx.fillRect(0, top, w, bandH);
+    let y = top + 5 * u;
+    for (const row of headRows) {
+      const tw = textWidth(row, sc) * u;
+      ctx.save();
+      ctx.translate(Math.round((w - tw) / 2), y);
+      ctx.scale(u, u);
+      drawText(ctx, row, 0, 0, P.paper, sc);
+      ctx.restore();
+      y += (7 * sc + 3) * u;
+    }
+    for (const row of subRows) {
+      const tw = textWidth(row, 1) * u;
+      ctx.save();
+      ctx.translate(Math.round((w - tw) / 2), y);
+      ctx.scale(u, u);
+      drawText(ctx, row, 0, 0, P.paperEdge, 1);
+      ctx.restore();
+      y += 9 * u;
+    }
+  }
+
   // src3d/props.ts
   var mat = (color) => new MeshLambertMaterial({ color: new Color(color) });
   function block(w, h, d, color, x, y, z) {
@@ -29882,9 +30134,9 @@ void main() {
           const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2 + 1;
           for (let s = 0; s <= steps; s++) {
             const k = s / steps;
-            const px = Math.round(x0 + (x1 - x0) * k);
+            const px2 = Math.round(x0 + (x1 - x0) * k);
             const py = Math.round(y0 + (y1 - y0) * k);
-            g.fillRect((px - 1) * S, (py - 1) * S, 3 * S, 3 * S);
+            g.fillRect((px2 - 1) * S, (py - 1) * S, 3 * S, 3 * S);
           }
         }
       }
@@ -30262,13 +30514,17 @@ void main() {
     earR.position.set(0.3, 0.94, -0.62);
     earR.rotation.z = -0.12;
     const tailRoot = new Group();
-    tailRoot.position.set(0, 0.86, 0.5);
-    const tail = box(0.15, 0.15, 0.56, gold);
-    tail.position.set(0, 0.1, 0.24);
-    const tailTip = box(0.13, 0.13, 0.2, c(feather));
-    tailTip.position.set(0, 0.14, 0.5);
-    tailRoot.add(tail, tailTip);
-    tailRoot.rotation.x = -0.75;
+    tailRoot.position.set(0, 0.82, 0.46);
+    const tailA = box(0.17, 0.17, 0.34, gold);
+    tailA.position.set(0, 0.06, 0.15);
+    const tailB = box(0.15, 0.15, 0.34, goldDark);
+    tailB.position.set(0, 0.2, 0.4);
+    tailB.rotation.x = -0.35;
+    const tailTip = box(0.14, 0.14, 0.24, c(feather));
+    tailTip.position.set(0, 0.36, 0.6);
+    tailTip.rotation.x = -0.55;
+    tailRoot.add(tailA, tailB, tailTip);
+    tailRoot.rotation.x = -0.5;
     const legs = [];
     for (const [lx, lz] of [[-0.22, -0.34], [0.22, -0.34], [-0.22, 0.34], [0.22, 0.34]]) {
       const leg = box(0.16, 0.46, 0.16, gold);
@@ -30278,7 +30534,9 @@ void main() {
       legs.push(leg);
       oscar.add(leg, paw);
     }
-    oscar.add(body, haunch, chest, featherL, featherR, neck, head, skull, muzzle, nose, eyeL, eyeR, earL, earR, tailRoot);
+    const rump = box(0.34, 0.22, 0.1, c(feather));
+    rump.position.set(0, 0.62, 0.52);
+    oscar.add(body, haunch, chest, featherL, featherR, neck, head, skull, muzzle, nose, eyeL, eyeR, earL, earR, rump, tailRoot);
     oscar.position.set(wx(LANDMARKS.houseDoor.x), 0, wz(LANDMARKS.houseDoor.y + 4));
     scene.add(oscar);
     function lookFor(l) {
@@ -30347,6 +30605,7 @@ void main() {
     }
     let plate = null;
     let mapOpen = false;
+    let firstPerson = false;
     function dwellFor(text) {
       return Math.max(1.2, Math.min(4, 0.6 + text.length * 0.048));
     }
@@ -30390,6 +30649,13 @@ void main() {
       keys.add(e.key.toLowerCase());
       if (e.key.toLowerCase() === "m") {
         mapOpen = !mapOpen;
+        e.preventDefault();
+        return;
+      }
+      if (e.key.toLowerCase() === "v" && !mapOpen) {
+        firstPerson = !firstPerson;
+        oscar.visible = !firstPerson;
+        started = false;
         e.preventDefault();
         return;
       }
@@ -30455,6 +30721,16 @@ void main() {
     const desired = new Vector3();
     const raycaster = new Raycaster();
     function updateCamera(dt, first) {
+      if (firstPerson) {
+        camera.position.set(player.x, 0.98, player.z);
+        camera.lookAt(
+          player.x - Math.sin(yaw) * 8,
+          0.92,
+          player.z - Math.cos(yaw) * 8
+        );
+        camPos.copy(camera.position);
+        return;
+      }
       const pt = { x: player.x + MAP_W / 2, y: player.z + MAP_H / 2 };
       const room = ROOMS.find((r) => pt.x > r.x0 && pt.x < r.x1 && pt.y > r.y0 && pt.y < r.y1) || null;
       const indoors = room !== null;
@@ -30683,8 +30959,8 @@ void main() {
         box2(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y0 + 1, P.roof);
       }
       const markers = [];
-      const mark2 = (px, py, half) => {
-        markers.push({ x: px - half - 1, y: py - half - 1, w: half * 2 + 3, h: half * 2 + 3 });
+      const mark2 = (px2, py, half) => {
+        markers.push({ x: px2 - half - 1, y: py - half - 1, w: half * 2 + 3, h: half * 2 + 3 });
       };
       for (const sp of spots) mark2(X(sp.x + MAP_W / 2), Y(sp.z + MAP_H / 2), dot + 1);
       for (const m of family) if (present(m)) mark2(X(m.x + MAP_W / 2), Y(m.z + MAP_H / 2), m.id === "human" ? dot + 2 : dot - 1);
@@ -30708,18 +30984,18 @@ void main() {
             [6, -11]
           ];
           for (const [dx, dy] of tries) {
-            const px = lx + dx;
+            const px2 = lx + dx;
             const py = ly + dy;
-            if (px < ox + 2 || px + tw + 2 > ox + mw - 2) continue;
+            if (px2 < ox + 2 || px2 + tw + 2 > ox + mw - 2) continue;
             if (py < oy + 2 || py + 9 > oy + mh - 2) continue;
-            if (clash({ x: px - 2, y: py - 1, w: tw + 4, h: 9 })) continue;
-            placed.push({ x: px - 2, y: py - 1, w: tw + 4, h: 9 });
+            if (clash({ x: px2 - 2, y: py - 1, w: tw + 4, h: 9 })) continue;
+            placed.push({ x: px2 - 2, y: py - 1, w: tw + 4, h: 9 });
             if (plate2) {
               hctx.fillStyle = "rgba(47,38,32,0.6)";
-              hctx.fillRect(px - 2, py - 1, tw + 4, 9);
-              drawText(hctx, text, px, py, P.paper, 1);
+              hctx.fillRect(px2 - 2, py - 1, tw + 4, 9);
+              drawText(hctx, text, px2, py, P.paper, 1);
             } else {
-              drawText(hctx, text, px, py, P.paperEdge, 1, "rgba(47,38,32,0.75)");
+              drawText(hctx, text, px2, py, P.paperEdge, 1, "rgba(47,38,32,0.75)");
             }
             return;
           }
@@ -30729,19 +31005,19 @@ void main() {
         name("POND", X(POND.tx - 3), Y(POND.ty - POND.ry) - 12, false);
       }
       for (const sp of spots) {
-        const px = X(sp.x + MAP_W / 2);
+        const px2 = X(sp.x + MAP_W / 2);
         const py = Y(sp.z + MAP_H / 2);
         const s2 = dot + 1;
         hctx.fillStyle = P.panel;
-        hctx.fillRect(px - s2, py - s2, s2 * 2 + 1, s2 * 2 + 1);
+        hctx.fillRect(px2 - s2, py - s2, s2 * 2 + 1, s2 * 2 + 1);
         if (sp.found) {
           hctx.fillStyle = P.sparkle;
-          hctx.fillRect(px - s2 + 1, py - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
+          hctx.fillRect(px2 - s2 + 1, py - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
         } else {
           hctx.fillStyle = P.paper;
-          hctx.fillRect(px - s2 + 1, py - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
+          hctx.fillRect(px2 - s2 + 1, py - s2 + 1, s2 * 2 - 1, s2 * 2 - 1);
           hctx.fillStyle = P.inkSoft;
-          hctx.fillRect(px, py, 1, 1);
+          hctx.fillRect(px2, py, 1, 1);
         }
       }
       for (const m of family) {
@@ -30804,73 +31080,22 @@ void main() {
         drawMap();
         return;
       }
-      {
-        const slot = 10;
-        const stripW = spots.length * slot + 4;
-        hctx.fillStyle = "rgba(24,17,12,0.55)";
-        hctx.fillRect(3, 3, stripW, 14);
-        spots.forEach((sp, i) => {
-          hctx.fillStyle = sp.found ? P.paper : "rgba(251,241,220,0.25)";
-          hctx.fillRect(6 + i * slot, 6, slot - 3, 8);
-        });
-      }
-      if (ended) {
-        const line = "THAT WAS A GOOD DAY";
-        const sub = "SIX LITTLE THINGS. ONE PILE.";
-        const sc = textWidth(line, 2) <= internalW - 10 ? 2 : 1;
-        const headRows = wrap(line, internalW - 12);
-        const subRows = wrap(sub, internalW - 12);
-        const bandH = headRows.length * (7 * sc + 3) + subRows.length * 9 + 8;
-        const top = Math.round(internalH / 2 - bandH / 2);
-        hctx.fillStyle = "rgba(24,17,12,0.72)";
-        hctx.fillRect(0, top, internalW, bandH);
-        let y2 = top + 5;
-        for (const row of headRows) {
-          drawText(hctx, row, Math.round((internalW - textWidth(row, sc)) / 2), y2, P.paper, sc);
-          y2 += 7 * sc + 3;
-        }
-        for (const row of subRows) {
-          drawText(hctx, row, Math.round((internalW - textWidth(row, 1)) / 2), y2, P.paperEdge, 1);
-          y2 += 9;
-        }
-      }
-      if (plate) {
-        const padX = 5;
-        const bandW = internalW - 12;
-        const nameW = textWidth(plate.who, 1) + 4;
-        const words = wrap(plate.text, bandW - padX * 2);
-        const boxH = 6 + words.length * 9 + 3;
-        const bx2 = 6;
-        const by = internalH - boxH - 5;
-        hctx.globalAlpha = Math.min(1, plate.life / 0.35);
-        hctx.fillStyle = "rgba(24,17,12,0.72)";
-        hctx.fillRect(bx2 - 2, by - 2, bandW + 4, boxH + 4);
-        hctx.fillStyle = P.paper;
-        hctx.fillRect(bx2, by, nameW, 9);
-        drawText(hctx, plate.who, bx2 + 2, by + 1, P.ink, 1);
-        words.forEach((w2, i) => drawText(hctx, w2, bx2 + padX, by + 12 + i * 9, P.paper, 1));
-        hctx.globalAlpha = 1;
-      }
-      const mbW = 18;
-      const mbH = 16;
-      mapButton = { x: internalW - mbW - 4, y: 3, w: mbW, h: mbH };
-      hctx.fillStyle = "rgba(24,17,12,0.55)";
-      hctx.fillRect(mapButton.x, mapButton.y, mbW, mbH);
-      hctx.fillStyle = P.paperEdge;
-      hctx.fillRect(mapButton.x + 2, mapButton.y + 3, 14, 10);
-      hctx.fillStyle = P.inkSoft;
-      hctx.fillRect(mapButton.x + 8, mapButton.y + 3, 1, 10);
-      hctx.fillStyle = P.leaf3;
-      hctx.fillRect(mapButton.x + 4, mapButton.y + 6, 3, 3);
-      hctx.fillStyle = P.water;
-      hctx.fillRect(mapButton.x + 10, mapButton.y + 8, 4, 3);
-      const label = clockText();
-      const w = textWidth(label, 1);
-      const x = internalW - w - 4;
-      const y = mapButton.y + mbH + 4;
-      hctx.fillStyle = "rgba(24,17,12,0.55)";
-      hctx.fillRect(x - 3, y - 2, w + 6, 11);
-      drawText(hctx, label, x, y, P.paper);
+      const u = 1;
+      const state = {
+        items: spots.map((sp) => sp.item),
+        found: Object.fromEntries(spots.map((sp) => [sp.item, sp.found])),
+        clock: clockText(),
+        goal: null,
+        plate: plate ? { who: plate.who, text: plate.text, think: false, alpha: Math.min(1, plate.life / 0.35) } : null,
+        end: ended ? { headline: TEXT.ending.headline, sub: TEXT.ending.line } : null
+      };
+      const list = measureList(state.items, u, internalW);
+      const at = hudLayout(internalW, u, list);
+      drawChecklist(hctx, at.slots, state, u);
+      drawClock(hctx, internalW, at, state, u);
+      mapButton = drawMapButton(hctx, at, u);
+      if (state.end) drawEndCard(hctx, internalW, internalH, state.end, u);
+      if (state.plate) drawPlate(hctx, internalW, internalH - 5 * u, state.plate, u);
     }
     const clock = new Clock();
     let started = false;
@@ -30910,8 +31135,8 @@ void main() {
         haunch.position.y = 0.6 + Math.sin(performance.now() / 700) * 0.012;
       }
       const wag = Math.sin(performance.now() / (fwd !== 0 || strafe !== 0 ? 90 : 190));
-      tailRoot.rotation.z = wag * 0.5;
-      tailRoot.rotation.x = -0.75 + Math.sin(performance.now() / 400) * 0.08;
+      tailRoot.rotation.z = wag * 0.55;
+      tailRoot.rotation.x = -0.5 + Math.sin(performance.now() / 400) * 0.1;
       earL.rotation.x = Math.sin(performance.now() / 300) * 0.08;
       earR.rotation.x = Math.sin(performance.now() / 300 + 1) * 0.08;
       let diff = player.face - oscar.rotation.y;
@@ -30962,6 +31187,7 @@ void main() {
       }),
       talk: () => tryTalk(),
       map: () => mapOpen,
+      firstPerson: () => firstPerson,
       toggleMap: () => {
         mapOpen = !mapOpen;
       },

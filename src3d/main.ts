@@ -11,6 +11,10 @@ import {
     MAP_W, MAP_H, HOUSE, GARDEN, ROOMS, ROOM_DOORS, POND, PATHS, TREES, BUSHES, LANDMARKS,
 } from '../src/game/content/layout';
 import { TEXT } from '../src/game/content/text';
+import { ITEM_IDS } from '../src/game/content/items';
+import {
+    hudLayout, measureList, drawChecklist, drawClock, drawMapButton, drawPlate, drawEndCard, type HudState,
+} from '../src/shared/hud';
 import { P } from '../src/game/palette';
 import { drawText, textWidth } from '../src/game/font';
 import { buildProps, oneProp } from './props';
@@ -620,14 +624,20 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     const earR = box(0.15, 0.34, 0.2, c(coatDark));
     earR.position.set(0.3, 0.94, -0.62);
     earR.rotation.z = -0.12;
+    // The tail: a plume carried up and back, so from behind it reads as a tail
+    // and not as the back of a box. Three segments, cream at the tip.
     const tailRoot = new THREE.Group();
-    tailRoot.position.set(0, 0.86, 0.5);
-    const tail = box(0.15, 0.15, 0.56, gold);
-    tail.position.set(0, 0.1, 0.24);
-    const tailTip = box(0.13, 0.13, 0.2, c(feather));
-    tailTip.position.set(0, 0.14, 0.5);
-    tailRoot.add(tail, tailTip);
-    tailRoot.rotation.x = -0.75;
+    tailRoot.position.set(0, 0.82, 0.46);
+    const tailA = box(0.17, 0.17, 0.34, gold);
+    tailA.position.set(0, 0.06, 0.15);
+    const tailB = box(0.15, 0.15, 0.34, goldDark);
+    tailB.position.set(0, 0.2, 0.4);
+    tailB.rotation.x = -0.35;
+    const tailTip = box(0.14, 0.14, 0.24, c(feather));
+    tailTip.position.set(0, 0.36, 0.6);
+    tailTip.rotation.x = -0.55;
+    tailRoot.add(tailA, tailB, tailTip);
+    tailRoot.rotation.x = -0.5;
 
     const legs: THREE.Mesh[] = [];
     for (const [lx, lz] of [[-0.22, -0.34], [0.22, -0.34], [-0.22, 0.34], [0.22, 0.34]]) {
@@ -638,7 +648,9 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         legs.push(leg);
         oscar.add(leg, paw);
     }
-    oscar.add(body, haunch, chest, featherL, featherR, neck, head, skull, muzzle, nose, eyeL, eyeR, earL, earR, tailRoot);
+    const rump = box(0.34, 0.22, 0.1, c(feather));
+    rump.position.set(0, 0.62, 0.52);
+    oscar.add(body, haunch, chest, featherL, featherR, neck, head, skull, muzzle, nose, eyeL, eyeR, earL, earR, rump, tailRoot);
     // He starts on the path outside the front door, not in the doorway.
     oscar.position.set(wx(LANDMARKS.houseDoor.x), 0, wz(LANDMARKS.houseDoor.y + 4));
     scene.add(oscar);
@@ -737,6 +749,8 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
 
     /** The map: off until he asks for it. */
     let mapOpen = false;
+    /** First person: his own eyes, on V. */
+    let firstPerson = false;
 
     function dwellFor(text: string): number {
         return Math.max(1.2, Math.min(4, 0.6 + text.length * 0.048));
@@ -782,6 +796,13 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     const onKeyDown = (e: KeyboardEvent): void => {
         keys.add(e.key.toLowerCase());
         if (e.key.toLowerCase() === 'm') { mapOpen = !mapOpen; e.preventDefault(); return; }
+        if (e.key.toLowerCase() === 'v' && !mapOpen) {
+            firstPerson = !firstPerson;
+            oscar.visible = !firstPerson;
+            started = false;          // snap rather than swoop between cameras
+            e.preventDefault();
+            return;
+        }
         if (e.key === 'Escape' && mapOpen) { mapOpen = false; return; }
         if (mapOpen) return;
         if (e.key === ' ' || e.key === 'Enter') tryTalk();
@@ -845,6 +866,18 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     const raycaster = new THREE.Raycaster();
 
     function updateCamera(dt: number, first: boolean): void {
+        if (firstPerson) {
+            // His own eyes: at his head, looking where the camera was looking.
+            // Oscar is out of the picture, so nothing blocks the room.
+            camera.position.set(player.x, 0.98, player.z);
+            camera.lookAt(
+                player.x - Math.sin(yaw) * 8,
+                0.92,
+                player.z - Math.cos(yaw) * 8,
+            );
+            camPos.copy(camera.position);
+            return;
+        }
         // Close enough that he fills a good share of the frame, high enough to see
         // over the walls into a room, and behind him so the world turns around him.
         // Indoors the camera lifts above the wall tops so it looks into the room
@@ -1260,84 +1293,26 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     function drawHud(): void {
         hctx.clearRect(0, 0, internalW, internalH);
         if (mapOpen) { drawMap(); return; }
-
-        // The six, in the corner: a filled box for each one he has.
-        {
-            const slot = 10;
-            const stripW = spots.length * slot + 4;
-            hctx.fillStyle = 'rgba(24,17,12,0.55)';
-            hctx.fillRect(3, 3, stripW, 14);
-            spots.forEach((sp, i) => {
-                hctx.fillStyle = sp.found ? P.paper : 'rgba(251,241,220,0.25)';
-                hctx.fillRect(6 + i * slot, 6, slot - 3, 8);
-            });
-        }
-
-        if (ended) {
-            const line = 'THAT WAS A GOOD DAY';
-            const sub = 'SIX LITTLE THINGS. ONE PILE.';
-            const sc = textWidth(line, 2) <= internalW - 10 ? 2 : 1;
-            const headRows = wrap(line, internalW - 12);
-            const subRows = wrap(sub, internalW - 12);
-            const bandH = headRows.length * (7 * sc + 3) + subRows.length * 9 + 8;
-            const top = Math.round(internalH / 2 - bandH / 2);
-            hctx.fillStyle = 'rgba(24,17,12,0.72)';
-            hctx.fillRect(0, top, internalW, bandH);
-            let y = top + 5;
-            for (const row of headRows) {
-                drawText(hctx, row, Math.round((internalW - textWidth(row, sc)) / 2), y, P.paper, sc);
-                y += 7 * sc + 3;
-            }
-            for (const row of subRows) {
-                drawText(hctx, row, Math.round((internalW - textWidth(row, 1)) / 2), y, P.paperEdge, 1);
-                y += 9;
-            }
-        }
-
-        if (plate) {
-            // A band across the bottom, inset a little: the name on its own row,
-            // then the line flowing at the full width of the band. On a phone this
-            // is the difference between a sentence and two words a line.
-            const padX = 5;
-            const bandW = internalW - 12;
-            const nameW = textWidth(plate.who, 1) + 4;
-            const words = wrap(plate.text, bandW - padX * 2);
-            const boxH = 6 + words.length * 9 + 3;
-            const bx = 6;
-            const by = internalH - boxH - 5;
-            hctx.globalAlpha = Math.min(1, plate.life / 0.35);
-            hctx.fillStyle = 'rgba(24,17,12,0.72)';
-            hctx.fillRect(bx - 2, by - 2, bandW + 4, boxH + 4);
-            hctx.fillStyle = P.paper;
-            hctx.fillRect(bx, by, nameW, 9);
-            drawText(hctx, plate.who, bx + 2, by + 1, P.ink, 1);
-            words.forEach((w, i) => drawText(hctx, w, bx + padX, by + 12 + i * 9, P.paper, 1));
-            hctx.globalAlpha = 1;
-        }
-        // The map, always one tap or one key away, and the clock tucked under it.
-        const mbW = 18;
-        const mbH = 16;
-        mapButton = { x: internalW - mbW - 4, y: 3, w: mbW, h: mbH };
-        hctx.fillStyle = 'rgba(24,17,12,0.55)';
-        hctx.fillRect(mapButton.x, mapButton.y, mbW, mbH);
-        // A folded map: one sheet, creased down the middle, with a bit of land and
-        // a bit of water on it.
-        hctx.fillStyle = P.paperEdge;
-        hctx.fillRect(mapButton.x + 2, mapButton.y + 3, 14, 10);
-        hctx.fillStyle = P.inkSoft;
-        hctx.fillRect(mapButton.x + 8, mapButton.y + 3, 1, 10);
-        hctx.fillStyle = P.leaf3;
-        hctx.fillRect(mapButton.x + 4, mapButton.y + 6, 3, 3);
-        hctx.fillStyle = P.water;
-        hctx.fillRect(mapButton.x + 10, mapButton.y + 8, 4, 3);
-
-        const label = clockText();
-        const w = textWidth(label, 1);
-        const x = internalW - w - 4;
-        const y = mapButton.y + mbH + 4;
-        hctx.fillStyle = 'rgba(24,17,12,0.55)';
-        hctx.fillRect(x - 3, y - 2, w + 6, 11);
-        drawText(hctx, label, x, y, P.paper);
+        // One HUD, shared with the 2D build: the slots, the clock, the map
+        // button, the plate and the end card all come from src/shared/hud.
+        const u = 1;
+        const state: HudState = {
+            items: spots.map((sp) => sp.item),
+            found: Object.fromEntries(spots.map((sp) => [sp.item, sp.found])),
+            clock: clockText(),
+            goal: null,
+            plate: plate
+                ? { who: plate.who, text: plate.text, think: false, alpha: Math.min(1, plate.life / 0.35) }
+                : null,
+            end: ended ? { headline: TEXT.ending.headline, sub: TEXT.ending.line } : null,
+        };
+        const list = measureList(state.items, u, internalW);
+        const at = hudLayout(internalW, u, list);
+        drawChecklist(hctx, at.slots, state, u);
+        drawClock(hctx, internalW, at, state, u);
+        mapButton = drawMapButton(hctx, at, u);
+        if (state.end) drawEndCard(hctx, internalW, internalH, state.end, u);
+        if (state.plate) drawPlate(hctx, internalW, internalH - 5 * u, state.plate, u);
     }
 
     /* --------------------------------------------------------------------- loop */
@@ -1384,8 +1359,8 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         }
         // The tail never stops.
         const wag = Math.sin(performance.now() / (fwd !== 0 || strafe !== 0 ? 90 : 190));
-        tailRoot.rotation.z = wag * 0.5;
-        tailRoot.rotation.x = -0.75 + Math.sin(performance.now() / 400) * 0.08;
+        tailRoot.rotation.z = wag * 0.55;
+        tailRoot.rotation.x = -0.5 + Math.sin(performance.now() / 400) * 0.1;
         earL.rotation.x = Math.sin(performance.now() / 300) * 0.08;
         earR.rotation.x = Math.sin(performance.now() / 300 + 1) * 0.08;
         // Face the way he is going, damped.
@@ -1447,6 +1422,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         }),
         talk: () => tryTalk(),
         map: () => mapOpen,
+        firstPerson: () => firstPerson,
         toggleMap: () => { mapOpen = !mapOpen; },
         setClock: (m: number) => { dayMinutes = m; },
         teleport: (x: number, z: number) => { player.x = x; player.z = z; },

@@ -12,6 +12,7 @@ import { BUTTERFLIES, GARDEN, HOUSE, PATHS, POND, TREES } from './content/layout
 import { AGENDA } from './content/agenda';
 import { CALLER_ID, CAST, MEETING_SPOT, type Beat, type Character, type Effect } from './content/people';
 import { TEXT } from './content/text';
+import { hudLayout, measureList, drawChecklist, drawGoal, drawClock, drawMapButton, type HudState } from '../shared/hud';
 
 type Mode = 'title' | 'play' | 'ending' | 'endcard';
 
@@ -1079,65 +1080,21 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
     }
 
     function drawHud(): void {
-        // Six slots, top-left.
-        const n = foundCount();
-        const stripW = ITEM_IDS.length * 14 + 6;
-        ctx.fillStyle = 'rgba(47,38,32,0.55)';
-        ctx.fillRect(6, 6, stripW + 2, 18);
-        ctx.fillStyle = 'rgba(251,241,220,0.92)';
-        ctx.fillRect(7, 7, stripW, 16);
-        for (let i = 0; i < ITEM_IDS.length; i++) {
-            const x = 10 + i * 14;
-            const y = 9;
-            if (found[ITEM_IDS[i]]) {
-                drawItemIcon(ctx, ITEM_IDS[i], x + 6, y + 6);
-            } else {
-                ctx.fillStyle = 'rgba(107,86,71,0.35)';
-                ctx.fillRect(x + 4, y + 5, 4, 3);
-                ctx.fillRect(x + 5, y + 3, 2, 2);
-            }
-        }
-        if (n > 0) {
-            drawText(ctx, String(n) + ' ' + TEXT.goal.progress, 6 + stripW + 8, 11, P.paper, 1, 'rgba(47,38,32,0.65)');
-        }
-
-        // The job for the day, in its own band under the counter, so it never
-        // sits on a line of dialogue.
-        // Tucked under the counter and left aligned: the middle of the top of
-        // the screen belongs to the scene, not to a banner.
+        // The HUD is shared with the 3D build (src/shared/hud): slots, clock,
+        // map button and goal band in one place, so the two builds cannot drift.
         const goalLine = golden ? TEXT.goal.ready : TEXT.goal.lineShort;
-        const gw = Math.min(viewW - 12, textWidth(goalLine, 1) + 8);
-        ctx.fillStyle = 'rgba(47,38,32,0.5)';
-        ctx.fillRect(5, GOAL_BAND_Y - 1, gw + 2, 11);
-        ctx.fillStyle = golden ? P.sparkle : P.paper;
-        drawFitted(goalLine, 6 + gw / 2, GOAL_BAND_Y, golden ? P.ink : P.paper, 1);
-
-        // The map, always one tap or one key away.
-        mapButton = { x: viewW - 24, y: 6, w: 18, h: 16 };
-        ctx.fillStyle = 'rgba(47,38,32,0.55)';
-        ctx.fillRect(mapButton.x - 1, mapButton.y - 1, mapButton.w + 2, mapButton.h + 2);
-        ctx.fillStyle = P.paper;
-        ctx.fillRect(mapButton.x, mapButton.y, mapButton.w, mapButton.h);
-        // A folded map: three panels with a crease.
-        ctx.fillStyle = P.grass3;
-        ctx.fillRect(mapButton.x + 2, mapButton.y + 3, 14, 10);
-        ctx.fillStyle = P.path;
-        ctx.fillRect(mapButton.x + 3, mapButton.y + 6, 12, 2);
-        ctx.fillRect(mapButton.x + 8, mapButton.y + 3, 2, 10);
-        ctx.fillStyle = P.wallShade;
-        ctx.fillRect(mapButton.x + 5, mapButton.y + 3, 1, 10);
-        ctx.fillRect(mapButton.x + 12, mapButton.y + 3, 1, 10);
-
-        // The clock, tucked under the map button: small, quiet, out of the way.
-        {
-            const label = clockText();
-            const cw2 = textWidth(label, 1);
-            const cx2 = viewW - cw2 - 7;
-            const cy2 = 26;
-            ctx.fillStyle = 'rgba(47,38,32,0.5)';
-            ctx.fillRect(cx2 - 3, cy2 - 1, cw2 + 6, 11);
-            drawText(ctx, label, cx2, cy2 + 1, P.paper, 1, 'rgba(24,17,12,0.5)');
-        }
+        const state: HudState = {
+            items: ITEM_IDS,
+            found,
+            clock: clockText(),
+            goal: { text: goalLine, ready: golden },
+        };
+        const list = measureList(ITEM_IDS, 1, viewW);
+        const at = hudLayout(viewW, 1, list);
+        drawChecklist(ctx, at.slots, state, 1);
+        drawGoal(ctx, viewW, at, state, 1);
+        mapButton = drawMapButton(ctx, at, 1);
+        drawClock(ctx, viewW, at, state, 1);
 
         const p = currentPrompt();
         if (p) {
