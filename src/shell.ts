@@ -34,7 +34,13 @@ function remember(build: Build): void {
 }
 
 function paintSwitch(): void {
-    for (const b of buttons) {
+    // The map takes the whole screen, so the switch gets out of its way.
+window.addEventListener('oscar-map', (e) => {
+    const open = (e as CustomEvent).detail === true;
+    document.body.classList.toggle('map-open', open);
+});
+
+for (const b of buttons) {
         const on = b.dataset.build === current;
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
         b.classList.toggle('on', on);

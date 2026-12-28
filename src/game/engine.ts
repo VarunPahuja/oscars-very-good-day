@@ -1396,6 +1396,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         }
         if (k === 'm') {
             mapOpen = !mapOpen;
+            window.dispatchEvent(new CustomEvent('oscar-map', { detail: mapOpen }));
             ev.preventDefault();
             return;
         }

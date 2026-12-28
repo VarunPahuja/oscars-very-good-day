@@ -31033,6 +31033,7 @@ void main() {
       keys.add(e.key.toLowerCase());
       if (e.key.toLowerCase() === "m") {
         mapOpen = !mapOpen;
+        window.dispatchEvent(new CustomEvent("oscar-map", { detail: mapOpen }));
         e.preventDefault();
         return;
       }
@@ -31066,6 +31067,7 @@ void main() {
       const iy = (e.clientY - box2.top) / Math.max(1, box2.height) * internalH;
       if (mapOpen) {
         mapOpen = false;
+        window.dispatchEvent(new CustomEvent("oscar-map", { detail: false }));
         return;
       }
       if (mapButton && ix > mapButton.x - 3 && ix < mapButton.x + mapButton.w + 3 && iy > mapButton.y - 3 && iy < mapButton.y + mapButton.h + 3) {

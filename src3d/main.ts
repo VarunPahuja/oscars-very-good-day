@@ -828,7 +828,12 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     const keys = new Set<string>();
     const onKeyDown = (e: KeyboardEvent): void => {
         keys.add(e.key.toLowerCase());
-        if (e.key.toLowerCase() === 'm') { mapOpen = !mapOpen; e.preventDefault(); return; }
+        if (e.key.toLowerCase() === 'm') {
+            mapOpen = !mapOpen;
+            window.dispatchEvent(new CustomEvent('oscar-map', { detail: mapOpen }));
+            e.preventDefault();
+            return;
+        }
         if (e.key.toLowerCase() === 'v' && !mapOpen) {
             firstPerson = !firstPerson;
             oscar.visible = !firstPerson;
@@ -854,7 +859,11 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         const box = canvas.getBoundingClientRect();
         const ix = ((e.clientX - box.left) / Math.max(1, box.width)) * internalW;
         const iy = ((e.clientY - box.top) / Math.max(1, box.height)) * internalH;
-        if (mapOpen) { mapOpen = false; return; }
+        if (mapOpen) {
+            mapOpen = false;
+            window.dispatchEvent(new CustomEvent('oscar-map', { detail: false }));
+            return;
+        }
         if (mapButton && ix > mapButton.x - 3 && ix < mapButton.x + mapButton.w + 3
             && iy > mapButton.y - 3 && iy < mapButton.y + mapButton.h + 3) {
             mapOpen = true;
