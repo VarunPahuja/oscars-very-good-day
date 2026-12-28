@@ -1808,7 +1808,8 @@ var Oscar = (() => {
         build: "slim",
         hairStyle: "bald",
         old: true,
-        glasses: true
+        glasses: true,
+        frown: true
       },
       who: "oscar",
       beats: [
@@ -2097,7 +2098,7 @@ var Oscar = (() => {
     const oscarMark = (x, y, d) => {
       ctx.fillStyle = P.panel;
       ctx.fillRect(x - d, y - d, d * 2 + 1, d * 2 + 1);
-      ctx.fillStyle = Math.sin(performance.now() / 180) > 0 ? P.coatHi : P.fur;
+      ctx.fillStyle = P.fur;
       ctx.fillRect(x - d + 1, y - d + 1, d * 2 - 1, d * 2 - 1);
       ctx.fillStyle = P.furDeep;
       ctx.fillRect(x - 1, y - 1, 3, 3);

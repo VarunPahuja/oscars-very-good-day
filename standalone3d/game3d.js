@@ -29478,7 +29478,7 @@ void main() {
     const oscarMark = (x, y, d) => {
       ctx.fillStyle = P.panel;
       ctx.fillRect(x - d, y - d, d * 2 + 1, d * 2 + 1);
-      ctx.fillStyle = Math.sin(performance.now() / 180) > 0 ? P.coatHi : P.fur;
+      ctx.fillStyle = P.fur;
       ctx.fillRect(x - d + 1, y - d + 1, d * 2 - 1, d * 2 - 1);
       ctx.fillStyle = P.furDeep;
       ctx.fillRect(x - 1, y - 1, 3, 3);
@@ -31492,6 +31492,15 @@ void main() {
         familyWalking = on;
       },
       // A line-up, for looking at all seven at once while working on them.
+      camera: () => ({
+        x: camera.position.x,
+        y: camera.position.y,
+        z: camera.position.z,
+        tx: camTarget.x,
+        ty: camTarget.y,
+        tz: camTarget.z,
+        player: { x: player.x, z: player.z }
+      }),
       lineUp: () => {
         family.forEach((m, i) => {
           const x = player.x + (i - (family.length - 1) / 2) * 0.9;

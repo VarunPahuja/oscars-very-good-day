@@ -232,7 +232,9 @@ export function drawMap(ctx: CanvasRenderingContext2D, w: number, h: number, u: 
     const oscarMark = (x: number, y: number, d: number): void => {
         ctx.fillStyle = P.panel;
         ctx.fillRect(x - d, y - d, d * 2 + 1, d * 2 + 1);
-        ctx.fillStyle = Math.sin(performance.now() / 180) > 0 ? P.coatHi : P.fur;
+        // One colour, not a pulse: the key below is the same drawing, so a marker
+        // that changes colour would leave the key lying at half its frames.
+        ctx.fillStyle = P.fur;
         ctx.fillRect(x - d + 1, y - d + 1, d * 2 - 1, d * 2 - 1);
         ctx.fillStyle = P.furDeep;
         ctx.fillRect(x - 1, y - 1, 3, 3);

@@ -1314,6 +1314,11 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         look: (y: number) => { yaw = y; },
         walk: (on: boolean) => { familyWalking = on; },
         // A line-up, for looking at all seven at once while working on them.
+        camera: () => ({
+            x: camera.position.x, y: camera.position.y, z: camera.position.z,
+            tx: camTarget.x, ty: camTarget.y, tz: camTarget.z,
+            player: { x: player.x, z: player.z },
+        }),
         lineUp: () => {
             family.forEach((m, i) => {
                 const x = player.x + (i - (family.length - 1) / 2) * 0.9;
