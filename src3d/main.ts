@@ -742,9 +742,24 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     /** First person: his own eyes, on V. */
     let firstPerson = false;
 
+    /** Lines said but not yet shown, in the order they were said. */
+    const waiting: { who: string; text: string }[] = [];
+    /** What happens when the last waiting line has been pressed away. */
+    let afterLastLine: (() => void) | null = null;
+
     function say(who: string, text: string): void {
-        // The line types out and then stays. Nothing closes it but a press.
+        // One line on screen at a time. If one is up, this waits behind it.
+        if (plate) { waiting.push({ who, text }); return; }
         plate = { who, text, typing: newTyping(text) };
+    }
+
+    /** Show the next line, or run the beat's finish if that was the last one. */
+    function nextLine(): void {
+        const n = waiting.shift();
+        if (n) { plate = { who: n.who, text: n.text, typing: newTyping(n.text) }; return; }
+        const f = afterLastLine;
+        afterLastLine = null;
+        if (f) f();
     }
 
     function tryTalk(): void {
@@ -756,6 +771,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
                 return;
             }
             plate = null;
+            nextLine();
             return;
         }
         for (const sp of spots) {
@@ -804,28 +820,32 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
      */
     function runBeat(m: FamilyMember, by: 'oscar' | 'them', first = true): void {
         const { events }: { events: BeatEvent[] } = beginBeat(m.def, m.beats, by, first);
+        waiting.length = 0;
+        afterLastLine = null;
+        // Every line the beat will say goes into the queue now, in order, and
+        // the queue only moves when he presses. No timers: a line that arrived
+        // on a clock would be the game talking over itself.
         for (const ev of events) {
-            window.setTimeout(() => {
-                switch (ev.kind) {
-                    case 'they-say':
-                    case 'their-line':
-                        say(ev.who, ev.text);
-                        break;
-                    case 'oscar-ask':
-                    case 'oscar-caption':
-                        say('OSCAR', ev.text);
-                        break;
-                    case 'effect':
-                        puff(ev.effect);
-                        break;
-                    case 'finish':
-                        finishBeat(m.def, m.beats, ev.beat);
-                        break;
-                    default:
-                        break;
-                }
-            }, ev.at);
+            switch (ev.kind) {
+                case 'they-say':
+                case 'their-line':
+                    waiting.push({ who: ev.who, text: ev.text });
+                    break;
+                case 'oscar-ask':
+                case 'oscar-caption':
+                    waiting.push({ who: 'OSCAR', text: ev.text });
+                    break;
+                case 'effect':
+                    puff(ev.effect);
+                    break;
+                case 'finish':
+                    afterLastLine = (): void => { finishBeat(m.def, m.beats, ev.beat); };
+                    break;
+                default:
+                    break;
+            }
         }
+        if (!plate) nextLine();
     }
 
     /** A little something in the air, so a pat is not just words. */
@@ -1342,6 +1362,8 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             family: family.map((m) => ({ name: m.name, visible: m.group.visible })),
         }),
         talk: () => tryTalk(),
+        // Start a beat with the nth of the family, for the auto-advance check.
+        beat: (i: number) => { const m = family[i]; if (m) runBeat(m, 'oscar'); },
         say: (who: string, text: string) => say(who, text),
         map: () => mapOpen,
         firstPerson: () => firstPerson,

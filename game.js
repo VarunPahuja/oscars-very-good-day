@@ -2371,13 +2371,13 @@
   }
   function castPrompt(def, s) {
     if (s.busy > 0) return null;
-    if (s.armed && s.armedAgain > 0 && s.armed.again) return s.armed.again.prompt;
+    if (s.armed && s.armed.again) return s.armed.again.prompt;
     const beat = pickBeat(def, s, "oscar");
     return beat ? beat.prompt : null;
   }
   function beginBeat(def, s, by, first) {
     const events = [];
-    if (by === "oscar" && first && s.armed && s.armedAgain > 0 && s.armed.again) {
+    if (by === "oscar" && first && s.armed && s.armed.again) {
       const parent = s.armed;
       const again = s.armed.again;
       s.armed = null;
@@ -2420,10 +2420,6 @@
   }
   function tickBeat(s, dt) {
     if (s.busy > 0) s.busy = Math.max(0, s.busy - dt);
-    if (s.armedAgain > 0) {
-      s.armedAgain = Math.max(0, s.armedAgain - dt);
-      if (s.armedAgain === 0) s.armed = null;
-    }
     if (s.cool > 0) s.cool = Math.max(0, s.cool - dt);
   }
   function finishBeat(def, s, beat) {
@@ -2431,7 +2427,7 @@
     if (at >= 0) s.beatIndex = (at + 1) % def.beats.length;
     if (beat.again) {
       s.armed = beat;
-      s.armedAgain = 7;
+      s.armedAgain = Number.POSITIVE_INFINITY;
     }
   }
 
@@ -2629,15 +2625,10 @@
     }
     function emit(line) {
       const f = { ...line, life: dwellFor(line.text), typing: newTyping(line.text) };
-      if (floaters.length > 0 && floaters[0].who === f.who) {
-        floaters[0] = f;
-        return;
-      }
       if (floaters.length === 0) {
         floaters.push(f);
         return;
       }
-      if (lineQueue.length >= 3) lineQueue.shift();
       lineQueue.push(f);
     }
     function pick(v) {
@@ -2685,12 +2676,48 @@
       }
       const ox = oscar.x;
       const oy = oscar.y;
+      const lines = [];
+      let finish = null;
       for (const ev of events) {
-        window.setTimeout(() => {
-          if (mode !== "play") return;
-          applyBeatEvent(a, ev, ox, oy, beat);
-        }, ev.at);
+        switch (ev.kind) {
+          case "they-say":
+          case "their-line":
+            lines.push({ who: ev.who, text: ev.text, think: false });
+            break;
+          case "oscar-ask":
+            lines.push({ who: "OSCAR", text: ev.text, think: false });
+            break;
+          case "oscar-caption":
+            lines.push({ who: "OSCAR", text: ev.text, think: true });
+            break;
+          case "oscar-pose":
+            applyBeatEvent(a, ev, ox, oy, beat);
+            break;
+          case "effect":
+            applyBeatEvent(a, ev, ox, oy, beat);
+            break;
+          case "finish":
+            finish = () => {
+              applyBeatEvent(a, ev, ox, oy, beat);
+            };
+            break;
+          default:
+            break;
+        }
       }
+      lines.forEach((l, i) => {
+        const last2 = i === lines.length - 1;
+        emit({
+          x: l.who === "OSCAR" ? ox : a.x,
+          y: l.who === "OSCAR" ? oy - 30 : a.y - 40,
+          text: l.text,
+          color: P.paper,
+          who: l.who,
+          think: l.think,
+          then: last2 && finish ? finish : void 0
+        });
+      });
+      if (lines.length === 0 && finish) finish();
     }
     function applyBeatEvent(a, ev, ox, oy, beat) {
       switch (ev.kind) {
@@ -2771,20 +2798,16 @@
           oscar.happy = 2.5;
           if (foundCount() === ITEM_IDS.length && !golden) {
             golden = true;
-            window.setTimeout(() => {
-              if (mode === "play") {
-                emit({
-                  x: oscar.x,
-                  y: oscar.y - 30,
-                  text: TEXT.goal.ready,
-                  life: 3,
-                  color: P.sparkle,
-                  who: "OSCAR",
-                  think: true
-                });
-              }
-            }, 1400);
             emit({ x: oscar.x, y: oscar.y - 40, text: TEXT.floaters.allSix, life: 3, color: P.sparkle, who: "OSCAR", think: true });
+            emit({
+              x: oscar.x,
+              y: oscar.y - 30,
+              text: TEXT.goal.ready,
+              life: 3,
+              color: P.sparkle,
+              who: "OSCAR",
+              think: true
+            });
             if (caller) {
               caller.calling = true;
               caller.tx = MEETING_SPOT.x * TILE;
@@ -3015,9 +3038,10 @@
         if (!f.typing.done) {
           finishTyping(f.typing);
         } else {
-          floaters.shift();
+          const closed = floaters.shift();
           const next = lineQueue.shift();
           if (next) floaters.push(next);
+          if (closed && closed.then) closed.then();
         }
       } else if (actionQueued) {
         const p = currentPrompt();
@@ -3675,8 +3699,15 @@
         golden,
         view: { w: wvw, h: wvh, scale, uiDiv, uiW: viewW, uiH: viewH },
         clock: clockText(),
-        dayMinutes
+        dayMinutes,
+        plate: floaters.length > 0 ? floaters[0].who + ": " + floaters[0].text : null,
+        queued: lineQueue.length
       }),
+      // Start a beat with the nth of the cast, for the auto-advance check.
+      beat: (i) => {
+        const a = actors[i];
+        if (a) startCast(a, "oscar");
+      },
       solidAt: (tx, ty) => isSolid(world, tx * TILE + TILE / 2, ty * TILE + TILE / 2),
       rooms: () => world.rooms.map((r) => ({ id: r.id, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 })),
       setClock: (m) => {
@@ -33256,8 +33287,24 @@ void main() {
     let mapOpen = false;
     let familyWalking = false;
     let firstPerson = false;
+    const waiting = [];
+    let afterLastLine = null;
     function say(who, text) {
+      if (plate) {
+        waiting.push({ who, text });
+        return;
+      }
       plate = { who, text, typing: newTyping(text) };
+    }
+    function nextLine() {
+      const n = waiting.shift();
+      if (n) {
+        plate = { who: n.who, text: n.text, typing: newTyping(n.text) };
+        return;
+      }
+      const f = afterLastLine;
+      afterLastLine = null;
+      if (f) f();
     }
     function tryTalk() {
       if (plate) {
@@ -33266,6 +33313,7 @@ void main() {
           return;
         }
         plate = null;
+        nextLine();
         return;
       }
       for (const sp of spots) {
@@ -33309,28 +33357,31 @@ void main() {
     }
     function runBeat(m, by, first = true) {
       const { events } = beginBeat(m.def, m.beats, by, first);
+      waiting.length = 0;
+      afterLastLine = null;
       for (const ev of events) {
-        window.setTimeout(() => {
-          switch (ev.kind) {
-            case "they-say":
-            case "their-line":
-              say(ev.who, ev.text);
-              break;
-            case "oscar-ask":
-            case "oscar-caption":
-              say("OSCAR", ev.text);
-              break;
-            case "effect":
-              puff(ev.effect);
-              break;
-            case "finish":
+        switch (ev.kind) {
+          case "they-say":
+          case "their-line":
+            waiting.push({ who: ev.who, text: ev.text });
+            break;
+          case "oscar-ask":
+          case "oscar-caption":
+            waiting.push({ who: "OSCAR", text: ev.text });
+            break;
+          case "effect":
+            puff(ev.effect);
+            break;
+          case "finish":
+            afterLastLine = () => {
               finishBeat(m.def, m.beats, ev.beat);
-              break;
-            default:
-              break;
-          }
-        }, ev.at);
+            };
+            break;
+          default:
+            break;
+        }
       }
+      if (!plate) nextLine();
     }
     const puffs = [];
     function puff(kind) {
@@ -33775,6 +33826,11 @@ void main() {
         family: family.map((m) => ({ name: m.name, visible: m.group.visible }))
       }),
       talk: () => tryTalk(),
+      // Start a beat with the nth of the family, for the auto-advance check.
+      beat: (i) => {
+        const m = family[i];
+        if (m) runBeat(m, "oscar");
+      },
       say: (who, text) => say(who, text),
       map: () => mapOpen,
       firstPerson: () => firstPerson,

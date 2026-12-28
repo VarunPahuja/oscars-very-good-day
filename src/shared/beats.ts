@@ -13,7 +13,8 @@ export interface BeatState {
     busy: number;
     /** The beat whose second stage is on offer, if any. */
     armed: Beat | null;
-    /** Seconds left in which the second stage can be asked for. */
+    /** Kept for the runner's shape. The offer never expires on a timer: it
+     *  waits until he presses, starts something else, or walks away. */
     armedAgain: number;
     /** Seconds until they may start something themselves again. */
     cool: number;
@@ -56,7 +57,7 @@ export function pickBeat(def: Character, s: BeatState, by: 'oscar' | 'them'): Be
 /** What the prompt over Oscar should say for this person right now, or null. */
 export function castPrompt(def: Character, s: BeatState): string | null {
     if (s.busy > 0) return null;
-    if (s.armed && s.armedAgain > 0 && s.armed.again) return s.armed.again.prompt;
+    if (s.armed && s.armed.again) return s.armed.again.prompt;
     const beat = pickBeat(def, s, 'oscar');
     return beat ? beat.prompt : null;
 }
@@ -70,7 +71,7 @@ export function beginBeat(
     def: Character, s: BeatState, by: 'oscar' | 'them', first: boolean,
 ): { beat: Beat | null; events: BeatEvent[] } {
     const events: BeatEvent[] = [];
-    if (by === 'oscar' && first && s.armed && s.armedAgain > 0 && s.armed.again) {
+    if (by === 'oscar' && first && s.armed && s.armed.again) {
         const parent = s.armed;
         const again = s.armed.again;
         s.armed = null;
@@ -120,10 +121,8 @@ export function beginBeat(
 /** Age the timers. Call once a frame with the frame's seconds. */
 export function tickBeat(s: BeatState, dt: number): void {
     if (s.busy > 0) s.busy = Math.max(0, s.busy - dt);
-    if (s.armedAgain > 0) {
-        s.armedAgain = Math.max(0, s.armedAgain - dt);
-        if (s.armedAgain === 0) s.armed = null;
-    }
+    // Nothing on the beat side runs on a clock: the second stage stays on
+    // offer until he presses. Only the cooldown ages.
     if (s.cool > 0) s.cool = Math.max(0, s.cool - dt);
 }
 
@@ -133,6 +132,7 @@ export function finishBeat(def: Character, s: BeatState, beat: Beat): void {
     if (at >= 0) s.beatIndex = (at + 1) % def.beats.length;
     if (beat.again) {
         s.armed = beat;
-        s.armedAgain = 7;
+        // No window: the offer waits for his press.
+        s.armedAgain = Number.POSITIVE_INFINITY;
     }
 }

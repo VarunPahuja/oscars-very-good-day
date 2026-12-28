@@ -33,6 +33,8 @@ interface Floater {
     who: string;
     /** A thought of Oscar's rather than something said out loud. */
     think: boolean;
+    /** Runs when he presses this line away. The last line of a beat carries it. */
+    then?: () => void;
 }
 
 interface Butterfly {
@@ -295,19 +297,20 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         return Math.max(1.2, Math.min(4, 0.6 + text.length * 0.048));
     }
 
-    /** Put a line up, or in the queue behind the one that is up. */
-    function emit(line: { x: number; y: number; text: string; color: string; who: string; think: boolean }): void {
+    /**
+     * Put a line up, or in the queue behind the one that is up. Nothing ever
+     * replaces the line he is reading, not even the same speaker's next line:
+     * the box changes when he presses, and at no other time.
+     */
+    function emit(line: {
+        x: number; y: number; text: string; color: string; who: string; think: boolean;
+        then?: () => void;
+    }): void {
         const f: Floater = { ...line, life: dwellFor(line.text), typing: newTyping(line.text) };
-        // The same speaker replaces their own line instead of stacking under it.
-        if (floaters.length > 0 && floaters[0].who === f.who) {
-            floaters[0] = f;
-            return;
-        }
         if (floaters.length === 0) {
             floaters.push(f);
             return;
         }
-        if (lineQueue.length >= 3) lineQueue.shift();
         lineQueue.push(f);
     }
 
@@ -367,12 +370,46 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         }
         const ox = oscar.x;
         const oy = oscar.y;
+        // Every line the beat will say is queued now, in order. The queue moves
+        // on his press and nothing else: no timers, so the game never talks
+        // over itself. Poses and hearts happen straight away.
+        const lines: { who: string; text: string; think: boolean }[] = [];
+        let finish: (() => void) | null = null;
         for (const ev of events) {
-            window.setTimeout(() => {
-                if (mode !== 'play') return;
-                applyBeatEvent(a, ev, ox, oy, beat);
-            }, ev.at);
+            switch (ev.kind) {
+                case 'they-say':
+                case 'their-line':
+                    lines.push({ who: ev.who, text: ev.text, think: false });
+                    break;
+                case 'oscar-ask':
+                    lines.push({ who: 'OSCAR', text: ev.text, think: false });
+                    break;
+                case 'oscar-caption':
+                    lines.push({ who: 'OSCAR', text: ev.text, think: true });
+                    break;
+                case 'oscar-pose':
+                    applyBeatEvent(a, ev, ox, oy, beat);
+                    break;
+                case 'effect':
+                    applyBeatEvent(a, ev, ox, oy, beat);
+                    break;
+                case 'finish':
+                    finish = (): void => { applyBeatEvent(a, ev, ox, oy, beat); };
+                    break;
+                default:
+                    break;
+            }
         }
+        lines.forEach((l, i) => {
+            const last = i === lines.length - 1;
+            emit({
+                x: l.who === 'OSCAR' ? ox : a.x,
+                y: l.who === 'OSCAR' ? oy - 30 : a.y - 40,
+                text: l.text, color: P.paper, who: l.who, think: l.think,
+                then: last && finish ? finish : undefined,
+            });
+        });
+        if (lines.length === 0 && finish) finish();
     }
 
     /** One thing a beat does, at the moment the runner says it happens. */
@@ -451,15 +488,13 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
                 oscar.happy = 2.5;
                 if (foundCount() === ITEM_IDS.length && !golden) {
                     golden = true;
-                    window.setTimeout(() => {
-                        if (mode === 'play') {
-                            emit({
-                                x: oscar.x, y: oscar.y - 30, text: TEXT.goal.ready, life: 3,
-                                color: P.sparkle, who: 'OSCAR', think: true,
-                            });
-                        }
-                    }, 1400);
                     emit({ x: oscar.x, y: oscar.y - 40, text: TEXT.floaters.allSix, life: 3, color: P.sparkle, who: 'OSCAR', think: true });
+                    // The next line waits in the queue for his press, rather
+                    // than arriving on a clock of its own.
+                    emit({
+                        x: oscar.x, y: oscar.y - 30, text: TEXT.goal.ready, life: 3,
+                        color: P.sparkle, who: 'OSCAR', think: true,
+                    });
                     if (caller) {
                         caller.calling = true;
                         caller.tx = MEETING_SPOT.x * TILE;
@@ -686,9 +721,10 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             if (!f.typing.done) {
                 finishTyping(f.typing);
             } else {
-                floaters.shift();
+                const closed = floaters.shift();
                 const next = lineQueue.shift();
                 if (next) floaters.push(next);
+                if (closed && closed.then) closed.then();
             }
         } else if (actionQueued) {
             const p = currentPrompt();
@@ -1446,7 +1482,11 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             view: { w: wvw, h: wvh, scale, uiDiv, uiW: viewW, uiH: viewH },
             clock: clockText(),
             dayMinutes,
+            plate: floaters.length > 0 ? floaters[0].who + ': ' + floaters[0].text : null,
+            queued: lineQueue.length,
         }),
+        // Start a beat with the nth of the cast, for the auto-advance check.
+        beat: (i: number) => { const a = actors[i]; if (a) startCast(a, 'oscar'); },
         solidAt: (tx: number, ty: number) => isSolid(world, tx * TILE + TILE / 2, ty * TILE + TILE / 2),
         rooms: () => world.rooms.map((r) => ({ id: r.id, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 })),
         setClock: (m: number) => { dayMinutes = m; },

@@ -30363,13 +30363,13 @@ void main() {
   }
   function castPrompt(def, s) {
     if (s.busy > 0) return null;
-    if (s.armed && s.armedAgain > 0 && s.armed.again) return s.armed.again.prompt;
+    if (s.armed && s.armed.again) return s.armed.again.prompt;
     const beat = pickBeat(def, s, "oscar");
     return beat ? beat.prompt : null;
   }
   function beginBeat(def, s, by, first) {
     const events = [];
-    if (by === "oscar" && first && s.armed && s.armedAgain > 0 && s.armed.again) {
+    if (by === "oscar" && first && s.armed && s.armed.again) {
       const parent = s.armed;
       const again = s.armed.again;
       s.armed = null;
@@ -30412,10 +30412,6 @@ void main() {
   }
   function tickBeat(s, dt) {
     if (s.busy > 0) s.busy = Math.max(0, s.busy - dt);
-    if (s.armedAgain > 0) {
-      s.armedAgain = Math.max(0, s.armedAgain - dt);
-      if (s.armedAgain === 0) s.armed = null;
-    }
     if (s.cool > 0) s.cool = Math.max(0, s.cool - dt);
   }
   function finishBeat(def, s, beat) {
@@ -30423,7 +30419,7 @@ void main() {
     if (at >= 0) s.beatIndex = (at + 1) % def.beats.length;
     if (beat.again) {
       s.armed = beat;
-      s.armedAgain = 7;
+      s.armedAgain = Number.POSITIVE_INFINITY;
     }
   }
 
@@ -31029,8 +31025,24 @@ void main() {
     let mapOpen = false;
     let familyWalking = false;
     let firstPerson = false;
+    const waiting = [];
+    let afterLastLine = null;
     function say(who, text) {
+      if (plate) {
+        waiting.push({ who, text });
+        return;
+      }
       plate = { who, text, typing: newTyping(text) };
+    }
+    function nextLine() {
+      const n = waiting.shift();
+      if (n) {
+        plate = { who: n.who, text: n.text, typing: newTyping(n.text) };
+        return;
+      }
+      const f = afterLastLine;
+      afterLastLine = null;
+      if (f) f();
     }
     function tryTalk() {
       if (plate) {
@@ -31039,6 +31051,7 @@ void main() {
           return;
         }
         plate = null;
+        nextLine();
         return;
       }
       for (const sp of spots) {
@@ -31082,28 +31095,31 @@ void main() {
     }
     function runBeat(m, by, first = true) {
       const { events } = beginBeat(m.def, m.beats, by, first);
+      waiting.length = 0;
+      afterLastLine = null;
       for (const ev of events) {
-        window.setTimeout(() => {
-          switch (ev.kind) {
-            case "they-say":
-            case "their-line":
-              say(ev.who, ev.text);
-              break;
-            case "oscar-ask":
-            case "oscar-caption":
-              say("OSCAR", ev.text);
-              break;
-            case "effect":
-              puff(ev.effect);
-              break;
-            case "finish":
+        switch (ev.kind) {
+          case "they-say":
+          case "their-line":
+            waiting.push({ who: ev.who, text: ev.text });
+            break;
+          case "oscar-ask":
+          case "oscar-caption":
+            waiting.push({ who: "OSCAR", text: ev.text });
+            break;
+          case "effect":
+            puff(ev.effect);
+            break;
+          case "finish":
+            afterLastLine = () => {
               finishBeat(m.def, m.beats, ev.beat);
-              break;
-            default:
-              break;
-          }
-        }, ev.at);
+            };
+            break;
+          default:
+            break;
+        }
       }
+      if (!plate) nextLine();
     }
     const puffs = [];
     function puff(kind) {
@@ -31548,6 +31564,11 @@ void main() {
         family: family.map((m) => ({ name: m.name, visible: m.group.visible }))
       }),
       talk: () => tryTalk(),
+      // Start a beat with the nth of the family, for the auto-advance check.
+      beat: (i) => {
+        const m = family[i];
+        if (m) runBeat(m, "oscar");
+      },
       say: (who, text) => say(who, text),
       map: () => mapOpen,
       firstPerson: () => firstPerson,
