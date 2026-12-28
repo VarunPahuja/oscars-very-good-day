@@ -54,6 +54,9 @@ export const ROOMS: Room[] = [
 
 /** Gaps in the walls between rooms, in tiles. Both tiles of a gap are walkable. */
 export const ROOM_DOORS: [number, number][] = [
+    // The front door's inner half. The shell's opening is at y=24, and the bottom
+    // row of rooms ends at y=23, so without these two the door opens into a wall.
+    [17, 23], [18, 23],
     [14, 9], [14, 10],
     [21, 9], [21, 10],
     [10, 14], [11, 14],

@@ -1486,6 +1486,8 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             golden,
             view: { w: viewW, h: viewH, scale },
         }),
+        solidAt: (tx: number, ty: number) => isSolid(world, tx * TILE + TILE / 2, ty * TILE + TILE / 2),
+        rooms: () => world.rooms.map((r) => ({ id: r.id, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 })),
         teleport: (x: number, y: number) => {
             oscar.x = x;
             oscar.y = y;

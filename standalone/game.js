@@ -674,6 +674,10 @@ var Oscar = (() => {
     { id: "kitchen", name: "KITCHEN", x0: 21, y0: 14, x1: 28, y1: 23, floor: "tile" }
   ];
   var ROOM_DOORS = [
+    // The front door's inner half. The shell's opening is at y=24, and the bottom
+    // row of rooms ends at y=23, so without these two the door opens into a wall.
+    [17, 23],
+    [18, 23],
     [14, 9],
     [14, 10],
     [21, 9],
@@ -1185,10 +1189,11 @@ var Oscar = (() => {
       rect(tx * TILE, ty * TILE, TILE, TILE, P.floor2);
       rect(tx * TILE, ty * TILE + TILE - 3, TILE, 3, P.floorLine);
     }
-    rect(17 * TILE, HOUSE.y1 * TILE, 2 * TILE, TILE, P.floor2);
-    rect(17 * TILE, HOUSE.y1 * TILE + TILE - 3, 2 * TILE, 3, P.wood);
-    rect(17 * TILE, HOUSE.y1 * TILE, 2, TILE, P.woodDark);
-    rect(19 * TILE - 2, HOUSE.y1 * TILE, 2, TILE, P.woodDark);
+    const doorTop = HOUSE.y1 * TILE - TILE;
+    rect(17 * TILE, doorTop, 2 * TILE, TILE * 2, P.floor2);
+    rect(17 * TILE, doorTop + TILE * 2 - 3, 2 * TILE, 3, P.wood);
+    rect(17 * TILE, doorTop, 2, TILE * 2, P.woodDark);
+    rect(19 * TILE - 2, doorTop, 2, TILE * 2, P.woodDark);
     rect(GARDEN.door[0][0] * TILE, GARDEN.y1 * TILE, 2 * TILE, TILE, P.path);
     for (let a = 0; a < 100; a++) {
       const ang = a / 100 * Math.PI * 2;
@@ -2921,6 +2926,8 @@ var Oscar = (() => {
         golden,
         view: { w: viewW, h: viewH, scale }
       }),
+      solidAt: (tx, ty) => isSolid(world, tx * TILE + TILE / 2, ty * TILE + TILE / 2),
+      rooms: () => world.rooms.map((r) => ({ id: r.id, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 })),
       teleport: (x, y) => {
         oscar.x = x;
         oscar.y = y;

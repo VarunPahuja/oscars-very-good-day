@@ -417,11 +417,12 @@ function renderGround(
         rect(tx * TILE, ty * TILE, TILE, TILE, P.floor2);
         rect(tx * TILE, ty * TILE + TILE - 3, TILE, 3, P.floorLine);
     }
-    // The front door.
-    rect(17 * TILE, HOUSE.y1 * TILE, 2 * TILE, TILE, P.floor2);
-    rect(17 * TILE, HOUSE.y1 * TILE + TILE - 3, 2 * TILE, 3, P.wood);
-    rect(17 * TILE, HOUSE.y1 * TILE, 2, TILE, P.woodDark);
-    rect(19 * TILE - 2, HOUSE.y1 * TILE, 2, TILE, P.woodDark);
+    // The front door: a threshold through both rows of the opening.
+    const doorTop = HOUSE.y1 * TILE - TILE;
+    rect(17 * TILE, doorTop, 2 * TILE, TILE * 2, P.floor2);
+    rect(17 * TILE, doorTop + TILE * 2 - 3, 2 * TILE, 3, P.wood);
+    rect(17 * TILE, doorTop, 2, TILE * 2, P.woodDark);
+    rect(19 * TILE - 2, doorTop, 2, TILE * 2, P.woodDark);
 
     // Garden gate threshold.
     rect(GARDEN.door[0][0] * TILE, GARDEN.y1 * TILE, 2 * TILE, TILE, P.path);
