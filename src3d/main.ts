@@ -11,8 +11,18 @@ import {
     MAP_W, MAP_H, HOUSE, ROOMS, ROOM_DOORS, POND, PATHS, TREES, BUSHES, LANDMARKS,
 } from '../src/game/content/layout';
 import { P } from '../src/game/palette';
+import { drawText, textWidth } from '../src/game/font';
 
 const INTERNAL_LINES = 216;
+
+/**
+ * The day. Twelve real minutes is a full day: long enough to wander without
+ * being hurried, short enough that he sees the light change and Mausi come and
+ * go inside one sitting. Two game minutes pass every real second.
+ */
+const DAY_SECONDS = 12 * 60;
+const MINUTES_PER_SECOND = 1440 / DAY_SECONDS;
+const DAY_START = 8 * 60;          // he starts at eight in the morning
 
 const c = (hex: string) => new THREE.Color(hex);
 
@@ -31,6 +41,18 @@ scene.fog = new THREE.Fog(c(P.grass2).getHex(), 30, 64);
 
 const camera = new THREE.PerspectiveCamera(55, 1, 0.2, 140);
 
+// The HUD is drawn into its own canvas at exactly the same internal resolution
+// as the world, then upscaled the same way, so its pixels are the world's
+// pixels. Nothing here is drawn at screen resolution.
+const hud = document.createElement('canvas');
+hud.style.position = 'fixed';
+hud.style.left = '0';
+hud.style.top = '0';
+hud.style.imageRendering = 'pixelated';
+hud.style.pointerEvents = 'none';
+document.body.appendChild(hud);
+const hctx = hud.getContext('2d')!;
+
 let internalW = 384;
 let internalH = INTERNAL_LINES;
 
@@ -46,6 +68,10 @@ function resize(): void {
     canvas.style.height = h + 'px';
     camera.aspect = internalW / internalH;
     camera.updateProjectionMatrix();
+    hud.width = internalW;
+    hud.height = internalH;
+    hud.style.width = w + 'px';
+    hud.style.height = h + 'px';
 }
 window.addEventListener('resize', resize);
 
@@ -424,6 +450,56 @@ function updateCamera(dt: number, first: boolean): void {
     camera.lookAt(camTarget);
 }
 
+/* -------------------------------------------------------------------- clock */
+
+let dayMinutes = DAY_START;
+
+function clockText(): string {
+    const m = Math.floor(dayMinutes) % 1440;
+    const h24 = Math.floor(m / 60);
+    const mm = m % 60;
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+    return h12 + ':' + (mm < 10 ? '0' : '') + mm + (h24 < 12 ? ' AM' : ' PM');
+}
+
+const SUN_LOW = c('#ffb877');
+const SUN_MID = c('#fff3d6');
+const NIGHT = c('#4a5878');
+
+// The light follows the clock: a low warm morning, a bright middle, a warmer
+// late afternoon, and a quiet blue night that still lets him play.
+function updateLight(): void {
+    const t = dayMinutes / 1440;
+    const angle = (t - 0.25) * Math.PI * 2;      // 6am at the horizon
+    const height = Math.sin(angle);
+    const daylight = Math.max(0, Math.min(1, height * 2.2));
+    sun.position.set(
+        player.x + Math.cos(angle) * 26,
+        Math.max(1.5, height * 30),
+        player.z + 14,
+    );
+    sun.intensity = 0.38 + daylight * 1.2;
+    sun.color.copy(SUN_LOW).lerp(SUN_MID, Math.max(0, Math.min(1, height * 3)));
+    // Night is dim, not dark: he still has to be able to find his way around.
+    hemi.intensity = 0.95 + daylight * 0.45;
+    hemi.color.copy(NIGHT).lerp(c('#ffe6bd'), daylight);
+    const skyDay = c(P.grass2);
+    const sky = NIGHT.clone().lerp(skyDay, daylight);
+    (scene.background as THREE.Color).copy(sky);
+    (scene.fog as THREE.Fog).color.copy(sky);
+}
+
+function drawHud(): void {
+    hctx.clearRect(0, 0, internalW, internalH);
+    const label = clockText();
+    const w = textWidth(label, 1);
+    const x = internalW - w - 4;
+    const y = 4;
+    hctx.fillStyle = 'rgba(24,17,12,0.55)';
+    hctx.fillRect(x - 3, y - 2, w + 6, 11);
+    drawText(hctx, label, x, y, P.paper);
+}
+
 /* --------------------------------------------------------------------- loop */
 
 const clock = new THREE.Clock();
@@ -477,9 +553,15 @@ function step(): void {
     sun.target.position.set(player.x, 0, player.z);
     sun.target.updateMatrixWorld();
 
+    // The clock. It never ends the day on him: at midnight it turns over and
+    // the morning comes round again, and the ending is still the pile on the bed.
+    dayMinutes = (dayMinutes + dt * MINUTES_PER_SECOND) % 1440;
+    updateLight();
+
     updateCamera(dt, !started);
     started = true;
     renderer.render(scene, camera);
+    drawHud();
     requestAnimationFrame(step);
 }
 
@@ -492,7 +574,10 @@ requestAnimationFrame(step);
         x: player.x, z: player.z, yaw, internal: [internalW, internalH],
         cam: [camera.position.x, camera.position.y, camera.position.z],
         roof: roof.visible,
+        clock: clockText(),
+        dayMinutes,
     }),
+    setClock: (m: number) => { dayMinutes = m; },
     teleport: (x: number, z: number) => { player.x = x; player.z = z; },
     look: (y: number) => { yaw = y; },
 };
