@@ -1,0 +1,1024 @@
+import { P } from './palette';
+import {
+    drawBed, drawBench, drawBowl, drawBush, drawButterfly, drawFence, drawHuman,
+    drawItemIcon, drawLamp, drawPortrait, drawTree, drawTv, drawBall, Dir, Pose, ell,
+} from './art';
+import { drawDog } from './dog';
+import { buildWorld, isSolid, TILE, WORLD_H, WORLD_W, World } from './world';
+import { drawText, drawTextCentered, textWidth } from './font';
+import { CAPTIONS, ITEM_IDS } from './content/items';
+import { BUTTERFLIES } from './content/layout';
+import { PEOPLE } from './content/people';
+import { TEXT } from './content/text';
+
+type Mode = 'title' | 'play' | 'ending' | 'endcard';
+
+interface Particle {
+    x: number; y: number; vx: number; vy: number;
+    life: number; max: number; color: string; size: number; gravity: number;
+}
+
+interface Floater {
+    x: number; y: number; text: string; life: number; color: string;
+}
+
+interface Butterfly {
+    x: number; y: number; t: number; hue: number; hx: number; hy: number; vx: number; vy: number;
+}
+
+interface Oscar {
+    x: number; y: number; dir: Dir; frame: number; anim: number; moving: boolean;
+    pose: Pose; poseT: number; poseDur: number; happy: number; carry: boolean; speed: number;
+}
+
+interface Ball {
+    x: number; y: number; z: number; vx: number; vy: number; vz: number;
+    state: 'ground' | 'fly' | 'held';
+}
+
+interface Human {
+    x: number; y: number; dir: Dir; frame: number; anim: number; pose: 'idle' | 'walk' | 'crouch';
+    crouchT: number; tx: number; ty: number; waitT: number; calling: boolean;
+}
+
+interface Prompt {
+    label: string;
+    kind: string;
+}
+
+export interface GameHandle {
+    destroy: () => void;
+}
+
+export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHandle {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return { destroy: () => undefined };
+
+    const world: World = buildWorld();
+    let cssW = 320;
+    let cssH = 200;
+    let scale = 2;
+    let viewW = 160;
+    let viewH = 100;
+    let dpr = 1;
+
+    let mode: Mode = 'title';
+    let t = 0;
+    let last = 0;
+    let raf = 0;
+    let fade = 0;
+
+    const oscar: Oscar = {
+        x: 9.5 * TILE, y: 15 * TILE, dir: 'down', frame: 0, anim: 0, moving: false,
+        pose: 'idle', poseT: 0, poseDur: 0, happy: 0, carry: false, speed: 62,
+    };
+    const human: Human = {
+        x: PEOPLE.human.start.x * TILE, y: PEOPLE.human.start.y * TILE,
+        dir: 'down', frame: 0, anim: 0, pose: 'idle',
+        crouchT: 0, tx: PEOPLE.human.start.x * TILE, ty: PEOPLE.human.start.y * TILE,
+        waitT: 0, calling: false,
+    };
+    const ball: Ball = { x: world.ballHome.x, y: world.ballHome.y, z: 0, vx: 0, vy: 0, vz: 0, state: 'ground' };
+
+    const found: Record<string, boolean> = {};
+    const sniffed: Record<number, boolean> = {};
+    const particles: Particle[] = [];
+    const floaters: Floater[] = [];
+    const butterflies: Butterfly[] = [];
+    for (let i = 0; i < BUTTERFLIES.count; i++) {
+        const bx = (BUTTERFLIES.x + (i % 4) * BUTTERFLIES.dx) * TILE;
+        const by = (BUTTERFLIES.y + Math.floor(i / 4) * BUTTERFLIES.dy) * TILE;
+        butterflies.push({ x: bx, y: by, t: i * 1.7, hue: i % 3, hx: bx, hy: by, vx: 0, vy: 0 });
+    }
+
+    const cam = { x: 0, y: 0 };
+    let golden = false;
+    let hintT = 0;
+    let endT = 0;
+
+    // Input.
+    const keys = new Set<string>();
+    let actionQueued = false;
+    let pointerActive = false;
+    let joy: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
+    let actionTouch: { id: number } | null = null;
+    let lastInputTouch = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 720;
+
+    function isTouch(): boolean {
+        return lastInputTouch || window.matchMedia('(pointer: coarse)').matches || cssW < 560;
+    }
+
+    function resize(): void {
+        const rect = host.getBoundingClientRect();
+        cssW = Math.max(240, Math.round(rect.width));
+        const aspect = cssW < 560 ? 0.98 : 0.62;
+        cssH = Math.round(cssW * aspect);
+        if (cssW >= 560) cssH = Math.min(cssH, 640);
+        dpr = Math.min(2, window.devicePixelRatio || 1);
+        scale = cssW < 560 ? 2 : 3;
+        viewW = Math.ceil(cssW / scale);
+        viewH = Math.ceil(cssH / scale);
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+        canvas.style.width = cssW + 'px';
+        canvas.style.height = cssH + 'px';
+    }
+
+    function addParticles(
+        x: number, y: number, n: number, colors: string[], spread: number, up: number, grav: number,
+    ): void {
+        for (let i = 0; i < n; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const s = Math.random() * spread;
+            particles.push({
+                x, y,
+                vx: Math.cos(a) * s,
+                vy: Math.sin(a) * s - up,
+                life: 0.5 + Math.random() * 0.7,
+                max: 1.2,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                size: Math.random() > 0.6 ? 2 : 1,
+                gravity: grav,
+            });
+        }
+    }
+
+    function foundCount(): number {
+        return ITEM_IDS.filter((i) => found[i]).length;
+    }
+
+    function near(x: number, y: number, r: number): boolean {
+        return Math.hypot(oscar.x - x, oscar.y - y) < r;
+    }
+
+    function currentPrompt(): Prompt | null {
+        if (mode !== 'play' || oscar.poseT > 0) return null;
+        if (golden && near(world.houseDoor.x, world.houseDoor.y, 34)) return { label: TEXT.prompts.home, kind: 'home' };
+        // Six things.
+        for (let i = 0; i < world.spots.length; i++) {
+            const s = world.spots[i];
+            if (found[s.item]) continue;
+            if (near(s.x, s.y, 22)) {
+                return sniffed[i] ? { label: TEXT.prompts.dig, kind: 'dig:' + i } : { label: TEXT.prompts.sniff, kind: 'sniff:' + i };
+            }
+        }
+        if (near(world.bedSpot.x, world.bedSpot.y, 26)) return { label: TEXT.prompts.nap, kind: 'nap' };
+        if (near(world.bowlSpot.x, world.bowlSpot.y, 22)) return { label: TEXT.prompts.drink, kind: 'drink' };
+        if (oscar.carry && near(human.x, human.y, 30)) return { label: TEXT.prompts.give, kind: 'give' };
+        if (ball.state === 'ground' && !oscar.carry && Math.hypot(ball.x - oscar.x, ball.y - oscar.y) < 22) {
+            return { label: TEXT.prompts.pick, kind: 'pick' };
+        }
+        if (!oscar.carry && near(human.x, human.y, 26)) return { label: TEXT.prompts.pat, kind: 'pat' };
+        for (const s of world.smells) {
+            if (near(s.x, s.y, 24)) return { label: TEXT.prompts.sniff, kind: 'smell:' + s.line };
+        }
+        if (near(world.pond.x, world.pond.y, world.pond.rx + 18)) return { label: TEXT.prompts.paddle, kind: 'paddle' };
+        return null;
+    }
+
+    function startPose(pose: Pose, dur: number): void {
+        oscar.pose = pose;
+        oscar.poseT = dur;
+        oscar.poseDur = dur;
+    }
+
+    function doAction(p: Prompt): void {
+        if (p.kind.startsWith('sniff:')) {
+            const i = Number(p.kind.slice(6));
+            sniffed[i] = true;
+            startPose('sniff', 0.7);
+            const s = world.spots[i];
+            addParticles(s.x, s.y - 2, 10, [P.sparkle, P.sparkle2], 12, 6, -4);
+            floaters.push({ x: s.x, y: s.y - 16, text: TEXT.floaters.something, life: 1.4, color: P.paper });
+            return;
+        }
+        if (p.kind.startsWith('dig:')) {
+            const i = Number(p.kind.slice(4));
+            startPose('dig', 0.95);
+            const s = world.spots[i];
+            setTimeout(() => {
+                if (mode === 'title') return;
+                found[s.item] = true;
+                addParticles(s.x, s.y - 2, 18, [P.soil, P.soil2, P.soilDark], 26, 30, 60);
+                addParticles(s.x, s.y - 6, 10, [P.sparkle, P.sparkle2], 16, 20, 10);
+                floaters.push({ x: s.x, y: s.y - 22, text: CAPTIONS[s.item], life: 2.2, color: P.paper });
+                oscar.happy = 2.5;
+                if (foundCount() === ITEM_IDS.length && !golden) {
+                    golden = true;
+                    floaters.push({ x: oscar.x, y: oscar.y - 40, text: TEXT.floaters.allSix, life: 3, color: P.sparkle });
+                    human.calling = true;
+                    human.tx = PEOPLE.human.meetingSpot.x * TILE;
+                    human.ty = PEOPLE.human.meetingSpot.y * TILE;
+                }
+            }, 700);
+            return;
+        }
+        if (p.kind.startsWith('smell:')) {
+            startPose('sniff', 0.9);
+            floaters.push({ x: oscar.x, y: oscar.y - 34, text: p.kind.slice(6), life: 1.8, color: P.paper });
+            addParticles(oscar.x, oscar.y - 8, 6, [P.sparkle2, P.paper], 10, 8, -3);
+            return;
+        }
+        if (p.kind === 'nap') {
+            startPose('nap', 5.5);
+            floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.nap, life: 2, color: P.paper });
+            return;
+        }
+        if (p.kind === 'drink') {
+            startPose('sniff', 1.2);
+            addParticles(world.bowlSpot.x, world.bowlSpot.y - 6, 8, [P.waterShallow, P.waterFoam], 10, 10, 30);
+            floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.drink, life: 1.2, color: P.paper });
+            return;
+        }
+        if (p.kind === 'pick') {
+            ball.state = 'held';
+            oscar.carry = true;
+            oscar.happy = 1.6;
+            return;
+        }
+        if (p.kind === 'give') {
+            oscar.carry = false;
+            ball.state = 'fly';
+            human.crouchT = 1.2;
+            const ang = Math.random() * Math.PI * 2;
+            const dist = (5 + Math.random() * 4) * TILE;
+            let tx = human.x + Math.cos(ang) * dist;
+            let ty = human.y + Math.sin(ang) * dist;
+            tx = Math.max(4 * TILE, Math.min(WORLD_W - 4 * TILE, tx));
+            ty = Math.max(24 * TILE, Math.min(WORLD_H - 3 * TILE, ty));
+            if (isSolid(world, tx, ty)) {
+                tx = human.x + 4 * TILE;
+                ty = human.y;
+            }
+            ball.x = human.x;
+            ball.y = human.y - 12;
+            const flight = 0.85;
+            ball.vx = (tx - ball.x) / flight;
+            ball.vy = (ty - ball.y) / flight;
+            ball.vz = 130;
+            ball.z = 10;
+            floaters.push({ x: human.x, y: human.y - 34, text: TEXT.floaters.give, life: 1.3, color: P.paper });
+            oscar.happy = 2;
+            return;
+        }
+        if (p.kind === 'pat') {
+            startPose('sit', 1.8);
+            human.crouchT = 1.6;
+            oscar.happy = 3;
+            for (let i = 0; i < 5; i++) {
+                particles.push({
+                    x: oscar.x + (Math.random() - 0.5) * 14, y: oscar.y - 20 - Math.random() * 6,
+                    vx: (Math.random() - 0.5) * 6, vy: -12 - Math.random() * 8,
+                    life: 1.1, max: 1.1, color: P.heart, size: 2, gravity: -2,
+                });
+            }
+            return;
+        }
+        if (p.kind === 'paddle') {
+            startPose('paddle', 2.4);
+            addParticles(oscar.x, oscar.y - 2, 16, [P.waterShallow, P.waterFoam, P.water], 24, 18, 40);
+            floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.splash, life: 1.2, color: P.paper });
+            return;
+        }
+        if (p.kind === 'home') {
+            mode = 'ending';
+            endT = 0;
+            oscar.carry = false;
+            ball.state = 'ground';
+            ball.x = oscar.x;
+            ball.y = oscar.y;
+        }
+    }
+
+    /* ------------------------------------------------------------- update */
+
+    function moveEntity(e: { x: number; y: number }, dx: number, dy: number): void {
+        const stepX = dx;
+        const stepY = dy;
+        if (!blocked(e.x + stepX, e.y)) e.x += stepX;
+        if (!blocked(e.x, e.y + stepY)) e.y += stepY;
+    }
+
+    function blocked(x: number, y: number): boolean {
+        // Feet box: 12 wide, 7 tall.
+        const pts = [[-5, -1], [5, -1], [-5, -6], [5, -6], [0, -1], [0, -6]];
+        for (const p of pts) {
+            if (isSolid(world, x + p[0], y + p[1])) return true;
+        }
+        return false;
+    }
+
+    function update(dt: number): void {
+        t += dt;
+        hintT += dt;
+
+        if (mode === 'title') {
+            if (actionQueued || keys.size > 0) {
+                mode = 'play';
+                actionQueued = false;
+                fade = 1;
+            }
+            actionQueued = false;
+            updateParticles(dt);
+            return;
+        }
+
+        if (mode === 'ending') {
+            endT += dt;
+            const bx = world.bedSpot.x;
+            const by = world.bedSpot.y - 4;
+            const dx = bx - oscar.x;
+            const dy = by - oscar.y;
+            const d = Math.hypot(dx, dy);
+            if (d > 3) {
+                oscar.moving = true;
+                oscar.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+                oscar.x += (dx / d) * 46 * dt;
+                oscar.y += (dy / d) * 46 * dt;
+                oscar.anim += dt * 9;
+                oscar.frame = Math.floor(oscar.anim) % 4;
+                oscar.pose = 'walk';
+            } else {
+                oscar.moving = false;
+                oscar.pose = 'nap';
+                if (endT > 1.2) {
+                    mode = 'endcard';
+                }
+            }
+            cam.x += (clampCam(oscar.x - viewW / 2, WORLD_W - viewW) - cam.x) * Math.min(1, dt * 4);
+            cam.y += (clampCam(oscar.y - viewH / 2, WORLD_H - viewH) - cam.y) * Math.min(1, dt * 4);
+            updateParticles(dt);
+            return;
+        }
+
+        if (mode === 'endcard') {
+            updateParticles(dt);
+            return;
+        }
+
+        // Play.
+        if (fade > 0) fade = Math.max(0, fade - dt * 2.2);
+
+        // Movement input.
+        let mx = 0;
+        let my = 0;
+        if (keys.has('arrowleft') || keys.has('a')) mx -= 1;
+        if (keys.has('arrowright') || keys.has('d')) mx += 1;
+        if (keys.has('arrowup') || keys.has('w')) my -= 1;
+        if (keys.has('arrowdown') || keys.has('s')) my += 1;
+        if (joy) {
+            const jx = joy.x - joy.ox;
+            const jy = joy.y - joy.oy;
+            const jm = Math.hypot(jx, jy);
+            if (jm > 6) {
+                mx += jx / Math.max(jm, 18);
+                my += jy / Math.max(jm, 18);
+            }
+        }
+        const mag = Math.hypot(mx, my);
+        if (mag > 1) {
+            mx /= mag;
+            my /= mag;
+        }
+
+        if (oscar.poseT > 0) {
+            oscar.poseT -= dt;
+            if (mag > 0.2 && (oscar.pose === 'nap' || oscar.pose === 'sit')) {
+                oscar.poseT = 0;
+                oscar.pose = 'idle';
+            }
+            if (oscar.poseT <= 0) {
+                oscar.pose = 'idle';
+                oscar.poseT = 0;
+            }
+            if (oscar.pose === 'nap' && Math.random() < dt * 2) {
+                particles.push({
+                    x: oscar.x + 10, y: oscar.y - 14, vx: 6, vy: -10,
+                    life: 1.4, max: 1.4, color: P.paper, size: 1, gravity: 0,
+                });
+            }
+        } else if (mag > 0.1) {
+            oscar.pose = 'walk';
+            oscar.moving = true;
+            if (Math.abs(mx) > Math.abs(my)) oscar.dir = mx > 0 ? 'right' : 'left';
+            else if (Math.abs(my) > 0.05) oscar.dir = my > 0 ? 'down' : 'up';
+            const sp = oscar.speed * (oscar.carry ? 0.88 : 1);
+            moveEntity(oscar, mx * sp * dt, my * sp * dt);
+            oscar.anim += dt * (8 + mag * 2);
+            oscar.frame = Math.floor(oscar.anim) % 4;
+            if (Math.random() < dt * 3) {
+                particles.push({
+                    x: oscar.x + (Math.random() - 0.5) * 8, y: oscar.y - 1,
+                    vx: (Math.random() - 0.5) * 4, vy: -3,
+                    life: 0.5, max: 0.5, color: P.grassTuft, size: 1, gravity: 0,
+                });
+            }
+        } else {
+            oscar.pose = 'idle';
+            oscar.moving = false;
+            oscar.anim += dt * 2;
+            oscar.frame = Math.floor(oscar.anim) % 4;
+        }
+
+        if (actionQueued) {
+            const p = currentPrompt();
+            if (p) {
+                actionQueued = false;
+                doAction(p);
+            } else if (oscar.poseT <= 0) {
+                actionQueued = false;
+            }
+        }
+        if (oscar.happy > 0) oscar.happy = Math.max(0, oscar.happy - dt);
+
+        // Ball.
+        if (ball.state === 'held') {
+            ball.x = oscar.x;
+            ball.y = oscar.y;
+        } else if (ball.state === 'fly') {
+            ball.x += ball.vx * dt;
+            ball.y += ball.vy * dt;
+            ball.z += ball.vz * dt;
+            ball.vz -= 260 * dt;
+            if (ball.z <= 0) {
+                ball.z = 0;
+                ball.state = 'ground';
+                addParticles(ball.x, ball.y, 6, [P.grassTuft, P.grass3], 12, 10, 40);
+            }
+        }
+
+        // Human.
+        human.anim += dt * (human.pose === 'walk' ? 8 : 2);
+        if (human.crouchT > 0) {
+            human.crouchT -= dt;
+            human.pose = 'crouch';
+        } else if (golden) {
+            human.calling = true;
+        } else {
+            human.waitT -= dt;
+            if (human.waitT <= 0) {
+                const spots = [[30, 27], [26, 9], [33, 31], [9.5, 16], [46, 33]];
+                const s = spots[Math.floor(Math.random() * spots.length)];
+                human.tx = s[0] * TILE;
+                human.ty = s[1] * TILE;
+                human.waitT = 6 + Math.random() * 6;
+            }
+        }
+        if (human.pose !== 'crouch') {
+            const dx = human.tx - human.x;
+            const dy = human.ty - human.y;
+            const d = Math.hypot(dx, dy);
+            if (d > 4) {
+                human.pose = 'walk';
+                human.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+                const sp = 26;
+                if (!blocked(human.x + (dx / d) * sp * dt, human.y)) human.x += (dx / d) * sp * dt;
+                if (!blocked(human.x, human.y + (dy / d) * sp * dt)) human.y += (dy / d) * sp * dt;
+                human.frame = Math.floor(human.anim) % 4;
+            } else if (human.pose !== 'crouch') {
+                human.pose = 'idle';
+            }
+        }
+
+        // Butterflies.
+        for (const b of butterflies) {
+            b.t += dt;
+            const away = Math.hypot(b.x - oscar.x, b.y - oscar.y) < 26;
+            if (away) {
+                b.vx += (b.x - oscar.x) * dt * 6;
+                b.vy += (b.y - oscar.y) * dt * 6;
+            } else {
+                b.vx += (b.hx - b.x) * dt * 0.9 + Math.sin(b.t * 1.7) * dt * 10;
+                b.vy += (b.hy - b.y) * dt * 0.9 + Math.cos(b.t * 2.1) * dt * 10;
+            }
+            b.vx *= 0.94;
+            b.vy *= 0.94;
+            b.x += b.vx * dt * 10;
+            b.y += b.vy * dt * 10;
+        }
+
+        // Camera.
+        const tx = clampCam(oscar.x - viewW / 2, WORLD_W - viewW);
+        const ty = clampCam(oscar.y - viewH / 2, WORLD_H - viewH);
+        cam.x += (tx - cam.x) * Math.min(1, dt * 5);
+        cam.y += (ty - cam.y) * Math.min(1, dt * 5);
+
+        updateParticles(dt);
+    }
+
+    function clampCam(v: number, max: number): number {
+        return Math.max(0, Math.min(max, v));
+    }
+
+    function updateParticles(dt: number): void {
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += p.gravity * dt;
+            p.life -= dt;
+            if (p.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = floaters.length - 1; i >= 0; i--) {
+            const f = floaters[i];
+            f.y -= dt * 6;
+            f.life -= dt;
+            if (f.life <= 0) floaters.splice(i, 1);
+        }
+    }
+
+    /* ------------------------------------------------------------- render */
+
+    function render(): void {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = P.grass3;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const s = scale * dpr;
+        ctx.setTransform(s, 0, 0, s, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+
+        const camX = Math.round(cam.x);
+        const camY = Math.round(cam.y);
+
+        if (mode === 'title') {
+            drawTitle();
+            return;
+        }
+
+        ctx.save();
+        ctx.translate(-camX, -camY);
+        ctx.drawImage(world.ground, camX, camY, viewW, viewH, camX, camY, viewW, viewH);
+
+        // Pond shimmer.
+        const sh = Math.sin(t * 1.4) * 3;
+        ctx.fillStyle = P.waterFoam;
+        ctx.fillRect(world.pond.x - 20 + sh, world.pond.y - 8, 8, 1);
+        ctx.fillRect(world.pond.x + 8 - sh, world.pond.y + 12, 10, 1);
+
+        // Ball shadow + ball on the ground.
+        if (ball.state !== 'held') {
+            ctx.fillStyle = 'rgba(40,30,20,0.18)';
+            const sz = 6 - Math.min(4, ball.z / 8);
+            ctx.fillRect(Math.round(ball.x - sz / 2), Math.round(ball.y - 1), sz, 2);
+        }
+
+        type Drawable = { y: number; draw: () => void };
+        const list: Drawable[] = [];
+
+        for (const prop of world.props) {
+            list.push({
+                y: prop.y,
+                draw: () => {
+                    ctx.save();
+                    ctx.translate(Math.round(prop.x), Math.round(prop.y));
+                    if (prop.kind === 'tree') drawTree(ctx, prop.variant, t + prop.x * 0.01);
+                    else if (prop.kind === 'bush') drawBush(ctx);
+                    else if (prop.kind === 'bench') drawBench(ctx);
+                    else if (prop.kind === 'lamp') drawLamp(ctx, golden);
+                    else if (prop.kind === 'bowl') drawBowl(ctx);
+                    else if (prop.kind === 'bed') drawBed(ctx);
+                    else if (prop.kind === 'tv') drawTv(ctx, t);
+                    else if (prop.kind === 'fence') drawFence(ctx);
+                    ctx.restore();
+                },
+            });
+        }
+
+        if (ball.state === 'ground' || ball.state === 'fly') {
+            list.push({
+                y: ball.y,
+                draw: () => {
+                    ctx.save();
+                    ctx.translate(Math.round(ball.x), Math.round(ball.y - ball.z));
+                    drawBall(ctx);
+                    ctx.restore();
+                },
+            });
+        }
+
+        list.push({
+            y: human.y,
+            draw: () => {
+                ctx.save();
+                ctx.translate(Math.round(human.x), Math.round(human.y));
+                drawHuman(ctx, human.dir, human.frame, human.pose);
+                ctx.restore();
+            },
+        });
+
+        list.push({
+            y: oscar.y,
+            draw: () => {
+                ctx.save();
+                ctx.translate(Math.round(oscar.x), Math.round(oscar.y));
+                ell(ctx, 0, -1, oscar.pose === 'nap' ? 13 : 10, 2.4, 'rgba(40,30,20,0.18)');
+                drawDog(ctx, {
+                    dir: oscar.dir,
+                    pose: oscar.pose,
+                    frame: oscar.frame,
+                    t,
+                    carry: oscar.carry,
+                    happy: oscar.happy > 0,
+                });
+                ctx.restore();
+            },
+        });
+
+        list.sort((a, b) => a.y - b.y);
+        for (const d of list) d.draw();
+
+        // Particles.
+        for (const p of particles) {
+            ctx.globalAlpha = Math.max(0, Math.min(1, p.life / 0.6));
+            ctx.fillStyle = p.color;
+            ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+        }
+        ctx.globalAlpha = 1;
+
+        // Sniff sparkle on unfound, sniffed spots.
+        for (let i = 0; i < world.spots.length; i++) {
+            const sp = world.spots[i];
+            if (found[sp.item] || !sniffed[i]) continue;
+            const b = (Math.sin(t * 4 + i) + 1) / 2;
+            ctx.fillStyle = P.sparkle;
+            ctx.fillRect(Math.round(sp.x - 2), Math.round(sp.y - 8 - b * 2), 2, 2);
+            ctx.fillStyle = P.sparkle2;
+            ctx.fillRect(Math.round(sp.x + 3), Math.round(sp.y - 5 - b), 1, 1);
+        }
+
+        for (const b of butterflies) {
+            drawButterfly(ctx, b.t, Math.round(b.x), Math.round(b.y), b.hue);
+        }
+
+        ctx.restore();
+
+        // Captions, kept clear of the prompt above his head.
+        for (const f of floaters) {
+            ctx.globalAlpha = Math.min(1, f.life);
+            const w = textWidth(f.text, 1);
+            const fx = viewW / 2;
+            ctx.fillStyle = 'rgba(47,38,32,0.55)';
+            ctx.fillRect(Math.round(fx - w / 2) - 4, 28, w + 8, 11);
+            drawTextCentered(ctx, f.text, fx, 30, f.color, 1);
+            ctx.globalAlpha = 1;
+        }
+
+        // Golden hour wash.
+        if (golden) {
+            ctx.globalCompositeOperation = 'overlay';
+            ctx.fillStyle = 'rgba(255,186,110,0.45)';
+            ctx.fillRect(0, 0, viewW, viewH);
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.fillStyle = 'rgba(255,196,128,0.10)';
+            ctx.fillRect(0, 0, viewW, viewH);
+        }
+
+        if (mode !== 'endcard') drawHud();
+
+        if (fade > 0) {
+            ctx.fillStyle = 'rgba(251,241,220,' + fade.toFixed(2) + ')';
+            ctx.fillRect(0, 0, viewW, viewH);
+        }
+        if (mode === 'endcard') {
+            drawEndCard();
+        }
+    }
+
+    function drawHud(): void {
+        // Six slots, top-left.
+        const n = foundCount();
+        const stripW = ITEM_IDS.length * 14 + 6;
+        ctx.fillStyle = 'rgba(47,38,32,0.55)';
+        ctx.fillRect(6, 6, stripW + 2, 18);
+        ctx.fillStyle = 'rgba(251,241,220,0.92)';
+        ctx.fillRect(7, 7, stripW, 16);
+        for (let i = 0; i < ITEM_IDS.length; i++) {
+            const x = 10 + i * 14;
+            const y = 9;
+            if (found[ITEM_IDS[i]]) {
+                drawItemIcon(ctx, ITEM_IDS[i], x + 6, y + 6);
+            } else {
+                ctx.fillStyle = 'rgba(107,86,71,0.35)';
+                ctx.fillRect(x + 4, y + 5, 4, 3);
+                ctx.fillRect(x + 5, y + 3, 2, 2);
+            }
+        }
+        if (n > 0) {
+            drawText(ctx, String(n) + '/' + ITEM_IDS.length, 6 + stripW + 8, 11, P.paper, 1, 'rgba(47,38,32,0.65)');
+        }
+
+        const p = currentPrompt();
+        if (p) {
+            const label = p.label;
+            const key = isTouch() ? TEXT.hint.touch : 'SPACE';
+            const w = Math.max(textWidth(label, 1), textWidth(key, 1)) + 10;
+            const bx = Math.round(Math.min(viewW - w - 4, Math.max(4, oscar.x - cam.x - w / 2)));
+            const by = Math.round(Math.max(28, oscar.y - cam.y - 54));
+            ctx.fillStyle = 'rgba(47,38,32,0.8)';
+            ctx.fillRect(bx - 1, by - 1, w + 2, 21);
+            ctx.fillStyle = P.paper;
+            ctx.fillRect(bx, by, w, 19);
+            drawTextCentered(ctx, label, bx + w / 2, by + 2, P.ink, 1);
+            drawTextCentered(ctx, key, bx + w / 2, by + 11, P.inkSoft, 1);
+        }
+
+        if (isTouch()) drawTouchControls();
+        else if (hintT < 9 && mode === 'play') {
+            const room = viewW - 16;
+            const hint = textWidth(TEXT.hint.keys, 1) <= room ? TEXT.hint.keys : TEXT.hint.keysShort;
+            drawFitted(hint, viewW / 2, viewH - 16, P.paper, 1, 'rgba(47,38,32,0.65)');
+        }
+    }
+
+    // Fit a line inside the canvas: drop the scale first, then break it in two
+    // at the word boundary nearest the middle. Nothing is ever clipped.
+    function drawFitted(
+        text: string, cx: number, y: number, color: string, maxScale = 1, shadow?: string,
+    ): void {
+        const maxW = viewW - 16;
+        for (let s = maxScale; s >= 1; s--) {
+            if (textWidth(text, s) <= maxW) {
+                drawTextCentered(ctx, text, cx, y, color, s, shadow);
+                return;
+            }
+        }
+        const words = text.split(' ');
+        let split = words.length;
+        let bestDiff = Infinity;
+        for (let i = 1; i < words.length; i++) {
+            const a = words.slice(0, i).join(' ');
+            const b = words.slice(i).join(' ');
+            const diff = Math.abs(textWidth(a, 1) - textWidth(b, 1));
+            if (textWidth(a, 1) <= maxW && textWidth(b, 1) <= maxW && diff < bestDiff) {
+                bestDiff = diff;
+                split = i;
+            }
+        }
+        if (split < words.length) {
+            drawTextCentered(ctx, words.slice(0, split).join(' '), cx, y - 5, color, 1, shadow);
+            drawTextCentered(ctx, words.slice(split).join(' '), cx, y + 5, color, 1, shadow);
+        } else {
+            drawTextCentered(ctx, text, cx, y, color, 1, shadow);
+        }
+    }
+
+    function drawTouchControls(): void {
+        if (mode !== 'play') return;
+        // Joystick.
+        const jx = joy ? joy.ox : 30;
+        const jy = joy ? joy.oy : viewH - 30;
+        ctx.fillStyle = 'rgba(47,38,32,0.22)';
+        ctx.beginPath();
+        ctx.arc(jx, jy, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(251,241,220,0.5)';
+        ctx.beginPath();
+        ctx.arc(jx, jy, 7, 0, Math.PI * 2);
+        ctx.fill();
+        if (joy) {
+            const dx = joy.x - joy.ox;
+            const dy = joy.y - joy.oy;
+            const m = Math.min(1, Math.hypot(dx, dy) / 18);
+            const a = Math.atan2(dy, dx);
+            ctx.fillStyle = 'rgba(251,241,220,0.85)';
+            ctx.beginPath();
+            ctx.arc(jx + Math.cos(a) * 18 * m, jy + Math.sin(a) * 18 * m, 7, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        // Paw button.
+        const px0 = viewW - 30;
+        const py0 = viewH - 30;
+        ctx.fillStyle = 'rgba(47,38,32,0.28)';
+        ctx.beginPath();
+        ctx.arc(px0, py0, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(251,241,220,0.8)';
+        ctx.beginPath();
+        ctx.arc(px0, py0, 13, 0, Math.PI * 2);
+        ctx.fill();
+        // Paw print.
+        ctx.fillStyle = P.ink;
+        ctx.fillRect(px0 - 2, py0 - 1, 4, 4);
+        ctx.fillRect(px0 - 6, py0 - 5, 3, 3);
+        ctx.fillRect(px0 - 1, py0 - 7, 3, 3);
+        ctx.fillRect(px0 + 4, py0 - 5, 3, 3);
+    }
+
+    function drawTitle(): void {
+        const w = viewW;
+        const h = viewH;
+        ctx.fillStyle = P.grass2;
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 60; i++) {
+            ctx.fillStyle = i % 3 === 0 ? P.grassTuft : P.grass1;
+            ctx.fillRect((i * 37) % w, (i * 53) % h, 2, 2);
+        }
+        const pw = Math.min(w - 40, 116);
+        const ph = Math.round(Math.min(pw * 0.78, h * 0.46));
+        const pxx = Math.round((w - pw) / 2);
+        const pyy = Math.max(8, Math.round(h * 0.07));
+        ctx.fillStyle = P.panel;
+        ctx.fillRect(pxx - 4, pyy - 4, pw + 8, ph + 8);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(pxx, pyy, pw, ph);
+        ctx.clip();
+        ctx.translate(pxx, pyy);
+        drawPortrait(ctx, pw, ph);
+        ctx.restore();
+
+        const titleY = pyy + ph + 14;
+        drawFitted(TEXT.title.line1, w / 2, titleY, P.paper, 3, 'rgba(47,38,32,0.65)');
+        drawFitted(TEXT.title.line2, w / 2, titleY + 26, P.paper, 2, 'rgba(47,38,32,0.65)');
+
+        const blink = Math.sin(t * 3) > -0.3;
+        if (blink) {
+            drawFitted(isTouch() ? TEXT.title.startTouch : TEXT.title.startKey, w / 2, titleY + 50, P.ink, 1);
+        }
+        // The tagline is the first thing to go when the view is short.
+        const tag = TEXT.title.tagline;
+        const tagLines = textWidth(tag, 1) <= w - 16 ? 1 : 2;
+        if (titleY + 62 + (tagLines - 1) * 10 + 7 <= h - 2) {
+            drawFitted(tag, w / 2, titleY + 62, P.inkSoft, 1);
+        }
+    }
+
+    let lastButton: { x: number; y: number; w: number; h: number } | null = null;
+
+    function drawEndCard(): void {
+        const w = viewW;
+        const h = viewH;
+        ctx.fillStyle = 'rgba(47,38,32,0.55)';
+        ctx.fillRect(0, 0, w, h);
+        const pw = Math.min(w - 50, 96);
+        const ph = Math.round(Math.min(pw * 0.78, h * 0.42));
+        const pxx = Math.round((w - pw) / 2);
+        const pyy = Math.max(10, Math.round(h * 0.08));
+        ctx.fillStyle = P.panel;
+        ctx.fillRect(pxx - 4, pyy - 4, pw + 8, ph + 8);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(pxx, pyy, pw, ph);
+        ctx.clip();
+        ctx.translate(pxx, pyy);
+        drawPortrait(ctx, pw, ph);
+        ctx.restore();
+
+        drawFitted(TEXT.ending.headline, w / 2, pyy + ph + 16, P.paper, 2, 'rgba(47,38,32,0.6)');
+        drawFitted(TEXT.ending.line, w / 2, pyy + ph + 36, P.paper, 1);
+        const bw = Math.min(108, w - 40);
+        const bh = 16;
+        const bx = Math.round((w - bw) / 2);
+        const by = Math.min(pyy + ph + 50, h - bh - 6);
+        ctx.fillStyle = P.paper;
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = P.paperEdge;
+        ctx.fillRect(bx, by + bh - 2, bw, 2);
+        drawTextCentered(ctx, TEXT.ending.again, w / 2, by + 5, P.ink, 1);
+        lastButton = { x: bx, y: by, w: bw, h: bh };
+    }
+
+    /* -------------------------------------------------------------- input */
+
+    function toGame(ev: PointerEvent): { x: number; y: number } {
+        const r = canvas.getBoundingClientRect();
+        return { x: ((ev.clientX - r.left) / r.width) * viewW, y: ((ev.clientY - r.top) / r.height) * viewH };
+    }
+
+    function onPointerDown(ev: PointerEvent): void {
+        canvas.focus();
+        lastInputTouch = ev.pointerType !== 'mouse';
+        const p = toGame(ev);
+        if (mode === 'title') {
+            actionQueued = true;
+            return;
+        }
+        if (mode === 'endcard') {
+            if (lastButton && p.x > lastButton.x && p.x < lastButton.x + lastButton.w
+                && p.y > lastButton.y && p.y < lastButton.y + lastButton.h) {
+                resetDay();
+            }
+            return;
+        }
+        if (!lastInputTouch) {
+            actionQueued = true;
+            return;
+        }
+        if (p.x < viewW * 0.5) {
+            joy = { id: ev.pointerId, ox: p.x, oy: p.y, x: p.x, y: p.y };
+        } else {
+            actionTouch = { id: ev.pointerId };
+            actionQueued = true;
+        }
+        ev.preventDefault();
+    }
+
+    function onPointerMove(ev: PointerEvent): void {
+        if (joy && ev.pointerId === joy.id) {
+            const p = toGame(ev);
+            joy.x = p.x;
+            joy.y = p.y;
+        }
+    }
+
+    function onPointerUp(ev: PointerEvent): void {
+        if (joy && ev.pointerId === joy.id) joy = null;
+        if (actionTouch && ev.pointerId === actionTouch.id) actionTouch = null;
+    }
+
+    function onKeyDown(ev: KeyboardEvent): void {
+        const k = ev.key.toLowerCase();
+        keys.add(k);
+        lastInputTouch = false;
+        if (k === ' ' || k === 'enter' || k === 'e') {
+            actionQueued = true;
+            ev.preventDefault();
+        }
+        if (k.startsWith('arrow')) ev.preventDefault();
+    }
+
+    function onKeyUp(ev: KeyboardEvent): void {
+        keys.delete(ev.key.toLowerCase());
+    }
+
+    function resetDay(): void {
+        for (const k of ITEM_IDS) found[k] = false;
+        for (const k of Object.keys(sniffed)) delete sniffed[Number(k)];
+        golden = false;
+        oscar.x = 9.5 * TILE;
+        oscar.y = 15 * TILE;
+        oscar.pose = 'idle';
+        oscar.poseT = 0;
+        oscar.carry = false;
+        human.x = 30 * TILE;
+        human.y = 27 * TILE;
+        human.calling = false;
+        ball.state = 'ground';
+        ball.x = world.ballHome.x;
+        ball.y = world.ballHome.y;
+        mode = 'play';
+        fade = 1;
+        hintT = 0;
+    }
+
+    function frame(now: number): void {
+        if (!last) last = now;
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        update(dt);
+        render();
+        raf = requestAnimationFrame(frame);
+    }
+
+    // Debug handle for verification.
+    const w = window as unknown as Record<string, unknown>;
+    w.__oscar = {
+        state: () => ({
+            mode,
+            x: Math.round(oscar.x),
+            y: Math.round(oscar.y),
+            found: foundCount(),
+            prompt: currentPrompt() ? currentPrompt()?.label : null,
+            golden,
+            view: { w: viewW, h: viewH, scale },
+        }),
+        teleport: (x: number, y: number) => {
+            oscar.x = x;
+            oscar.y = y;
+        },
+        act: () => {
+            actionQueued = true;
+        },
+    };
+
+    const ro = new ResizeObserver(() => resize());
+    ro.observe(host);
+    resize();
+    cam.x = clampCam(oscar.x - viewW / 2, WORLD_W - viewW);
+    cam.y = clampCam(oscar.y - viewH / 2, WORLD_H - viewH);
+
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerUp);
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.setAttribute('tabindex', '0');
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    raf = requestAnimationFrame(frame);
+
+    return {
+        destroy: () => {
+            cancelAnimationFrame(raf);
+            ro.disconnect();
+            canvas.removeEventListener('pointerdown', onPointerDown);
+            canvas.removeEventListener('pointermove', onPointerMove);
+            canvas.removeEventListener('pointerup', onPointerUp);
+            canvas.removeEventListener('pointercancel', onPointerUp);
+            window.removeEventListener('keydown', onKeyDown);
+            window.removeEventListener('keyup', onKeyUp);
+            delete w.__oscar;
+        },
+    };
+}

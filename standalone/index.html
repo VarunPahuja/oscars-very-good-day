@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Oscar's Very Good Day</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #f4ead6; }
+  body { display: flex; align-items: flex-start; justify-content: center; padding: 12px; box-sizing: border-box; }
+  .oscar-stage {
+    width: 100%;
+    max-width: 720px;
+    display: block;
+    line-height: 0;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #6a9b4d;
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08);
+  }
+  .oscar-stage canvas {
+    display: block;
+    width: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    touch-action: none;
+    outline: none;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+  <div class="oscar-stage" id="stage">
+    <canvas id="game" aria-label="Oscar's Very Good Day, a small game"></canvas>
+  </div>
+  <script src="game.js"></script>
+  <script>
+    Oscar.mountOscar(document.getElementById('game'), document.getElementById('stage'));
+  </script>
+</body>
+</html>
