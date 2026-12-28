@@ -149,11 +149,14 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
     function resize(): void {
         const rect = host.getBoundingClientRect();
         cssW = Math.max(240, Math.round(rect.width));
-        const aspect = cssW < 560 ? 0.98 : 0.62;
-        cssH = Math.round(cssW * aspect);
-        if (cssW >= 560) cssH = Math.min(cssH, 640);
+        cssH = Math.max(180, Math.round(rect.height));
         dpr = Math.min(2, window.devicePixelRatio || 1);
-        scale = cssW < 560 ? 2 : 3;
+        // The scaling rule: a bigger screen shows more of the world rather than
+        // bigger pixels. A tile stays a comfortable size (2 CSS px on a phone,
+        // up to 4 on a large window), so one frame holds about 12 tiles across a
+        // phone and 22 or more across a laptop.
+        const shortSide = Math.min(cssW, cssH);
+        scale = shortSide < 560 ? 2 : shortSide < 900 ? 3 : 4;
         viewW = Math.ceil(cssW / scale);
         viewH = Math.ceil(cssH / scale);
         canvas.width = Math.round(cssW * dpr);
@@ -1059,9 +1062,10 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
 
         if (isTouch()) drawTouchControls();
         else if (hintT < 9 && mode === 'play') {
-            const room = viewW - 16;
+            // One line only, and clear of the bottom edge of the frame.
+            const room = viewW - 40;
             const hint = textWidth(TEXT.hint.keys, 1) <= room ? TEXT.hint.keys : TEXT.hint.keysShort;
-            drawFitted(hint, viewW / 2, viewH - 16, P.paper, 1, 'rgba(47,38,32,0.65)');
+            drawFitted(hint, viewW / 2, viewH - 20, P.paper, 1, 'rgba(47,38,32,0.65)');
         }
     }
 

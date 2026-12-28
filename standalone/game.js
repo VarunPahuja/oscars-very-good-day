@@ -1972,11 +1972,10 @@ var Oscar = (() => {
     function resize() {
       const rect = host.getBoundingClientRect();
       cssW = Math.max(240, Math.round(rect.width));
-      const aspect = cssW < 560 ? 0.98 : 0.62;
-      cssH = Math.round(cssW * aspect);
-      if (cssW >= 560) cssH = Math.min(cssH, 640);
+      cssH = Math.max(180, Math.round(rect.height));
       dpr = Math.min(2, window.devicePixelRatio || 1);
-      scale = cssW < 560 ? 2 : 3;
+      const shortSide = Math.min(cssW, cssH);
+      scale = shortSide < 560 ? 2 : shortSide < 900 ? 3 : 4;
       viewW = Math.ceil(cssW / scale);
       viewH = Math.ceil(cssH / scale);
       canvas.width = Math.round(cssW * dpr);
@@ -2786,9 +2785,9 @@ var Oscar = (() => {
       }
       if (isTouch()) drawTouchControls();
       else if (hintT < 9 && mode === "play") {
-        const room = viewW - 16;
+        const room = viewW - 40;
         const hint = textWidth(TEXT.hint.keys, 1) <= room ? TEXT.hint.keys : TEXT.hint.keysShort;
-        drawFitted(hint, viewW / 2, viewH - 16, P.paper, 1, "rgba(47,38,32,0.65)");
+        drawFitted(hint, viewW / 2, viewH - 20, P.paper, 1, "rgba(47,38,32,0.65)");
       }
     }
     function wrapLine(text, maxW) {
