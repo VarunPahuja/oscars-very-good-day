@@ -114,7 +114,11 @@ export function buildProps(
     for (const p of PROPS) {
         if (skip && skip(p)) continue;
         const g = buildProp(p.kind, wx(p.x), wz(p.y));
-        if (g) all.add(g);
+        if (g) {
+            // Named so a thing in a frame can be identified rather than guessed.
+            g.name = p.kind + '@' + p.x + ',' + p.y;
+            all.add(g);
+        }
     }
     return all;
 }

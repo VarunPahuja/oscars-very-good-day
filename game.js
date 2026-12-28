@@ -32683,7 +32683,10 @@ void main() {
     for (const p of PROPS) {
       if (skip && skip(p)) continue;
       const g = buildProp(p.kind, wx(p.x), wz(p.y));
-      if (g) all.add(g);
+      if (g) {
+        g.name = p.kind + "@" + p.x + "," + p.y;
+        all.add(g);
+      }
     }
     return all;
   }
@@ -33857,6 +33860,27 @@ void main() {
       }),
       talk: () => tryTalk(),
       trace: () => trace.slice(),
+      // What is under a point of the frame: name, kind and where it is.
+      pick: (ix, iy) => {
+        const ndc = new Vector2(ix / internalW * 2 - 1, -(iy / internalH) * 2 + 1);
+        const rc = new Raycaster();
+        rc.setFromCamera(ndc, camera);
+        const hits = rc.intersectObjects(scene.children, true);
+        return hits.slice(0, 3).map((h) => {
+          const w = h.object.getWorldPosition(new Vector3());
+          let top = h.object;
+          while (top.parent && top.parent !== scene) top = top.parent;
+          const mm = h.object.material;
+          return {
+            name: h.object.name || "(unnamed)",
+            top: top.name || "(unnamed)",
+            type: h.object.type,
+            point: [h.point.x, h.point.y, h.point.z].map((n) => Math.round(n * 100) / 100),
+            colour: mm && mm.color ? "#" + mm.color.getHexString() : null,
+            dist: Math.round(h.distance * 100) / 100
+          };
+        });
+      },
       // Where the camera actually is, what tile that is, and what collision
       // thinks of it, so a camera in a wall can be followed rather than guessed.
       camDebug: () => {

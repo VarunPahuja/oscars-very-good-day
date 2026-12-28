@@ -1400,6 +1400,27 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         }),
         talk: () => tryTalk(),
         trace: () => trace.slice(),
+        // What is under a point of the frame: name, kind and where it is.
+        pick: (ix: number, iy: number) => {
+            const ndc = new THREE.Vector2((ix / internalW) * 2 - 1, -(iy / internalH) * 2 + 1);
+            const rc = new THREE.Raycaster();
+            rc.setFromCamera(ndc, camera);
+            const hits = rc.intersectObjects(scene.children, true);
+            return hits.slice(0, 3).map((h) => {
+                const w = h.object.getWorldPosition(new THREE.Vector3());
+                let top: THREE.Object3D = h.object;
+                while (top.parent && top.parent !== scene) top = top.parent;
+                const mm = (h.object as THREE.Mesh).material as THREE.MeshLambertMaterial;
+                return {
+                    name: h.object.name || '(unnamed)',
+                    top: top.name || '(unnamed)',
+                    type: h.object.type,
+                    point: [h.point.x, h.point.y, h.point.z].map((n) => Math.round(n * 100) / 100),
+                    colour: mm && mm.color ? '#' + mm.color.getHexString() : null,
+                    dist: Math.round(h.distance * 100) / 100,
+                };
+            });
+        },
         // Where the camera actually is, what tile that is, and what collision
         // thinks of it, so a camera in a wall can be followed rather than guessed.
         camDebug: () => {
