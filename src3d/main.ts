@@ -12,6 +12,8 @@ import {
 } from '../src/game/content/layout';
 import { P } from '../src/game/palette';
 import { drawText, textWidth } from '../src/game/font';
+import { buildProps } from './props';
+import { buildHuman, buildChair, Look } from './people';
 
 const INTERNAL_LINES = 216;
 
@@ -155,6 +157,7 @@ const wx = (tx: number) => tx - MAP_W / 2;
 const wz = (ty: number) => ty - MAP_H / 2;
 
 const flat = (color: string) => new THREE.MeshLambertMaterial({ color: c(color) });
+const mat = flat;
 
 // One pixel per tile, nearest-filtered: the ground is a chunky colour map.
 function groundTexture(): THREE.Texture {
@@ -217,6 +220,17 @@ const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(MAP_W, MAP_H),
     new THREE.MeshLambertMaterial({ map: groundTexture() }),
 );
+// The world does not stop at the map: a plain apron of grass runs out to the
+// horizon so the edge never reads as the edge of a table.
+const apron = new THREE.Mesh(
+    new THREE.PlaneGeometry(420, 420),
+    new THREE.MeshLambertMaterial({ color: c(P.grass3) }),
+);
+apron.rotation.x = -Math.PI / 2;
+apron.position.y = -0.02;
+apron.receiveShadow = false;
+scene.add(apron);
+
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
@@ -367,33 +381,89 @@ scene.add(roof);
 
 const windowPanes: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>[] = [];
 
-// The front door and the windows, so the house reads as the house from the
-// path and not as a fence.
+// The front of the house: a door you can see, framed windows, a step, and a
+// hedge along the front with a gap for the path. Everything sits on the outer
+// face of the wall, not inside it, so it reads from the path.
 {
+    const face = wz(HOUSE.y1) + WALL_T;
     const doorX = wx((HOUSE.door[0][0] + HOUSE.door[1][0]) / 2 + 1);
-    const doorZ = wz(HOUSE.y1) + WALL_T / 2;
-    const door = new THREE.Mesh(
-        new THREE.BoxGeometry(2.2, 2.3, 0.18),
-        new THREE.MeshLambertMaterial({ color: c(P.floorLine) }),
-    );
-    door.position.set(doorX, 1.15, doorZ);
+
+    const step = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.22, 1.0), mat(P.stone));
+    step.position.set(doorX, 0.11, face + 0.5);
+    step.receiveShadow = true;
+    scene.add(step);
+
+    const door = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.25, 0.14), mat('#8a5a3c'));
+    door.position.set(doorX, 1.18, face + 0.07);
     scene.add(door);
-    const frameMat = new THREE.MeshLambertMaterial({ color: c(P.floor3) });
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.28, 0.26), frameMat);
-    lintel.position.set(doorX, 2.42, doorZ);
+    for (const dx of [-1.06, 1.06]) {
+        const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.5, 0.24), mat(P.paper));
+        jamb.position.set(doorX + dx, 1.25, face + 0.1);
+        scene.add(jamb);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.26, 0.26), mat(P.paper));
+    lintel.position.set(doorX, 2.55, face + 0.1);
     scene.add(lintel);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), mat('#e8c46a'));
+    handle.position.set(doorX + 0.72, 1.15, face + 0.17);
+    scene.add(handle);
+    for (const [dy, dh] of [[1.65, 0.7], [0.75, 0.7]]) {
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(1.5, dh, 0.04), mat('#7a4d33'));
+        panel.position.set(doorX, dy, face + 0.15);
+        scene.add(panel);
+    }
 
     const glass = new THREE.MeshBasicMaterial({ color: c('#8fb6c9') });
-    const winFrame = new THREE.MeshLambertMaterial({ color: c(P.paper) });
-    for (const tx of [HOUSE.x0 + 4, HOUSE.x0 + 8, HOUSE.x0 + 15, HOUSE.x0 + 19]) {
-        const w = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.3, 0.16), winFrame);
-        w.position.set(wx(tx), 1.6, wz(HOUSE.y1) + WALL_T / 2);
-        scene.add(w);
-        const pane = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.95, 0.1), glass.clone());
-        pane.position.set(wx(tx), 1.6, wz(HOUSE.y1) + WALL_T / 2 + 0.06);
+    for (const tx of [HOUSE.x0 + 3.5, HOUSE.x0 + 7.5, HOUSE.x0 + 16.5, HOUSE.x0 + 20.5]) {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.4, 0.14), mat(P.paper));
+        frame.position.set(wx(tx), 1.65, face + 0.07);
+        scene.add(frame);
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.05, 0.08), glass.clone());
+        pane.position.set(wx(tx), 1.65, face + 0.14);
         scene.add(pane);
         windowPanes.push(pane);
+        const barV = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.05, 0.1), mat(P.paper));
+        barV.position.set(wx(tx), 1.65, face + 0.17);
+        scene.add(barV);
+        const barH = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.07, 0.1), mat(P.paper));
+        barH.position.set(wx(tx), 1.65, face + 0.17);
+        scene.add(barH);
+        const sill = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.14, 0.34), mat(P.stone));
+        sill.position.set(wx(tx), 0.94, face + 0.14);
+        scene.add(sill);
     }
+
+    const hedgeMat = mat(P.grassDark);
+    for (let tx = HOUSE.x0 + 1; tx <= HOUSE.x1 - 1; tx++) {
+        if (Math.abs(tx - (doorX + MAP_W / 2)) < 2.2) continue;
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.7), hedgeMat);
+        leaf.position.set(wx(tx), 0.42, face + 1.7);
+        leaf.castShadow = true;
+        scene.add(leaf);
+    }
+}
+
+// Room dressing, from the same prop list the 2D build uses.
+scene.add(buildProps(wx, wz));
+
+// Dadu, in his chair in front of the television, with the remote.
+const DADU: Look = {
+    build: 'stocky',
+    shirt: '#7c6a4f', shirtDark: '#5f5140', skin: '#b98459', hair: '#c9c4bb',
+    hairStyle: 'cap',
+};
+const dadu = buildHuman(DADU, 'sit');
+{
+    const tvX = 18.6;
+    const seatZ = 19.4;
+    dadu.position.set(wx(tvX), 0.42, wz(seatZ) + 0.3);
+    scene.add(dadu);
+    const chair = buildChair();
+    chair.position.set(wx(tvX), 0, wz(seatZ) - 0.05);
+    scene.add(chair);
+    const remote = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.1), mat('#2f2620'));
+    remote.position.set(0.42, 0.95, 0.34);
+    dadu.add(remote);
 }
 
 /* ------------------------------------------------------------------- Oscar */
@@ -518,8 +588,12 @@ const raycaster = new THREE.Raycaster();
 function updateCamera(dt: number, first: boolean): void {
     // Close enough that he fills a good share of the frame, high enough to see
     // over the walls into a room, and behind him so the world turns around him.
-    const back = 5.1;
-    const up = 1.55;
+    // Indoors the camera lifts above the wall tops so it looks into the room
+    // instead of being shoved against a wall by the pull-in.
+    const indoors = player.x + MAP_W / 2 > HOUSE.x0 && player.x + MAP_W / 2 < HOUSE.x1
+        && player.z + MAP_H / 2 > HOUSE.y0 && player.z + MAP_H / 2 < HOUSE.y1;
+    const back = indoors ? 4.0 : 5.1;
+    const up = indoors ? 3.1 : 1.55;
     camTarget.set(player.x, 0.75, player.z);
     desired.set(
         player.x + Math.sin(yaw) * back,
@@ -529,6 +603,13 @@ function updateCamera(dt: number, first: boolean): void {
     // Pull in if a wall is between him and where the camera wants to be.
     raycaster.set(camTarget, desired.clone().sub(camTarget).normalize());
     raycaster.far = back * 1.6;
+    if (indoors) {
+        if (first) camPos.copy(desired);
+        camPos.lerp(desired, 1 - Math.exp(-9 * dt));
+        camera.position.copy(camPos);
+        camera.lookAt(camTarget);
+        return;
+    }
     const hits = raycaster.intersectObject(wallMesh, false);
     if (hits.length > 0) {
         const d = Math.max(1.7, hits[0].distance - 0.4);

@@ -116,7 +116,7 @@ export function buildHuman(look: Look, pose: Pose): THREE.Group {
 export function buildChair(): THREE.Group {
     const g = new THREE.Group();
     g.add(bx(0.86, 0.12, 0.8, '#8a5a3c', 0, 0.46, 0));
-    g.add(bx(0.86, 0.7, 0.12, '#8a5a3c', 0, 0.8, -0.34));
+    g.add(bx(0.86, 0.5, 0.12, '#8a5a3c', 0, 0.7, -0.34));
     g.add(bx(0.12, 0.46, 0.12, '#6b4630', -0.34, 0.23, -0.3));
     g.add(bx(0.12, 0.46, 0.12, '#6b4630', 0.34, 0.23, -0.3));
     g.add(bx(0.12, 0.46, 0.12, '#6b4630', -0.34, 0.23, 0.3));

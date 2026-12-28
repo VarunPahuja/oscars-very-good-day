@@ -2235,10 +2235,10 @@
      */
     crossVectors(a, b) {
       const ax = a.x, ay = a.y, az = a.z;
-      const bx = b.x, by = b.y, bz = b.z;
+      const bx2 = b.x, by = b.y, bz = b.z;
       this.x = ay * bz - az * by;
-      this.y = az * bx - ax * bz;
-      this.z = ax * by - ay * bx;
+      this.y = az * bx2 - ax * bz;
+      this.z = ax * by - ay * bx2;
       return this;
     }
     /**
@@ -12039,11 +12039,11 @@
       if (dkz === 0) return null;
       const sx = dkx / dkz, sy = dky / dkz, sz = 1 / dkz;
       const ax = akx - sx * akz, ay = aky - sy * akz;
-      const bx = bkx - sx * bkz, by = bky - sy * bkz;
+      const bx2 = bkx - sx * bkz, by = bky - sy * bkz;
       const cx = ckx - sx * ckz, cy = cky - sy * ckz;
-      const u = cx * by - cy * bx;
+      const u = cx * by - cy * bx2;
       const v = ax * cy - ay * cx;
-      const w = bx * ay - by * ax;
+      const w = bx2 * ay - by * ax;
       if (backfaceCulling) {
         if (u < 0 || v < 0 || w < 0) return null;
       } else {
@@ -22678,7 +22678,7 @@
         scene2.traverse(function(object) {
           if (object.material) {
             if (Array.isArray(object.material)) {
-              object.material.forEach((mat) => mat.needsUpdate = true);
+              object.material.forEach((mat3) => mat3.needsUpdate = true);
             } else {
               object.material.needsUpdate = true;
             }
@@ -29007,6 +29007,41 @@ void main() {
     [135, 128.6],
     [168.1, 127.2]
   ];
+  var PROPS = [
+    // Entertainment room.
+    { kind: "sofa", x: 9, y: 7.6 },
+    { kind: "tv", x: 12.2, y: 6.2 },
+    { kind: "table", x: 10.4, y: 11 },
+    // Ani and Varun's room: his bed, and the pile goes on it.
+    { kind: "bed", x: 16.4, y: 7.4 },
+    { kind: "wardrobe", x: 19.6, y: 6.4 },
+    // Papa's room.
+    { kind: "cot", x: 23.4, y: 7.4 },
+    { kind: "table", x: 26.2, y: 11.4 },
+    // Dadu's room.
+    { kind: "cot", x: 9.4, y: 16.6 },
+    { kind: "bench", x: 11.8, y: 21.4 },
+    // Living room.
+    { kind: "sofa", x: 16.4, y: 16.6 },
+    { kind: "tv", x: 18.6, y: 21 },
+    { kind: "table", x: 16.4, y: 20.4 },
+    // Kitchen.
+    { kind: "counter", x: 23.4, y: 15.6 },
+    { kind: "fridge", x: 26.6, y: 15.6 },
+    { kind: "table", x: 24, y: 20.6 },
+    { kind: "bowl", x: 22.2, y: 18.4 },
+    { kind: "basket", x: 25.6, y: 22.4 },
+    // Outside: benches and lamps along the new paths, so the far ground has
+    // somewhere to sit and something to walk toward.
+    { kind: "bench", x: 9, y: 44.4 },
+    { kind: "lamp", x: 20, y: 35.4 },
+    { kind: "lamp", x: 43.5, y: 30 },
+    { kind: "bench", x: 43.5, y: 12 },
+    { kind: "bench", x: 100, y: 75.4 },
+    { kind: "bench", x: 60, y: 113.4 },
+    { kind: "bench", x: 152, y: 30.4 },
+    { kind: "lamp", x: 132, y: 86 }
+  ];
   var LANDMARKS = {
     bedSpot: { x: 16.4, y: 9.4 },
     bowlSpot: { x: 22.2, y: 19.4 },
@@ -29198,6 +29233,183 @@ void main() {
     }
   }
 
+  // src3d/props.ts
+  var mat = (color) => new MeshLambertMaterial({ color: new Color(color) });
+  function block(w, h, d, color, x, y, z) {
+    const m = new Mesh(new BoxGeometry(w, h, d), mat(color));
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    return m;
+  }
+  function buildProp(kind, x, z) {
+    const g = new Group();
+    g.position.set(x, 0, z);
+    switch (kind) {
+      case "bed":
+      case "cot": {
+        const w = kind === "bed" ? 2 : 1.7;
+        const d = kind === "bed" ? 2.9 : 2.4;
+        g.add(block(w, 0.36, d, P.floorLine, 0, 0.18, 0));
+        g.add(block(w - 0.2, 0.24, d - 0.24, P.paper, 0, 0.46, 0));
+        g.add(block(w - 0.4, 0.16, 0.6, P.paperEdge, 0, 0.6, -d / 2 + 0.45));
+        g.add(block(w, 0.5, 0.16, P.floor3, 0, 0.3, -d / 2));
+        return g;
+      }
+      case "sofa": {
+        g.add(block(2.4, 0.42, 0.95, P.carpet2, 0, 0.3, 0));
+        g.add(block(2.4, 0.5, 0.2, P.carpet, 0, 0.6, -0.38));
+        g.add(block(0.2, 0.42, 0.95, P.carpet, -1.1, 0.5, 0));
+        g.add(block(0.2, 0.42, 0.95, P.carpet, 1.1, 0.5, 0));
+        return g;
+      }
+      case "table": {
+        g.add(block(1.8, 0.12, 1.1, P.floor2, 0, 0.66, 0));
+        for (const [dx, dz] of [[-0.75, -0.42], [0.75, -0.42], [-0.75, 0.42], [0.75, 0.42]]) {
+          g.add(block(0.12, 0.6, 0.12, P.floorLine, dx, 0.3, dz));
+        }
+        return g;
+      }
+      case "tv": {
+        g.add(block(1.7, 0.5, 0.6, P.floor3, 0, 0.25, 0));
+        g.add(block(1.9, 1.1, 0.22, "#2f2620", 0, 1.05, 0));
+        g.add(block(1.6, 0.82, 0.06, "#7fc7d6", 0, 1.05, -0.13));
+        return g;
+      }
+      case "counter": {
+        g.add(block(2.6, 0.9, 0.8, P.paper, 0, 0.45, 0));
+        g.add(block(2.7, 0.1, 0.9, P.stone, 0, 0.95, 0));
+        return g;
+      }
+      case "fridge": {
+        g.add(block(1, 1.9, 0.9, "#dfe7ea", 0, 0.95, 0));
+        g.add(block(0.1, 0.7, 0.06, "#b9c4c8", 0.3, 1.3, 0.48));
+        return g;
+      }
+      case "wardrobe": {
+        g.add(block(1.8, 2, 0.7, P.floor3, 0, 1, 0));
+        g.add(block(0.06, 1.6, 0.06, P.floorLine, 0.1, 1, 0.38));
+        return g;
+      }
+      case "bench": {
+        g.add(block(1.8, 0.12, 0.5, P.floor2, 0, 0.45, 0));
+        for (const dx of [-0.7, 0.7]) g.add(block(0.14, 0.45, 0.44, P.floorLine, dx, 0.22, 0));
+        return g;
+      }
+      case "bowl": {
+        g.add(block(0.5, 0.2, 0.5, "#9fb8c9", 0, 0.1, 0));
+        g.add(block(0.3, 0.08, 0.3, P.soil2, 0, 0.22, 0));
+        return g;
+      }
+      case "basket": {
+        g.add(block(0.7, 0.5, 0.7, "#b98a5a", 0, 0.25, 0));
+        return g;
+      }
+      case "lamp": {
+        g.add(block(0.12, 1.6, 0.12, P.stoneDark, 0, 0.8, 0));
+        g.add(block(0.6, 0.4, 0.6, P.sparkle, 0, 1.75, 0));
+        return g;
+      }
+      case "pillow": {
+        g.add(block(0.8, 0.24, 0.6, P.paper, 0, 0.12, 0));
+        return g;
+      }
+      default:
+        return null;
+    }
+  }
+  function buildProps(wx2, wz2) {
+    const all = new Group();
+    for (const p of PROPS) {
+      const g = buildProp(p.kind, wx2(p.x), wz2(p.y));
+      if (g) all.add(g);
+    }
+    return all;
+  }
+
+  // src3d/people.ts
+  var BUILD_H = { thin: 1.85, regular: 1.8, stocky: 1.72, small: 1.42 };
+  var BUILD_W = { thin: 0.44, regular: 0.52, stocky: 0.62, small: 0.4 };
+  function bx(w, h, d, color, x, y, z) {
+    const m = new Mesh(
+      new BoxGeometry(w, h, d),
+      new MeshLambertMaterial({ color: new Color(color) })
+    );
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    return m;
+  }
+  function buildHuman(look, pose) {
+    const g = new Group();
+    const h = BUILD_H[look.build];
+    const w = BUILD_W[look.build];
+    const seated = pose === "sit";
+    const legH = seated ? 0 : h * 0.46;
+    const torsoH = h * 0.34;
+    const headH = h * 0.2;
+    const torsoY = legH + torsoH / 2;
+    if (seated) {
+      const thigh = bx(w * 0.4, 0.18, 0.62, look.shirtDark, -w * 0.22, 0.52, 0.3);
+      const thigh2 = bx(w * 0.4, 0.18, 0.62, look.shirtDark, w * 0.22, 0.52, 0.3);
+      const shin = bx(w * 0.32, 0.5, 0.18, look.shirtDark, -w * 0.22, 0.25, 0.58);
+      const shin2 = bx(w * 0.32, 0.5, 0.18, look.shirtDark, w * 0.22, 0.25, 0.58);
+      const foot = bx(w * 0.34, 0.12, 0.26, "#2f2620", -w * 0.22, 0.06, 0.7);
+      const foot2 = bx(w * 0.34, 0.12, 0.26, "#2f2620", w * 0.22, 0.06, 0.7);
+      g.add(thigh, thigh2, shin, shin2, foot, foot2);
+    } else {
+      const leg = bx(w * 0.34, legH, w * 0.34, look.shirtDark, -w * 0.22, legH / 2, 0);
+      const leg2 = bx(w * 0.34, legH, w * 0.34, look.shirtDark, w * 0.22, legH / 2, 0);
+      const foot = bx(w * 0.36, 0.14, w * 0.52, "#2f2620", -w * 0.22, 0.07, 0.06);
+      const foot2 = bx(w * 0.36, 0.14, w * 0.52, "#2f2620", w * 0.22, 0.07, 0.06);
+      g.add(leg, leg2, foot, foot2);
+    }
+    const torso = bx(w, torsoH, w * 0.62, look.shirt, 0, torsoY, 0);
+    g.add(torso);
+    if (look.saree) {
+      g.add(bx(w * 0.34, torsoH * 1.5, w * 0.5, look.shirtDark, -w * 0.3, torsoY - torsoH * 0.2, 0.02));
+    }
+    if (look.apron) {
+      g.add(bx(w * 0.72, torsoH * 0.8, w * 0.66, look.apron, 0, torsoY - torsoH * 0.1, 0.01));
+    }
+    const headY = torsoY + torsoH / 2 + headH / 2;
+    const head2 = bx(w * 0.74, headH, w * 0.68, look.skin, 0, headY, 0);
+    g.add(head2);
+    if (look.hairStyle === "cap") {
+      g.add(bx(w * 0.8, headH * 0.5, w * 0.72, look.hair, 0, headY + headH * 0.34, 0));
+    } else if (look.hairStyle === "bun") {
+      g.add(bx(w * 0.78, headH * 0.42, w * 0.7, look.hair, 0, headY + headH * 0.36, -0.02));
+      g.add(bx(w * 0.3, headH * 0.3, w * 0.3, look.hair, 0, headY + headH * 0.1, -w * 0.42));
+    } else if (look.hairStyle === "crop") {
+      g.add(bx(w * 0.76, headH * 0.3, w * 0.68, look.hair, 0, headY + headH * 0.42, 0));
+    }
+    if (look.glasses) {
+      g.add(bx(w * 0.62, 0.06, 0.04, "#2f2620", 0, headY + headH * 0.1, w * 0.36));
+    }
+    const armY = torsoY + torsoH * 0.1;
+    const armLen = torsoH * 0.95;
+    if (seated) {
+      const armL = bx(w * 0.26, armLen * 0.8, w * 0.26, look.shirt, -w * 0.58, armY, 0.1);
+      armL.rotation.x = -0.9;
+      const armR = bx(w * 0.26, armLen * 0.8, w * 0.26, look.shirt, w * 0.58, armY, 0.1);
+      armR.rotation.x = -0.9;
+      g.add(armL, armR);
+    } else {
+      g.add(bx(w * 0.26, armLen, w * 0.26, look.shirt, -w * 0.6, armY - armLen * 0.1, 0));
+      g.add(bx(w * 0.26, armLen, w * 0.26, look.shirt, w * 0.6, armY - armLen * 0.1, 0));
+    }
+    return g;
+  }
+  function buildChair() {
+    const g = new Group();
+    g.add(bx(0.86, 0.12, 0.8, "#8a5a3c", 0, 0.46, 0));
+    g.add(bx(0.86, 0.5, 0.12, "#8a5a3c", 0, 0.7, -0.34));
+    g.add(bx(0.12, 0.46, 0.12, "#6b4630", -0.34, 0.23, -0.3));
+    g.add(bx(0.12, 0.46, 0.12, "#6b4630", 0.34, 0.23, -0.3));
+    g.add(bx(0.12, 0.46, 0.12, "#6b4630", -0.34, 0.23, 0.3));
+    g.add(bx(0.12, 0.46, 0.12, "#6b4630", 0.34, 0.23, 0.3));
+    return g;
+  }
+
   // src3d/main.ts
   var INTERNAL_LINES = 216;
   var DAY_SECONDS = 12 * 60;
@@ -29312,6 +29524,7 @@ void main() {
   var wx = (tx) => tx - MAP_W / 2;
   var wz = (ty) => ty - MAP_H / 2;
   var flat = (color) => new MeshLambertMaterial({ color: c(color) });
+  var mat2 = flat;
   function groundTexture() {
     const cv = document.createElement("canvas");
     const S = 4;
@@ -29370,6 +29583,14 @@ void main() {
     new PlaneGeometry(MAP_W, MAP_H),
     new MeshLambertMaterial({ map: groundTexture() })
   );
+  var apron = new Mesh(
+    new PlaneGeometry(420, 420),
+    new MeshLambertMaterial({ color: c(P.grass3) })
+  );
+  apron.rotation.x = -Math.PI / 2;
+  apron.position.y = -0.02;
+  apron.receiveShadow = false;
+  scene.add(apron);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
@@ -29510,29 +29731,80 @@ void main() {
   scene.add(roof);
   var windowPanes = [];
   {
+    const face = wz(HOUSE.y1) + WALL_T;
     const doorX = wx((HOUSE.door[0][0] + HOUSE.door[1][0]) / 2 + 1);
-    const doorZ = wz(HOUSE.y1) + WALL_T / 2;
-    const door = new Mesh(
-      new BoxGeometry(2.2, 2.3, 0.18),
-      new MeshLambertMaterial({ color: c(P.floorLine) })
-    );
-    door.position.set(doorX, 1.15, doorZ);
+    const step2 = new Mesh(new BoxGeometry(2.8, 0.22, 1), mat2(P.stone));
+    step2.position.set(doorX, 0.11, face + 0.5);
+    step2.receiveShadow = true;
+    scene.add(step2);
+    const door = new Mesh(new BoxGeometry(2, 2.25, 0.14), mat2("#8a5a3c"));
+    door.position.set(doorX, 1.18, face + 0.07);
     scene.add(door);
-    const frameMat = new MeshLambertMaterial({ color: c(P.floor3) });
-    const lintel = new Mesh(new BoxGeometry(2.6, 0.28, 0.26), frameMat);
-    lintel.position.set(doorX, 2.42, doorZ);
+    for (const dx of [-1.06, 1.06]) {
+      const jamb = new Mesh(new BoxGeometry(0.18, 2.5, 0.24), mat2(P.paper));
+      jamb.position.set(doorX + dx, 1.25, face + 0.1);
+      scene.add(jamb);
+    }
+    const lintel = new Mesh(new BoxGeometry(2.5, 0.26, 0.26), mat2(P.paper));
+    lintel.position.set(doorX, 2.55, face + 0.1);
     scene.add(lintel);
+    const handle = new Mesh(new BoxGeometry(0.1, 0.1, 0.1), mat2("#e8c46a"));
+    handle.position.set(doorX + 0.72, 1.15, face + 0.17);
+    scene.add(handle);
+    for (const [dy, dh] of [[1.65, 0.7], [0.75, 0.7]]) {
+      const panel = new Mesh(new BoxGeometry(1.5, dh, 0.04), mat2("#7a4d33"));
+      panel.position.set(doorX, dy, face + 0.15);
+      scene.add(panel);
+    }
     const glass = new MeshBasicMaterial({ color: c("#8fb6c9") });
-    const winFrame = new MeshLambertMaterial({ color: c(P.paper) });
-    for (const tx of [HOUSE.x0 + 4, HOUSE.x0 + 8, HOUSE.x0 + 15, HOUSE.x0 + 19]) {
-      const w = new Mesh(new BoxGeometry(1.8, 1.3, 0.16), winFrame);
-      w.position.set(wx(tx), 1.6, wz(HOUSE.y1) + WALL_T / 2);
-      scene.add(w);
-      const pane = new Mesh(new BoxGeometry(1.4, 0.95, 0.1), glass.clone());
-      pane.position.set(wx(tx), 1.6, wz(HOUSE.y1) + WALL_T / 2 + 0.06);
+    for (const tx of [HOUSE.x0 + 3.5, HOUSE.x0 + 7.5, HOUSE.x0 + 16.5, HOUSE.x0 + 20.5]) {
+      const frame = new Mesh(new BoxGeometry(1.9, 1.4, 0.14), mat2(P.paper));
+      frame.position.set(wx(tx), 1.65, face + 0.07);
+      scene.add(frame);
+      const pane = new Mesh(new BoxGeometry(1.55, 1.05, 0.08), glass.clone());
+      pane.position.set(wx(tx), 1.65, face + 0.14);
       scene.add(pane);
       windowPanes.push(pane);
+      const barV = new Mesh(new BoxGeometry(0.07, 1.05, 0.1), mat2(P.paper));
+      barV.position.set(wx(tx), 1.65, face + 0.17);
+      scene.add(barV);
+      const barH = new Mesh(new BoxGeometry(1.55, 0.07, 0.1), mat2(P.paper));
+      barH.position.set(wx(tx), 1.65, face + 0.17);
+      scene.add(barH);
+      const sill = new Mesh(new BoxGeometry(2.1, 0.14, 0.34), mat2(P.stone));
+      sill.position.set(wx(tx), 0.94, face + 0.14);
+      scene.add(sill);
     }
+    const hedgeMat = mat2(P.grassDark);
+    for (let tx = HOUSE.x0 + 1; tx <= HOUSE.x1 - 1; tx++) {
+      if (Math.abs(tx - (doorX + MAP_W / 2)) < 2.2) continue;
+      const leaf = new Mesh(new BoxGeometry(0.95, 0.85, 0.7), hedgeMat);
+      leaf.position.set(wx(tx), 0.42, face + 1.7);
+      leaf.castShadow = true;
+      scene.add(leaf);
+    }
+  }
+  scene.add(buildProps(wx, wz));
+  var DADU = {
+    build: "stocky",
+    shirt: "#7c6a4f",
+    shirtDark: "#5f5140",
+    skin: "#b98459",
+    hair: "#c9c4bb",
+    hairStyle: "cap"
+  };
+  var dadu = buildHuman(DADU, "sit");
+  {
+    const tvX = 18.6;
+    const seatZ = 19.4;
+    dadu.position.set(wx(tvX), 0.42, wz(seatZ) + 0.3);
+    scene.add(dadu);
+    const chair = buildChair();
+    chair.position.set(wx(tvX), 0, wz(seatZ) - 0.05);
+    scene.add(chair);
+    const remote = new Mesh(new BoxGeometry(0.14, 0.2, 0.1), mat2("#2f2620"));
+    remote.position.set(0.42, 0.95, 0.34);
+    dadu.add(remote);
   }
   var gold = c("#e8a63c");
   var goldDark = c("#c9852b");
@@ -29635,8 +29907,9 @@ void main() {
   var desired = new Vector3();
   var raycaster = new Raycaster();
   function updateCamera(dt, first) {
-    const back = 5.1;
-    const up = 1.55;
+    const indoors = player.x + MAP_W / 2 > HOUSE.x0 && player.x + MAP_W / 2 < HOUSE.x1 && player.z + MAP_H / 2 > HOUSE.y0 && player.z + MAP_H / 2 < HOUSE.y1;
+    const back = indoors ? 4 : 5.1;
+    const up = indoors ? 3.1 : 1.55;
     camTarget.set(player.x, 0.75, player.z);
     desired.set(
       player.x + Math.sin(yaw) * back,
@@ -29645,6 +29918,13 @@ void main() {
     );
     raycaster.set(camTarget, desired.clone().sub(camTarget).normalize());
     raycaster.far = back * 1.6;
+    if (indoors) {
+      if (first) camPos.copy(desired);
+      camPos.lerp(desired, 1 - Math.exp(-9 * dt));
+      camera.position.copy(camPos);
+      camera.lookAt(camTarget);
+      return;
+    }
     const hits = raycaster.intersectObject(wallMesh, false);
     if (hits.length > 0) {
       const d = Math.max(1.7, hits[0].distance - 0.4);
