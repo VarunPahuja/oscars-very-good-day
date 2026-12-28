@@ -31014,18 +31014,15 @@ void main() {
     earR.position.set(0.3, 0.94, -0.5);
     earR.rotation.z = -0.12;
     const tailRoot = new Group();
-    tailRoot.position.set(0, 0.52, 0.54);
-    const tailA = box(0.16, 0.16, 0.3, gold);
-    tailA.position.set(0, 0.01, 0.14);
-    const tailB = box(0.14, 0.14, 0.28, c(coatDark));
-    tailB.position.set(0, -0.03, 0.38);
-    tailB.rotation.x = 0.2;
-    const tailTip = box(0.13, 0.13, 0.24, c(feather));
-    tailTip.position.set(0, -0.09, 0.6);
-    tailTip.rotation.x = 0.3;
-    tailRoot.add(tailA, tailB, tailTip);
-    tailRoot.rotation.x = 0.5;
-    tailRoot.rotation.y = 0.3;
+    tailRoot.position.set(0, 0.8, 0.55);
+    const tailA = box(0.16, 0.16, 0.38, gold);
+    tailA.position.set(0, 0, 0.19);
+    const tailTip = box(0.14, 0.14, 0.17, c(feather));
+    tailTip.position.set(0, 0, 0.45);
+    tailTip.rotation.x = 0.12;
+    tailRoot.add(tailA, tailTip);
+    tailRoot.rotation.x = -0.75;
+    tailRoot.rotation.y = 0.35;
     const legs = [];
     for (const [lx, lz] of [[-0.19, -0.3], [0.19, -0.3], [-0.19, 0.36], [0.19, 0.36]]) {
       const leg = box(0.15, 0.44, 0.15, gold);
@@ -31861,7 +31858,7 @@ void main() {
       contact.position.z = player.z;
       const wag = Math.sin(performance.now() / (fwd !== 0 || strafe !== 0 ? 90 : 190));
       tailRoot.rotation.z = wag * 0.45;
-      tailRoot.rotation.x = -0.5 + Math.sin(performance.now() / 400) * 0.1;
+      tailRoot.rotation.x = -0.75 + Math.sin(performance.now() / 400) * 0.08;
       earL.rotation.x = Math.sin(performance.now() / 300) * 0.08;
       earR.rotation.x = Math.sin(performance.now() / 300 + 1) * 0.08;
       let diff = player.face - oscar.rotation.y;

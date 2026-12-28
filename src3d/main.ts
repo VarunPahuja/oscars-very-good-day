@@ -634,21 +634,24 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
 
     // The tail: short, carried back and low, so it stays inside his outline from
     // the front and still reads as a tail from behind. Cream at the tip.
+    // Off the top of the haunch, carried up and back, in three short pieces that
+    // flatten as they go. Low and long, it read as a loose leg from behind, which
+    // is the view the player has on him most of the time.
     const tailRoot = new THREE.Group();
-    tailRoot.position.set(0, 0.52, 0.54);
-    const tailA = box(0.16, 0.16, 0.3, gold);
-    tailA.position.set(0, 0.01, 0.14);
-    const tailB = box(0.14, 0.14, 0.28, c(coatDark));
-    tailB.position.set(0, -0.03, 0.38);
-    tailB.rotation.x = 0.2;
-    const tailTip = box(0.13, 0.13, 0.24, c(feather));
-    tailTip.position.set(0, -0.09, 0.6);
-    tailTip.rotation.x = 0.3;
-    tailRoot.add(tailA, tailB, tailTip);
-    // Down and a little to one side, so from directly behind you see the length
-    // of it and the cream tip, not a stack of end caps stuck on his rump.
-    tailRoot.rotation.x = 0.5;
-    tailRoot.rotation.y = 0.3;
+    // Higher and shorter, as asked: off the top edge of the rump rather than the
+    // middle of the flat of his back, in two pieces rather than three. A long
+    // plume overlaps his body from behind, because the camera looks over his
+    // shoulder at it; a short one at the top edge sits where a tail belongs and
+    // lets the wag do the talking.
+    tailRoot.position.set(0, 0.8, 0.55);
+    const tailA = box(0.16, 0.16, 0.38, gold);
+    tailA.position.set(0, 0, 0.19);
+    const tailTip = box(0.14, 0.14, 0.17, c(feather));
+    tailTip.position.set(0, 0, 0.45);
+    tailTip.rotation.x = 0.12;
+    tailRoot.add(tailA, tailTip);
+    tailRoot.rotation.x = -0.75;
+    tailRoot.rotation.y = 0.35;
 
     // Legs: four, with cream paws, under the chest and the haunch.
     const legs: THREE.Mesh[] = [];
@@ -1636,7 +1639,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         // The tail never stops.
         const wag = Math.sin(performance.now() / (fwd !== 0 || strafe !== 0 ? 90 : 190));
         tailRoot.rotation.z = wag * 0.45;
-        tailRoot.rotation.x = -0.5 + Math.sin(performance.now() / 400) * 0.1;
+        tailRoot.rotation.x = -0.75 + Math.sin(performance.now() / 400) * 0.08;
         earL.rotation.x = Math.sin(performance.now() / 300) * 0.08;
         earR.rotation.x = Math.sin(performance.now() / 300 + 1) * 0.08;
         // Face the way he is going, damped.
