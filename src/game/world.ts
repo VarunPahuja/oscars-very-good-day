@@ -191,25 +191,30 @@ function renderGround(
 
     /* ---------------------------------------------------------------- grass */
 
+    // Counts scale with the area, so growing the map keeps the same density of
+    // grass, earth and tufts instead of thinning them out.
+    const density = (MAP_W * MAP_H) / (104 * 78);
+    const n = (base: number): number => Math.round(base * density);
+
     rect(0, 0, WORLD_W, WORLD_H, P.grass1);
     // Wide, soft patches, so the ground reads as fields rather than one colour.
-    for (let i = 0; i < 520; i++) {
+    for (let i = 0; i < n(520); i++) {
         const tone = rand();
         ell(g, rand() * WORLD_W, rand() * WORLD_H, 10 + rand() * 30, 6 + rand() * 16,
             tone > 0.72 ? P.grass2 : tone > 0.44 ? P.grass1 : tone > 0.2 ? P.meadow : P.grass4);
     }
-    for (let i = 0; i < 300; i++) {
+    for (let i = 0; i < n(300); i++) {
         ell(g, rand() * WORLD_W, rand() * WORLD_H, 4 + rand() * 10, 3 + rand() * 6, P.grass2);
     }
     // Bare earth, where feet have worn it through.
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < n(90); i++) {
         const x = rand() * WORLD_W;
         const y = rand() * WORLD_H;
         ell(g, x, y, 6 + rand() * 16, 4 + rand() * 9, P.dirt);
         ell(g, x - 2, y - 1, 4 + rand() * 8, 2 + rand() * 4, P.dirtDark);
     }
     // Tufts: three blades each, lighter at the tip.
-    for (let i = 0; i < 6000; i++) {
+    for (let i = 0; i < n(6000); i++) {
         const x = Math.round(rand() * WORLD_W);
         const y = Math.round(rand() * WORLD_H);
         g.fillStyle = P.grass3;
@@ -261,7 +266,7 @@ function renderGround(
         pc.drawImage(mask, 0, 0);
         g.drawImage(pathCv, 0, 0);
         // Speckle and a darker rim.
-        for (let i = 0; i < 9000; i++) {
+        for (let i = 0; i < n(9000); i++) {
             const x = Math.floor(rand() * WORLD_W);
             const y = Math.floor(rand() * WORLD_H);
             const idx = (y * WORLD_W + x) * 4 + 3;
@@ -279,7 +284,7 @@ function renderGround(
     paintPath(13, PATHS, P.path, P.path2);
 
     // Stepping stones where the paths cross the open field.
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < n(70); i++) {
         const x = Math.round(rand() * WORLD_W);
         const y = Math.round(rand() * WORLD_H);
         if (isSolidPixel(solid, x, y)) continue;

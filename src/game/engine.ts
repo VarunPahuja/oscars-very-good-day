@@ -109,6 +109,9 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
     const sniffed: Record<number, boolean> = {};
     const particles: Particle[] = [];
     const floaters: Floater[] = [];
+    // Lines wait their turn: one plate on screen at a time, each with its own
+    // dwell, so nobody talks over anybody and a long line gets read.
+    const lineQueue: Floater[] = [];
     const butterflies: Butterfly[] = [];
     for (let i = 0; i < BUTTERFLIES.count; i++) {
         const bx = (BUTTERFLIES.x + (i % 4) * BUTTERFLIES.dx) * TILE;
@@ -236,11 +239,36 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         return actors.find((a) => a.def.id === id) || null;
     }
 
+    /**
+     * How long a line stays up: reading speed, about 48ms a character, plus a
+     * beat before it, floored so a short line still registers and capped so a
+     * long one never sits there.
+     */
+    function dwellFor(text: string): number {
+        return Math.max(1.2, Math.min(4, 0.6 + text.length * 0.048));
+    }
+
+    /** Put a line up, or in the queue behind the one that is up. */
+    function emit(line: { x: number; y: number; text: string; color: string; who: string; think: boolean }): void {
+        const f: Floater = { ...line, life: dwellFor(line.text) };
+        // The same speaker replaces their own line instead of stacking under it.
+        if (floaters.length > 0 && floaters[0].who === f.who) {
+            floaters[0] = f;
+            return;
+        }
+        if (floaters.length === 0) {
+            floaters.push(f);
+            return;
+        }
+        if (lineQueue.length >= 3) lineQueue.shift();
+        lineQueue.push(f);
+    }
+
     function say(
         text: string, x: number, y: number, color: string, life = 1.8,
         who = 'OSCAR', think = true,
     ): void {
-        floaters.push({ x, y, text, life, color, who, think });
+        emit({ x, y, text, color, who, think });
     }
 
     // They throw the ball for him. Whoever has playsBall in the cast can do this.
@@ -386,7 +414,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             startPose('sniff', 0.7);
             const s = world.spots[i];
             addParticles(s.x, s.y - 2, 10, [P.sparkle, P.sparkle2], 12, 6, -4);
-            floaters.push({ x: s.x, y: s.y - 16, text: TEXT.floaters.something, life: 1.4, color: P.paper, who: 'OSCAR', think: true });
+            emit({ x: s.x, y: s.y - 16, text: TEXT.floaters.something, life: 1.4, color: P.paper, who: 'OSCAR', think: true });
             return;
         }
         if (p.kind.startsWith('dig:')) {
@@ -398,19 +426,19 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
                 found[s.item] = true;
                 addParticles(s.x, s.y - 2, 18, [P.soil, P.soil2, P.soilDark], 26, 30, 60);
                 addParticles(s.x, s.y - 6, 10, [P.sparkle, P.sparkle2], 16, 20, 10);
-                floaters.push({ x: s.x, y: s.y - 22, text: CAPTIONS[s.item], life: 2.2, color: P.paper, who: 'OSCAR', think: true });
+                emit({ x: s.x, y: s.y - 22, text: CAPTIONS[s.item], life: 2.2, color: P.paper, who: 'OSCAR', think: true });
                 oscar.happy = 2.5;
                 if (foundCount() === ITEM_IDS.length && !golden) {
                     golden = true;
                     window.setTimeout(() => {
                         if (mode === 'play') {
-                            floaters.push({
+                            emit({
                                 x: oscar.x, y: oscar.y - 30, text: TEXT.goal.ready, life: 3,
                                 color: P.sparkle, who: 'OSCAR', think: true,
                             });
                         }
                     }, 1400);
-                    floaters.push({ x: oscar.x, y: oscar.y - 40, text: TEXT.floaters.allSix, life: 3, color: P.sparkle, who: 'OSCAR', think: true });
+                    emit({ x: oscar.x, y: oscar.y - 40, text: TEXT.floaters.allSix, life: 3, color: P.sparkle, who: 'OSCAR', think: true });
                     if (caller) {
                         caller.calling = true;
                         caller.tx = MEETING_SPOT.x * TILE;
@@ -422,19 +450,19 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         }
         if (p.kind.startsWith('smell:')) {
             startPose('sniff', 0.9);
-            floaters.push({ x: oscar.x, y: oscar.y - 34, text: p.kind.slice(6), life: 1.8, color: P.paper, who: 'OSCAR', think: true });
+            emit({ x: oscar.x, y: oscar.y - 34, text: p.kind.slice(6), life: 1.8, color: P.paper, who: 'OSCAR', think: true });
             addParticles(oscar.x, oscar.y - 8, 6, [P.sparkle2, P.paper], 10, 8, -3);
             return;
         }
         if (p.kind === 'nap') {
             startPose('nap', 5.5);
-            floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.nap, life: 2, color: P.paper, who: 'OSCAR', think: true });
+            emit({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.nap, life: 2, color: P.paper, who: 'OSCAR', think: true });
             return;
         }
         if (p.kind === 'drink') {
             startPose('sniff', 1.2);
             addParticles(world.bowlSpot.x, world.bowlSpot.y - 6, 8, [P.waterShallow, P.waterFoam], 10, 10, 30);
-            floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.drink, life: 1.2, color: P.paper, who: 'OSCAR', think: true });
+            emit({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.drink, life: 1.2, color: P.paper, who: 'OSCAR', think: true });
             return;
         }
         if (p.kind === 'pick') {
@@ -456,7 +484,7 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         if (p.kind === 'paddle') {
             startPose('paddle', 2.4);
             addParticles(oscar.x, oscar.y - 2, 16, [P.waterShallow, P.waterFoam, P.water], 24, 18, 40);
-            floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.splash, life: 1.2, color: P.paper, who: 'OSCAR', think: true });
+            emit({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.splash, life: 1.2, color: P.paper, who: 'OSCAR', think: true });
             return;
         }
         if (p.kind.startsWith('pillow:')) {
@@ -467,13 +495,13 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             oscar.happy = 4;
             floofed += 1;
             addParticles(pl.x, pl.y - 6, 26, [P.paper, P.paperEdge, P.sparkle2], 30, 34, -4);
-            floaters.push({
+            emit({
                 x: pl.x, y: pl.y - 20, text: TEXT.floaters.pillow, life: 1.8, color: P.paper,
                 who: 'OSCAR', think: true,
             });
             window.setTimeout(() => {
                 if (mode === 'play') {
-                    floaters.push({
+                    emit({
                         x: pl.x, y: pl.y - 20, text: TEXT.floaters.pillow2, life: 1.8,
                         color: P.paper, who: 'OSCAR', think: true,
                     });
@@ -742,9 +770,12 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         }
         for (let i = floaters.length - 1; i >= 0; i--) {
             const f = floaters[i];
-            f.y -= dt * 6;
             f.life -= dt;
-            if (f.life <= 0) floaters.splice(i, 1);
+            if (f.life <= 0) {
+                floaters.splice(i, 1);
+                const next = lineQueue.shift();
+                if (next) floaters.push(next);
+            }
         }
     }
 
@@ -909,7 +940,8 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         // instead of landing on each other.
         let bandY = CAPTION_TOP;
         for (const f of floaters) {
-            ctx.globalAlpha = Math.min(1, f.life);
+            // A soft fade rather than a hard cut at the end of the line.
+            ctx.globalAlpha = Math.max(0, Math.min(1, f.life / 0.35));
             const name = f.who;
             const chipW = textWidth(name, 1) + 5;
             const avail = viewW - 24 - chipW;
@@ -1133,6 +1165,10 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         const mw = MAP_W * TILE;
         const mh = MAP_H * TILE;
         const k = Math.min(availW / mw, availH / mh);
+        // On a big map the whole thing is a schematic: features keep a minimum
+        // size and the rooms stop being drawn, so the picture stays readable
+        // instead of turning to noise.
+        const far = k < 0.12;
         const ox = Math.round((w - mw * k) / 2);
         const oy = top + Math.round((availH - mh * k) / 2);
 
@@ -1156,8 +1192,9 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         for (const t of TREES) {
             const tx = Math.round(ox + (t[0] + 0.5) * TILE * k);
             const ty = Math.round(oy + (t[1] + 0.5) * TILE * k);
+            const tr = far ? Math.max(1, dot - 1) : dot;
             ctx.fillStyle = P.leaf2;
-            ctx.fillRect(tx - dot, ty - dot, dot * 2 + 1, dot * 2 + 1);
+            ctx.fillRect(tx - tr, ty - tr, tr * 2 + 1, tr * 2 + 1);
         }
 
         // Paths first, so the places sit on top of them.
@@ -1178,11 +1215,17 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
         // The garden and the house, with the rooms inside it.
         box(GARDEN.x0, GARDEN.y0, GARDEN.x1 + 1, GARDEN.y1 + 1, P.leaf3);
         box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.wall);
-        for (const room of world.rooms) {
+        if (far) {
+            // The house as one block with a roof, since six rooms would be six
+            // pixels each at this size.
+            box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.floor2);
+            box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y0 + 1, P.roof);
+        }
+        for (const room of far ? [] : world.rooms) {
             box(room.x0, room.y0, room.x1, room.y1, P.floor2);
         }
         // Room outlines, so the house reads as six rooms and not one slab.
-        for (const room of world.rooms) {
+        for (const room of far ? [] : world.rooms) {
             const x0 = Math.round(ox + room.x0 * TILE * k);
             const y0 = Math.round(oy + room.y0 * TILE * k);
             const x1 = Math.round(ox + room.x1 * TILE * k);
@@ -1194,17 +1237,31 @@ export function mountOscar(canvas: HTMLCanvasElement, host: HTMLElement): GameHa
             ctx.fillRect(x1 - 1, y0, 1, Math.max(1, y1 - y0));
         }
 
-        // Names on the places.
+        // Names on the places. They are the same size whatever the map scale,
+        // so on a big map they can land on each other: each one steps down
+        // until it has clear air.
+        const placed: { x: number; y: number; w: number; h: number }[] = [];
         const label = (text: string, tx: number, ty: number): void => {
             const lx = Math.round(ox + tx * TILE * k);
-            const ly = Math.round(oy + ty * TILE * k);
+            let ly = Math.round(oy + ty * TILE * k);
             const tw = textWidth(text, 1);
+            for (let tries = 0; tries < 6; tries++) {
+                const clash = placed.some((r) => lx < r.x + r.w + 2 && lx + tw + 4 > r.x - 2
+                    && ly < r.y + r.h + 2 && ly + 9 > r.y - 2);
+                if (!clash) break;
+                ly += 10;
+            }
+            placed.push({ x: lx - 2, y: ly - 1, w: tw + 4, h: 9 });
             ctx.fillStyle = 'rgba(47,38,32,0.6)';
             ctx.fillRect(lx - 2, ly - 1, tw + 4, 9);
             drawText(ctx, text, lx, ly, P.paper, 1);
         };
         label('HOUSE', HOUSE.x0, HOUSE.y0 - 1.7);
         label('GARDEN', GARDEN.x0, GARDEN.y0 - 1.7);
+        if (far) {
+            label('THE WOODS', 4, 58);
+            label('THE FIELD', 62, 100);
+        }
         if (availW > 150) label('POND', POND.tx - 3, POND.ty + POND.ry + 0.6);
 
         // The six things: bright when found, a ring when still out there.

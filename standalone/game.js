@@ -659,8 +659,8 @@ var Oscar = (() => {
 
   // src/game/content/layout.ts
   var TILE = 16;
-  var MAP_W = 104;
-  var MAP_H = 78;
+  var MAP_W = 176;
+  var MAP_H = 132;
   var WORLD_W = MAP_W * TILE;
   var WORLD_H = MAP_H * TILE;
   var HOUSE = { x0: 6, y0: 4, x1: 29, y1: 24, door: [[17, 24], [18, 24]] };
@@ -693,108 +693,299 @@ var Oscar = (() => {
     [21, 18],
     [21, 19]
   ];
-  var POND = { tx: 74, ty: 60, rx: 9, ry: 5.5 };
+  var POND = { tx: 132, ty: 92, rx: 15, ry: 8.5 };
   var PATHS = [
     [[17.5, 25], [17.5, 36]],
     [[17.5, 36], [43.5, 36]],
     [[43.5, 36], [43.5, 21]],
-    [[17.5, 36], [17.5, 52]],
-    [[17.5, 52], [74, 52]],
-    [[74, 52], [74, 55]],
-    [[17.5, 52], [9, 46]],
-    [[43.5, 36], [60, 44]],
-    [[60, 44], [74, 52]],
-    [[60, 44], [60, 62]],
-    [[60, 62], [68, 66]]
+    [[17.5, 36], [17.5, 74]],
+    [[17.5, 74], [100, 74]],
+    [[100, 74], [128, 88]],
+    [[128, 88], [128, 96]],
+    [[43.5, 36], [43.5, 52]],
+    [[43.5, 52], [64, 60]],
+    [[64, 60], [100, 74]],
+    [[17.5, 74], [17.5, 112]],
+    [[17.5, 112], [60, 112]],
+    [[60, 112], [100, 96]],
+    [[100, 74], [100, 40]],
+    [[100, 40], [120, 30]],
+    [[120, 30], [152, 30]],
+    [[17.5, 52], [8, 48]]
   ];
   var TRACKS = [
-    [[24, 30], [40, 28]],
-    [[40, 28], [56, 30]],
-    [[30, 56], [48, 60]],
-    [[48, 60], [58, 70]],
-    [[80, 40], [88, 52]]
+    [[30, 30], [50, 28]],
+    [[24, 44], [36, 56]],
+    [[70, 50], [88, 56]],
+    [[140, 60], [158, 70]],
+    [[150, 100], [168, 112]],
+    [[40, 90], [56, 100]],
+    [[110, 110], [130, 120]],
+    [[60, 112], [60, 124]],
+    [[17.5, 112], [8, 120]]
   ];
   var TREES = [
-    [4, 34],
-    [10, 30],
-    [14, 40],
-    [22, 34],
-    [26, 42],
-    [30, 30],
-    [33, 46],
-    [20, 50],
-    [26, 58],
-    [18, 64],
-    [12, 56],
-    [8, 68],
-    [34, 66],
-    [42, 70],
-    [50, 58],
-    [56, 50],
-    [52, 40],
-    [58, 34],
-    [64, 26],
-    [70, 20],
-    [78, 26],
-    [86, 22],
-    [92, 34],
-    [96, 46],
-    [90, 60],
-    [96, 70],
-    [84, 72],
-    [70, 72],
-    [62, 68],
-    [46, 24],
-    [34, 10],
-    [56, 14],
-    [62, 40],
-    [33, 15],
-    [2, 26],
-    [44, 48],
-    [72, 36],
-    [82, 44],
-    [50, 74],
-    [88, 14],
-    [62, 54],
-    [24, 72]
+    [37.7, 3.2],
+    [113.9, 2.4],
+    [125.7, 2.4],
+    [2.2, 5.4],
+    [74, 4.9],
+    [117.6, 4.8],
+    [113, 9.8],
+    [162.7, 11.2],
+    [65.2, 13.6],
+    [140.9, 13.7],
+    [58.6, 17.4],
+    [73.1, 21.2],
+    [141.9, 22.1],
+    [69.1, 24.8],
+    [122.8, 26.7],
+    [141.5, 25.4],
+    [6.7, 28.9],
+    [10.7, 29.3],
+    [12.8, 30.1],
+    [74.4, 31.3],
+    [98.7, 31.2],
+    [166.6, 29.2],
+    [5.9, 33.1],
+    [70.6, 35],
+    [74.2, 34.7],
+    [146.7, 35.1],
+    [5.1, 38.7],
+    [25.7, 38.8],
+    [37.2, 38.6],
+    [50.4, 37.5],
+    [113.8, 37.3],
+    [138.7, 38.6],
+    [3, 40.7],
+    [71.1, 43.2],
+    [73.2, 41],
+    [164.9, 43],
+    [14.4, 45.6],
+    [22.4, 46.6],
+    [22.8, 49.7],
+    [86.9, 50.3],
+    [129.1, 50],
+    [21.7, 54],
+    [30.8, 53.6],
+    [38.4, 54.7],
+    [73.9, 54.7],
+    [125.3, 53.1],
+    [150.9, 54.6],
+    [162.6, 52.7],
+    [166.4, 54.8],
+    [2.9, 58],
+    [26.2, 57.5],
+    [50.8, 57.4],
+    [126, 57.1],
+    [131.3, 57.7],
+    [159.2, 57.4],
+    [161.2, 57.2],
+    [25.3, 60.8],
+    [149.6, 61.1],
+    [10.8, 66.2],
+    [26.9, 66],
+    [66.1, 66.1],
+    [86.5, 65.2],
+    [142.8, 66.9],
+    [5.4, 70.5],
+    [31.2, 70],
+    [33.9, 70.1],
+    [162.2, 70.2],
+    [107.3, 74.4],
+    [146.8, 72.9],
+    [7.1, 78.9],
+    [11, 78.8],
+    [21.7, 78.6],
+    [30.8, 77.3],
+    [53.4, 77.3],
+    [143, 78.9],
+    [166.6, 78.6],
+    [30.3, 80.8],
+    [33, 82.8],
+    [58.3, 81.9],
+    [125.6, 81.2],
+    [155.2, 82.2],
+    [6.7, 86.9],
+    [22.6, 85.5],
+    [61.2, 86.6],
+    [151, 86.1],
+    [154.9, 85.4],
+    [168.9, 85.8],
+    [22.2, 90.7],
+    [26.7, 88.8],
+    [3.2, 95.3],
+    [32.9, 93.6],
+    [162.6, 93.6],
+    [6.4, 98.3],
+    [14.7, 98.7],
+    [27.1, 97],
+    [33.6, 99.3],
+    [38.7, 96.9],
+    [59.1, 97.1],
+    [153.5, 96.8],
+    [161.1, 98.6],
+    [165.1, 98.5],
+    [3, 103.2],
+    [8.8, 102],
+    [13.8, 101],
+    [29.2, 102.5],
+    [58.1, 101.6],
+    [102.7, 103.1],
+    [6.9, 106.8],
+    [9.1, 105.4],
+    [41.6, 105.7],
+    [66.3, 105.7],
+    [146.5, 106],
+    [2, 109.8],
+    [10.9, 109.4],
+    [104.8, 110.5],
+    [141.8, 110.5],
+    [158, 111.1],
+    [17.3, 114.6],
+    [90, 115],
+    [126.3, 115.3],
+    [141.8, 113.8],
+    [70.9, 118.8],
+    [165.6, 119.2],
+    [8.8, 121.5],
+    [15.2, 123],
+    [18.2, 122.2],
+    [25.4, 122.7],
+    [57.1, 121.5],
+    [109.4, 122.7],
+    [154.4, 123],
+    [14.4, 127],
+    [26.8, 125.4],
+    [70.8, 126.1],
+    [132.9, 125.2],
+    [170.8, 125]
   ];
   var BUSHES = [
-    [6, 28],
-    [16, 32],
-    [24, 26],
-    [31, 38],
-    [28, 46],
-    [22, 44],
-    [14, 48],
-    [9, 60],
-    [16, 72],
-    [30, 62],
-    [38, 58],
-    [46, 64],
-    [54, 62],
-    [60, 56],
-    [56, 44],
-    [64, 32],
-    [72, 30],
-    [80, 32],
-    [86, 38],
-    [92, 44],
-    [88, 52],
-    [86, 54],
-    [80, 70],
-    [68, 70],
-    [58, 74],
-    [40, 74],
-    [34, 54],
-    [48, 52],
-    [52, 30],
-    [47, 22],
-    [32, 24],
-    [4, 22],
-    [3, 30],
-    [66, 46],
-    [74, 44],
-    [86, 30]
+    [69.2, 2.9],
+    [160.2, 2.6],
+    [120.8, 6],
+    [133.3, 4.1],
+    [74, 8.3],
+    [58.6, 10.9],
+    [104, 11.3],
+    [116.6, 10.5],
+    [101.9, 17.4],
+    [107.2, 16.9],
+    [151.6, 16.8],
+    [71.2, 20.8],
+    [82.6, 20.4],
+    [108.1, 19.5],
+    [143.1, 21.2],
+    [145.9, 23.6],
+    [53.6, 27.1],
+    [129.9, 25.8],
+    [136.5, 25.4],
+    [90.1, 30.3],
+    [92.6, 28],
+    [97, 28.6],
+    [96, 36.2],
+    [111.1, 38.4],
+    [80.7, 40.4],
+    [155.1, 42.2],
+    [167.7, 41.8],
+    [5, 46.7],
+    [79, 47.6],
+    [119.1, 47],
+    [171.2, 48],
+    [79.6, 50.6],
+    [58.5, 52.4],
+    [90, 52.3],
+    [158.7, 51.8],
+    [67.1, 54.8],
+    [97.2, 55.6],
+    [158.1, 55.6],
+    [21.9, 58],
+    [31, 59.4],
+    [40.4, 62.6],
+    [50.8, 62.3],
+    [93.9, 61.1],
+    [128.1, 62.2],
+    [10.2, 64],
+    [48, 65],
+    [58.6, 64.3],
+    [113.3, 66.1],
+    [124.5, 66],
+    [138.1, 65.1],
+    [38.9, 68.9],
+    [49.7, 68.4],
+    [114, 67.7],
+    [150, 68.6],
+    [168.3, 67.7],
+    [46.7, 70.2],
+    [54.3, 71.2],
+    [74.1, 70],
+    [112, 71.1],
+    [147.1, 70.2],
+    [121.5, 73],
+    [129.9, 78.3],
+    [156.7, 81],
+    [34.4, 82],
+    [70.8, 83.2],
+    [75.7, 83.7],
+    [104.5, 81.9],
+    [109.4, 82],
+    [163.7, 81.7],
+    [44.8, 86],
+    [80.3, 86.4],
+    [89.3, 85.3],
+    [94.2, 86.7],
+    [104.7, 85.4],
+    [162.7, 85.9],
+    [43.9, 90.2],
+    [46.9, 89.4],
+    [91.2, 88.9],
+    [103.5, 89.5],
+    [148.3, 87.9],
+    [160.6, 88.5],
+    [160.4, 92.1],
+    [41.9, 93.7],
+    [43.6, 94.8],
+    [94.6, 94.5],
+    [47.3, 97.9],
+    [55.3, 97],
+    [77.3, 99.1],
+    [165.1, 98.2],
+    [4.8, 101.9],
+    [68, 101.8],
+    [92.4, 103],
+    [167, 105],
+    [62.2, 108.2],
+    [127.5, 108.1],
+    [9.7, 109.7],
+    [79.5, 109.7],
+    [81.8, 109.3],
+    [95.3, 109.6],
+    [103.7, 112.8],
+    [129.8, 113.8],
+    [141, 113],
+    [58.3, 116.9],
+    [71.9, 116.4],
+    [79, 117],
+    [160, 115.8],
+    [44.4, 119.5],
+    [63.7, 120.3],
+    [70.9, 118.2],
+    [145.6, 119.7],
+    [158.8, 117.8],
+    [37.4, 121.5],
+    [89.1, 122.4],
+    [108.1, 122.9],
+    [118.7, 122.4],
+    [142.5, 121.8],
+    [48.8, 124.4],
+    [61.9, 125.3],
+    [87.9, 125],
+    [157.3, 124.7],
+    [172.5, 126],
+    [117.2, 126.9],
+    [135, 128.6],
+    [168.1, 127.2]
   ];
   var PROPS = [
     // Entertainment room.
@@ -819,41 +1010,63 @@ var Oscar = (() => {
     { kind: "fridge", x: 26.6, y: 15.6 },
     { kind: "table", x: 24, y: 20.6 },
     { kind: "bowl", x: 22.2, y: 18.4 },
-    // Outside: a bench under the trees, a lamp by the path, the garden bench.
+    { kind: "basket", x: 25.6, y: 22.4 },
+    // Outside: benches and lamps along the new paths, so the far ground has
+    // somewhere to sit and something to walk toward.
     { kind: "bench", x: 9, y: 44.4 },
     { kind: "lamp", x: 20, y: 35.4 },
     { kind: "lamp", x: 43.5, y: 30 },
     { kind: "bench", x: 43.5, y: 12 },
-    { kind: "basket", x: 25.6, y: 22.4 }
+    { kind: "bench", x: 100, y: 75.4 },
+    { kind: "bench", x: 60, y: 113.4 },
+    { kind: "bench", x: 152, y: 30.4 },
+    { kind: "lamp", x: 132, y: 86 }
   ];
   var PILLOWS = [
-    { x: 18.6, y: 10.4 },
-    { x: 9.6, y: 8.4 },
-    { x: 23.2, y: 8.4 },
-    { x: 9.2, y: 17.6 },
-    { x: 16.2, y: 17.4 },
-    { x: 19.4, y: 6.6 },
-    { x: 39.5, y: 12.5 },
-    { x: 56, y: 31 },
-    { x: 66, y: 52 }
+    [18.6, 10.4],
+    [9.6, 8.4],
+    [23.2, 8.4],
+    [9.2, 17.6],
+    [16.2, 17.4],
+    [19.4, 6.6],
+    [39.5, 12.5],
+    [56, 31],
+    [66, 52],
+    [50, 32],
+    [100, 70],
+    [128, 84],
+    [24, 100],
+    [160, 36],
+    [70, 112],
+    [8, 46],
+    [120, 28],
+    [44, 60],
+    [100, 40],
+    [152, 104]
   ];
   var DIG_SPOTS = [
     { item: "sock", x: 12.4, y: 11.6 },
     { item: "bone", x: 44, y: 10.5 },
-    { item: "stick", x: 62, y: 47 },
-    { item: "pinecone", x: 24, y: 60 },
+    { item: "stick", x: 130, y: 100 },
+    { item: "pinecone", x: 24, y: 108 },
     { item: "toast", x: 24.6, y: 26.5 },
-    { item: "ball", x: 84, y: 66 }
+    { item: "ball", x: 160, y: 34 }
   ];
   var SMELLS = [
     { x: 39, y: 9, line: "FLOWERS. LOVELY." },
     { x: 20, y: 30, line: "SOMEBODY WAS HERE." },
     { x: 43.5, y: 30, line: "A LAMP. NO SMELL. CHECKED ANYWAY." },
-    { x: 70, y: 52, line: "POND. DUCKS, PROBABLY." },
+    { x: 70, y: 52, line: "OPEN GROUND. ROOM TO RUN." },
     { x: 56, y: 44, line: "THE HUMAN. GOOD." },
     { x: 17.5, y: 27, line: "HOME. THE BEST ONE." },
     { x: 62, y: 60, line: "SOMETHING DIED HERE. NICE." },
-    { x: 88, y: 40, line: "SUN ON STONE. WARM." }
+    { x: 88, y: 40, line: "SUN ON STONE. WARM." },
+    { x: 132, y: 82, line: "THE POND. DUCKS, PROBABLY." },
+    { x: 100, y: 90, line: "THE LONG FIELD. VERY BIG. NICE." },
+    { x: 24, y: 70, line: "A HOLE. MINE. FROM BEFORE." },
+    { x: 168, y: 20, line: "THE EDGE OF EVERYTHING. A HEDGE." },
+    { x: 150, y: 40, line: "SOMEBODY ATE HERE. WITHOUT ME." },
+    { x: 60, y: 112, line: "A BENCH. SOMEBODY SAT. HELLO." }
   ];
   var LANDMARKS = {
     bedSpot: { x: 16.4, y: 9.4 },
@@ -861,7 +1074,7 @@ var Oscar = (() => {
     ballHome: { x: 58, y: 46 },
     houseDoor: { x: 17.5, y: 25.4 }
   };
-  var BUTTERFLIES = { count: 12, x: 36, y: 10, dx: 7, dy: 6 };
+  var BUTTERFLIES = { count: 26, x: 36, y: 8, dx: 22, dy: 16 };
 
   // src/game/world.ts
   function mulberry(seed) {
@@ -985,8 +1198,10 @@ var Oscar = (() => {
       g.fillStyle = c;
       g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
     };
+    const density = MAP_W * MAP_H / (104 * 78);
+    const n = (base) => Math.round(base * density);
     rect(0, 0, WORLD_W, WORLD_H, P.grass1);
-    for (let i = 0; i < 520; i++) {
+    for (let i = 0; i < n(520); i++) {
       const tone = rand();
       ell2(
         g,
@@ -997,16 +1212,16 @@ var Oscar = (() => {
         tone > 0.72 ? P.grass2 : tone > 0.44 ? P.grass1 : tone > 0.2 ? P.meadow : P.grass4
       );
     }
-    for (let i = 0; i < 300; i++) {
+    for (let i = 0; i < n(300); i++) {
       ell2(g, rand() * WORLD_W, rand() * WORLD_H, 4 + rand() * 10, 3 + rand() * 6, P.grass2);
     }
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < n(90); i++) {
       const x = rand() * WORLD_W;
       const y = rand() * WORLD_H;
       ell2(g, x, y, 6 + rand() * 16, 4 + rand() * 9, P.dirt);
       ell2(g, x - 2, y - 1, 4 + rand() * 8, 2 + rand() * 4, P.dirtDark);
     }
-    for (let i = 0; i < 6e3; i++) {
+    for (let i = 0; i < n(6e3); i++) {
       const x = Math.round(rand() * WORLD_W);
       const y = Math.round(rand() * WORLD_H);
       g.fillStyle = P.grass3;
@@ -1053,7 +1268,7 @@ var Oscar = (() => {
       pc.globalCompositeOperation = "destination-in";
       pc.drawImage(mask, 0, 0);
       g.drawImage(pathCv, 0, 0);
-      for (let i = 0; i < 9e3; i++) {
+      for (let i = 0; i < n(9e3); i++) {
         const x = Math.floor(rand() * WORLD_W);
         const y = Math.floor(rand() * WORLD_H);
         const idx = (y * WORLD_W + x) * 4 + 3;
@@ -1068,7 +1283,7 @@ var Oscar = (() => {
     };
     paintPath(6, TRACKS, P.track, P.path2);
     paintPath(13, PATHS, P.path, P.path2);
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < n(70); i++) {
       const x = Math.round(rand() * WORLD_W);
       const y = Math.round(rand() * WORLD_H);
       if (isSolidPixel(solid, x, y)) continue;
@@ -1704,6 +1919,7 @@ var Oscar = (() => {
     const sniffed = {};
     const particles = [];
     const floaters = [];
+    const lineQueue = [];
     const butterflies = [];
     for (let i = 0; i < BUTTERFLIES.count; i++) {
       const bx = (BUTTERFLIES.x + i % 4 * BUTTERFLIES.dx) * TILE;
@@ -1812,8 +2028,24 @@ var Oscar = (() => {
     function actorById(id) {
       return actors.find((a) => a.def.id === id) || null;
     }
+    function dwellFor(text) {
+      return Math.max(1.2, Math.min(4, 0.6 + text.length * 0.048));
+    }
+    function emit(line) {
+      const f = { ...line, life: dwellFor(line.text) };
+      if (floaters.length > 0 && floaters[0].who === f.who) {
+        floaters[0] = f;
+        return;
+      }
+      if (floaters.length === 0) {
+        floaters.push(f);
+        return;
+      }
+      if (lineQueue.length >= 3) lineQueue.shift();
+      lineQueue.push(f);
+    }
     function say(text, x, y, color, life = 1.8, who = "OSCAR", think = true) {
-      floaters.push({ x, y, text, life, color, who, think });
+      emit({ x, y, text, color, who, think });
     }
     function throwBall(a) {
       oscar.carry = false;
@@ -1946,7 +2178,7 @@ var Oscar = (() => {
         startPose("sniff", 0.7);
         const s = world.spots[i];
         addParticles(s.x, s.y - 2, 10, [P.sparkle, P.sparkle2], 12, 6, -4);
-        floaters.push({ x: s.x, y: s.y - 16, text: TEXT.floaters.something, life: 1.4, color: P.paper, who: "OSCAR", think: true });
+        emit({ x: s.x, y: s.y - 16, text: TEXT.floaters.something, life: 1.4, color: P.paper, who: "OSCAR", think: true });
         return;
       }
       if (p.kind.startsWith("dig:")) {
@@ -1958,13 +2190,13 @@ var Oscar = (() => {
           found[s.item] = true;
           addParticles(s.x, s.y - 2, 18, [P.soil, P.soil2, P.soilDark], 26, 30, 60);
           addParticles(s.x, s.y - 6, 10, [P.sparkle, P.sparkle2], 16, 20, 10);
-          floaters.push({ x: s.x, y: s.y - 22, text: CAPTIONS[s.item], life: 2.2, color: P.paper, who: "OSCAR", think: true });
+          emit({ x: s.x, y: s.y - 22, text: CAPTIONS[s.item], life: 2.2, color: P.paper, who: "OSCAR", think: true });
           oscar.happy = 2.5;
           if (foundCount() === ITEM_IDS.length && !golden) {
             golden = true;
             window.setTimeout(() => {
               if (mode === "play") {
-                floaters.push({
+                emit({
                   x: oscar.x,
                   y: oscar.y - 30,
                   text: TEXT.goal.ready,
@@ -1975,7 +2207,7 @@ var Oscar = (() => {
                 });
               }
             }, 1400);
-            floaters.push({ x: oscar.x, y: oscar.y - 40, text: TEXT.floaters.allSix, life: 3, color: P.sparkle, who: "OSCAR", think: true });
+            emit({ x: oscar.x, y: oscar.y - 40, text: TEXT.floaters.allSix, life: 3, color: P.sparkle, who: "OSCAR", think: true });
             if (caller) {
               caller.calling = true;
               caller.tx = MEETING_SPOT.x * TILE;
@@ -1987,19 +2219,19 @@ var Oscar = (() => {
       }
       if (p.kind.startsWith("smell:")) {
         startPose("sniff", 0.9);
-        floaters.push({ x: oscar.x, y: oscar.y - 34, text: p.kind.slice(6), life: 1.8, color: P.paper, who: "OSCAR", think: true });
+        emit({ x: oscar.x, y: oscar.y - 34, text: p.kind.slice(6), life: 1.8, color: P.paper, who: "OSCAR", think: true });
         addParticles(oscar.x, oscar.y - 8, 6, [P.sparkle2, P.paper], 10, 8, -3);
         return;
       }
       if (p.kind === "nap") {
         startPose("nap", 5.5);
-        floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.nap, life: 2, color: P.paper, who: "OSCAR", think: true });
+        emit({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.nap, life: 2, color: P.paper, who: "OSCAR", think: true });
         return;
       }
       if (p.kind === "drink") {
         startPose("sniff", 1.2);
         addParticles(world.bowlSpot.x, world.bowlSpot.y - 6, 8, [P.waterShallow, P.waterFoam], 10, 10, 30);
-        floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.drink, life: 1.2, color: P.paper, who: "OSCAR", think: true });
+        emit({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.drink, life: 1.2, color: P.paper, who: "OSCAR", think: true });
         return;
       }
       if (p.kind === "pick") {
@@ -2021,7 +2253,7 @@ var Oscar = (() => {
       if (p.kind === "paddle") {
         startPose("paddle", 2.4);
         addParticles(oscar.x, oscar.y - 2, 16, [P.waterShallow, P.waterFoam, P.water], 24, 18, 40);
-        floaters.push({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.splash, life: 1.2, color: P.paper, who: "OSCAR", think: true });
+        emit({ x: oscar.x, y: oscar.y - 30, text: TEXT.floaters.splash, life: 1.2, color: P.paper, who: "OSCAR", think: true });
         return;
       }
       if (p.kind.startsWith("pillow:")) {
@@ -2031,7 +2263,7 @@ var Oscar = (() => {
         oscar.happy = 4;
         floofed += 1;
         addParticles(pl.x, pl.y - 6, 26, [P.paper, P.paperEdge, P.sparkle2], 30, 34, -4);
-        floaters.push({
+        emit({
           x: pl.x,
           y: pl.y - 20,
           text: TEXT.floaters.pillow,
@@ -2042,7 +2274,7 @@ var Oscar = (() => {
         });
         window.setTimeout(() => {
           if (mode === "play") {
-            floaters.push({
+            emit({
               x: pl.x,
               y: pl.y - 20,
               text: TEXT.floaters.pillow2,
@@ -2298,9 +2530,12 @@ var Oscar = (() => {
       }
       for (let i = floaters.length - 1; i >= 0; i--) {
         const f = floaters[i];
-        f.y -= dt * 6;
         f.life -= dt;
-        if (f.life <= 0) floaters.splice(i, 1);
+        if (f.life <= 0) {
+          floaters.splice(i, 1);
+          const next = lineQueue.shift();
+          if (next) floaters.push(next);
+        }
       }
     }
     function render() {
@@ -2431,7 +2666,7 @@ var Oscar = (() => {
       if (mode !== "endcard") drawHud();
       let bandY = CAPTION_TOP;
       for (const f of floaters) {
-        ctx.globalAlpha = Math.min(1, f.life);
+        ctx.globalAlpha = Math.max(0, Math.min(1, f.life / 0.35));
         const name = f.who;
         const chipW = textWidth(name, 1) + 5;
         const avail = viewW - 24 - chipW;
@@ -2619,6 +2854,7 @@ var Oscar = (() => {
       const mw = MAP_W * TILE;
       const mh = MAP_H * TILE;
       const k = Math.min(availW / mw, availH / mh);
+      const far = k < 0.12;
       const ox = Math.round((w2 - mw * k) / 2);
       const oy = top + Math.round((availH - mh * k) / 2);
       ctx.fillStyle = P.paperEdge;
@@ -2638,8 +2874,9 @@ var Oscar = (() => {
       for (const t2 of TREES) {
         const tx = Math.round(ox + (t2[0] + 0.5) * TILE * k);
         const ty = Math.round(oy + (t2[1] + 0.5) * TILE * k);
+        const tr = far ? Math.max(1, dot - 1) : dot;
         ctx.fillStyle = P.leaf2;
-        ctx.fillRect(tx - dot, ty - dot, dot * 2 + 1, dot * 2 + 1);
+        ctx.fillRect(tx - tr, ty - tr, tr * 2 + 1, tr * 2 + 1);
       }
       ctx.strokeStyle = P.path;
       ctx.lineWidth = Math.max(1, 8 * k);
@@ -2654,10 +2891,14 @@ var Oscar = (() => {
       ell(ctx, ox + POND.tx * TILE * k, oy + POND.ty * TILE * k, POND.rx * TILE * k, POND.ry * TILE * k, P.water);
       box(GARDEN.x0, GARDEN.y0, GARDEN.x1 + 1, GARDEN.y1 + 1, P.leaf3);
       box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.wall);
-      for (const room of world.rooms) {
+      if (far) {
+        box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y1 + 1, P.floor2);
+        box(HOUSE.x0, HOUSE.y0, HOUSE.x1 + 1, HOUSE.y0 + 1, P.roof);
+      }
+      for (const room of far ? [] : world.rooms) {
         box(room.x0, room.y0, room.x1, room.y1, P.floor2);
       }
-      for (const room of world.rooms) {
+      for (const room of far ? [] : world.rooms) {
         const x0 = Math.round(ox + room.x0 * TILE * k);
         const y0 = Math.round(oy + room.y0 * TILE * k);
         const x1 = Math.round(ox + room.x1 * TILE * k);
@@ -2668,16 +2909,27 @@ var Oscar = (() => {
         ctx.fillRect(x0, y0, 1, Math.max(1, y1 - y0));
         ctx.fillRect(x1 - 1, y0, 1, Math.max(1, y1 - y0));
       }
+      const placed = [];
       const label = (text, tx, ty) => {
         const lx = Math.round(ox + tx * TILE * k);
-        const ly = Math.round(oy + ty * TILE * k);
+        let ly = Math.round(oy + ty * TILE * k);
         const tw = textWidth(text, 1);
+        for (let tries = 0; tries < 6; tries++) {
+          const clash = placed.some((r) => lx < r.x + r.w + 2 && lx + tw + 4 > r.x - 2 && ly < r.y + r.h + 2 && ly + 9 > r.y - 2);
+          if (!clash) break;
+          ly += 10;
+        }
+        placed.push({ x: lx - 2, y: ly - 1, w: tw + 4, h: 9 });
         ctx.fillStyle = "rgba(47,38,32,0.6)";
         ctx.fillRect(lx - 2, ly - 1, tw + 4, 9);
         drawText(ctx, text, lx, ly, P.paper, 1);
       };
       label("HOUSE", HOUSE.x0, HOUSE.y0 - 1.7);
       label("GARDEN", GARDEN.x0, GARDEN.y0 - 1.7);
+      if (far) {
+        label("THE WOODS", 4, 58);
+        label("THE FIELD", 62, 100);
+      }
       if (availW > 150) label("POND", POND.tx - 3, POND.ty + POND.ry + 0.6);
       for (let i = 0; i < world.spots.length; i++) {
         const sp = world.spots[i];
