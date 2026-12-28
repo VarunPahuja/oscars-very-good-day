@@ -482,7 +482,8 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     // Room dressing, from the same prop list the 2D build uses. The living-room
     // television is placed by hand, against the east wall, so Dadu can sit across
     // from it and be seen in profile from the door.
-    scene.add(buildProps(wx, wz, (p) => p.kind === 'tv' && p.y > 13 && p.y < 24));
+    const propsGroup = buildProps(wx, wz, (p) => p.kind === 'tv' && p.y > 13 && p.y < 24);
+    scene.add(propsGroup);
     {
         const tv = oneProp('tv', wx(20.3), wz(19.6), Math.PI / 2);
         if (tv) scene.add(tv);
@@ -594,15 +595,16 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     const occiput = box(0.42, 0.38, 0.16, c(coatDark));
     occiput.position.set(0, 1.04, -0.32);
     // The muzzle stands proud of the face, so his profile is a dog's snout.
-    const muzzle = box(0.34, 0.26, 0.32, c(feather));
-    muzzle.position.set(0, 0.99, -0.88);
-    const jaw = box(0.26, 0.1, 0.24, c(coatDark));
-    jaw.position.set(0, 0.86, -0.86);
-    const nose = box(0.13, 0.1, 0.09, ink);
-    nose.position.set(0, 1.08, -1.05);
+    const muzzle = box(0.3, 0.24, 0.32, c(feather));
+    muzzle.position.set(0, 0.98, -0.88);
+    const jaw = box(0.24, 0.1, 0.24, c(coatDark));
+    jaw.position.set(0, 0.85, -0.86);
+    // A wide, flat nose sitting low on the muzzle: a retriever's, not a bear's.
+    const nose = box(0.17, 0.07, 0.08, ink);
+    nose.position.set(0, 1.04, -1.05);
     // A line under the nose, so the mouth reads from the side as well as the front.
-    const mouth = box(0.14, 0.025, 0.05, ink);
-    mouth.position.set(0, 0.94, -1.02);
+    const mouth = box(0.13, 0.025, 0.05, ink);
+    mouth.position.set(0, 0.92, -1.02);
     // Eyes set into the face, with a glint in each, and a brow above so he has
     // an expression at an angle.
     const eyeL = box(0.09, 0.1, 0.05, ink);
@@ -631,17 +633,20 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     // The tail: short, carried back and low, so it stays inside his outline from
     // the front and still reads as a tail from behind. Cream at the tip.
     const tailRoot = new THREE.Group();
-    tailRoot.position.set(0, 0.62, 0.56);
-    const tailA = box(0.15, 0.15, 0.26, gold);
-    tailA.position.set(0, 0.02, 0.12);
-    const tailB = box(0.13, 0.13, 0.24, c(coatDark));
-    tailB.position.set(0, 0.07, 0.31);
-    tailB.rotation.x = -0.35;
-    const tailTip = box(0.12, 0.12, 0.2, c(feather));
-    tailTip.position.set(0, 0.17, 0.47);
-    tailTip.rotation.x = -0.5;
+    tailRoot.position.set(0, 0.52, 0.54);
+    const tailA = box(0.16, 0.16, 0.3, gold);
+    tailA.position.set(0, 0.01, 0.14);
+    const tailB = box(0.14, 0.14, 0.28, c(coatDark));
+    tailB.position.set(0, -0.03, 0.38);
+    tailB.rotation.x = 0.2;
+    const tailTip = box(0.13, 0.13, 0.24, c(feather));
+    tailTip.position.set(0, -0.09, 0.6);
+    tailTip.rotation.x = 0.3;
     tailRoot.add(tailA, tailB, tailTip);
-    tailRoot.rotation.x = 0.15;
+    // Down and a little to one side, so from directly behind you see the length
+    // of it and the cream tip, not a stack of end caps stuck on his rump.
+    tailRoot.rotation.x = 0.5;
+    tailRoot.rotation.y = 0.3;
 
     // Legs: four, with cream paws, under the chest and the haunch.
     const legs: THREE.Mesh[] = [];
@@ -1134,6 +1139,65 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         camera.lookAt(camTarget);
     }
 
+    /* ------------------------------------------------------------- furniture fade */
+
+    /**
+     * Anything of his that the camera is looking through gets out of the way:
+     * the table, the chair, the bed. Only the props in the line between the
+     * camera and him, and only their own materials, so a shared colour is never
+     * faded across the whole room.
+     */
+    const between = new Set<THREE.Object3D>();
+    const fadeRay = new THREE.Raycaster();
+    const fadeDir = new THREE.Vector3();
+    const fadeTo = new Map<THREE.Object3D, number>();
+
+    function ownMaterials(g: THREE.Object3D): THREE.Material[] {
+        let list = g.userData.ownMats as THREE.Material[] | undefined;
+        if (list) return list;
+        list = [];
+        g.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            const m = mesh.material as THREE.Material | THREE.Material[];
+            const swap = (mm: THREE.Material): THREE.Material => {
+                const copy = mm.clone();
+                copy.transparent = true;
+                return copy;
+            };
+            mesh.material = Array.isArray(m) ? m.map(swap) : swap(m);
+            const now = mesh.material as THREE.Material | THREE.Material[];
+            if (Array.isArray(now)) list!.push(...now);
+            else list!.push(now);
+        });
+        g.userData.ownMats = list;
+        return list;
+    }
+
+    function fadeBlockers(): void {
+        fadeDir.subVectors(camTarget, camera.position);
+        const len = fadeDir.length();
+        if (len < 0.4) return;
+        fadeDir.normalize();
+        fadeRay.set(camera.position, fadeDir);
+        fadeRay.far = len - 0.45;
+        between.clear();
+        for (const hit of fadeRay.intersectObject(propsGroup, true)) {
+            let node: THREE.Object3D | null = hit.object;
+            while (node && node.parent !== propsGroup) node = node.parent;
+            if (node) between.add(node);
+        }
+        for (const child of propsGroup.children) {
+            const want = between.has(child) ? 0.22 : 1;
+            const now = fadeTo.get(child) ?? 1;
+            if (Math.abs(now - want) < 0.005) continue;
+            const next = now + (want - now) * 0.3;
+            fadeTo.set(child, next);
+            for (const m of ownMaterials(child)) m.opacity = next;
+            child.visible = next > 0.05;
+        }
+    }
+
     /* -------------------------------------------------------------------- clock */
 
     let dayMinutes = DAY_START;
@@ -1397,6 +1461,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         stars.position.copy(camera.position);
 
         updateCamera(dt, !started);
+        if (!firstPerson) fadeBlockers();
         started = true;
         renderer.render(scene, camera);
         drawHud();

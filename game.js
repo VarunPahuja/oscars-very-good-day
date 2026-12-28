@@ -33085,7 +33085,8 @@ void main() {
         scene.add(leaf);
       }
     }
-    scene.add(buildProps(wx, wz, (p) => p.kind === "tv" && p.y > 13 && p.y < 24));
+    const propsGroup = buildProps(wx, wz, (p) => p.kind === "tv" && p.y > 13 && p.y < 24);
+    scene.add(propsGroup);
     {
       const tv = oneProp("tv", wx(20.3), wz(19.6), Math.PI / 2);
       if (tv) scene.add(tv);
@@ -33177,14 +33178,14 @@ void main() {
     head.position.set(0, 1.06, -0.56);
     const occiput = box(0.42, 0.38, 0.16, c(coatDark));
     occiput.position.set(0, 1.04, -0.32);
-    const muzzle = box(0.34, 0.26, 0.32, c(feather2));
-    muzzle.position.set(0, 0.99, -0.88);
-    const jaw = box(0.26, 0.1, 0.24, c(coatDark));
-    jaw.position.set(0, 0.86, -0.86);
-    const nose = box(0.13, 0.1, 0.09, ink);
-    nose.position.set(0, 1.08, -1.05);
-    const mouth = box(0.14, 0.025, 0.05, ink);
-    mouth.position.set(0, 0.94, -1.02);
+    const muzzle = box(0.3, 0.24, 0.32, c(feather2));
+    muzzle.position.set(0, 0.98, -0.88);
+    const jaw = box(0.24, 0.1, 0.24, c(coatDark));
+    jaw.position.set(0, 0.85, -0.86);
+    const nose = box(0.17, 0.07, 0.08, ink);
+    nose.position.set(0, 1.04, -1.05);
+    const mouth = box(0.13, 0.025, 0.05, ink);
+    mouth.position.set(0, 0.92, -1.02);
     const eyeL = box(0.09, 0.1, 0.05, ink);
     eyeL.position.set(-0.12, 1.15, -0.78);
     const eyeR = eyeL.clone();
@@ -33204,17 +33205,18 @@ void main() {
     earR.position.set(0.3, 0.94, -0.5);
     earR.rotation.z = -0.12;
     const tailRoot = new Group();
-    tailRoot.position.set(0, 0.62, 0.56);
-    const tailA = box(0.15, 0.15, 0.26, gold);
-    tailA.position.set(0, 0.02, 0.12);
-    const tailB = box(0.13, 0.13, 0.24, c(coatDark));
-    tailB.position.set(0, 0.07, 0.31);
-    tailB.rotation.x = -0.35;
-    const tailTip = box(0.12, 0.12, 0.2, c(feather2));
-    tailTip.position.set(0, 0.17, 0.47);
-    tailTip.rotation.x = -0.5;
+    tailRoot.position.set(0, 0.52, 0.54);
+    const tailA = box(0.16, 0.16, 0.3, gold);
+    tailA.position.set(0, 0.01, 0.14);
+    const tailB = box(0.14, 0.14, 0.28, c(coatDark));
+    tailB.position.set(0, -0.03, 0.38);
+    tailB.rotation.x = 0.2;
+    const tailTip = box(0.13, 0.13, 0.24, c(feather2));
+    tailTip.position.set(0, -0.09, 0.6);
+    tailTip.rotation.x = 0.3;
     tailRoot.add(tailA, tailB, tailTip);
-    tailRoot.rotation.x = 0.15;
+    tailRoot.rotation.x = 0.5;
+    tailRoot.rotation.y = 0.3;
     const legs = [];
     for (const [lx, lz] of [[-0.19, -0.3], [0.19, -0.3], [-0.19, 0.36], [0.19, 0.36]]) {
       const leg = box(0.15, 0.44, 0.15, gold);
@@ -33629,6 +33631,54 @@ void main() {
       camera.position.copy(camPos);
       camera.lookAt(camTarget);
     }
+    const between = /* @__PURE__ */ new Set();
+    const fadeRay = new Raycaster();
+    const fadeDir = new Vector3();
+    const fadeTo = /* @__PURE__ */ new Map();
+    function ownMaterials(g) {
+      let list = g.userData.ownMats;
+      if (list) return list;
+      list = [];
+      g.traverse((o) => {
+        const mesh = o;
+        if (!mesh.isMesh) return;
+        const m = mesh.material;
+        const swap = (mm) => {
+          const copy = mm.clone();
+          copy.transparent = true;
+          return copy;
+        };
+        mesh.material = Array.isArray(m) ? m.map(swap) : swap(m);
+        const now = mesh.material;
+        if (Array.isArray(now)) list.push(...now);
+        else list.push(now);
+      });
+      g.userData.ownMats = list;
+      return list;
+    }
+    function fadeBlockers() {
+      fadeDir.subVectors(camTarget, camera.position);
+      const len = fadeDir.length();
+      if (len < 0.4) return;
+      fadeDir.normalize();
+      fadeRay.set(camera.position, fadeDir);
+      fadeRay.far = len - 0.45;
+      between.clear();
+      for (const hit of fadeRay.intersectObject(propsGroup, true)) {
+        let node = hit.object;
+        while (node && node.parent !== propsGroup) node = node.parent;
+        if (node) between.add(node);
+      }
+      for (const child of propsGroup.children) {
+        const want = between.has(child) ? 0.22 : 1;
+        const now = fadeTo.get(child) ?? 1;
+        if (Math.abs(now - want) < 5e-3) continue;
+        const next = now + (want - now) * 0.3;
+        fadeTo.set(child, next);
+        for (const m of ownMaterials(child)) m.opacity = next;
+        child.visible = next > 0.05;
+      }
+    }
     let dayMinutes = DAY_START;
     function clockText() {
       const m = Math.floor(dayMinutes) % 1440;
@@ -33853,6 +33903,7 @@ void main() {
       skyDome.position.copy(camera.position);
       stars.position.copy(camera.position);
       updateCamera(dt, !started);
+      if (!firstPerson) fadeBlockers();
       started = true;
       renderer.render(scene, camera);
       drawHud();
