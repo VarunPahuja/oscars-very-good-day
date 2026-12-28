@@ -858,7 +858,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             e.preventDefault();
             return;
         }
-        if (e.key.toLowerCase() === 'v' && !mapOpen) {
+        if ((e.key.toLowerCase() === 'v' || e.key === 'F5') && !mapOpen) {
             firstPerson = !firstPerson;
             oscar.visible = !firstPerson;
             started = false;          // snap rather than swoop between cameras
@@ -877,6 +877,10 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     let yaw = 0;
     let dragging = false;
     let lastX = 0;
+    let lastY = 0;
+    /** How far above his shoulder the camera rides, and how far back it sits. */
+    let camLift = 0.4;
+    let camZoom = 0;
     // The map button, in internal pixels, set by drawHud each frame.
     let mapButton: { x: number; y: number; w: number; h: number } | null = null;
     const onPointerDown = (e: PointerEvent): void => {
@@ -895,13 +899,23 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         }
         dragging = true;
         lastX = e.clientX;
+        lastY = e.clientY;
     };
     const onPointerUp = (): void => { dragging = false; };
     const onPointerMove = (e: PointerEvent): void => {
         if (!dragging) return;
+        // Round him, and up or down over his shoulder, the way a third person
+        // game does it. The wheel pulls in and out.
         yaw -= (e.clientX - lastX) * 0.006;
         lastX = e.clientX;
+        camLift = Math.max(-0.25, Math.min(2.6, camLift + (e.clientY - lastY) * 0.01));
+        lastY = e.clientY;
     };
+    const onWheel = (e: WheelEvent): void => {
+        camZoom = Math.max(-1.4, Math.min(3.4, camZoom + e.deltaY * 0.002));
+        e.preventDefault();
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointerup', onPointerUp);
     canvas.addEventListener('pointercancel', onPointerUp);
@@ -959,8 +973,8 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
         const twoShot = nearD < 2.8;
         // At his own height, just over his shoulder, looking level: he is in the
         // room with them, not hovering over a doll's house.
-        const back = indoors ? (twoShot ? 3.5 : 3.2) : 4.4;
-        const up = indoors ? 0.4 : 0.5;
+        const back = Math.max(1.8, (indoors ? (twoShot ? 3.5 : 3.2) : 4.4) + camZoom);
+        const up = camLift;
         camera.fov = indoors ? 68 : 60;
         camera.updateProjectionMatrix();
         // With someone right beside him, the camera swings round to the side so

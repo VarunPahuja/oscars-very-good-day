@@ -33375,7 +33375,7 @@ void main() {
         e.preventDefault();
         return;
       }
-      if (e.key.toLowerCase() === "v" && !mapOpen) {
+      if ((e.key.toLowerCase() === "v" || e.key === "F5") && !mapOpen) {
         firstPerson = !firstPerson;
         oscar.visible = !firstPerson;
         started = false;
@@ -33398,6 +33398,9 @@ void main() {
     let yaw = 0;
     let dragging = false;
     let lastX = 0;
+    let lastY = 0;
+    let camLift = 0.4;
+    let camZoom = 0;
     let mapButton = null;
     const onPointerDown = (e) => {
       const box2 = canvas.getBoundingClientRect();
@@ -33414,6 +33417,7 @@ void main() {
       }
       dragging = true;
       lastX = e.clientX;
+      lastY = e.clientY;
     };
     const onPointerUp = () => {
       dragging = false;
@@ -33422,7 +33426,14 @@ void main() {
       if (!dragging) return;
       yaw -= (e.clientX - lastX) * 6e-3;
       lastX = e.clientX;
+      camLift = Math.max(-0.25, Math.min(2.6, camLift + (e.clientY - lastY) * 0.01));
+      lastY = e.clientY;
     };
+    const onWheel = (e) => {
+      camZoom = Math.max(-1.4, Math.min(3.4, camZoom + e.deltaY * 2e-3));
+      e.preventDefault();
+    };
+    canvas.addEventListener("wheel", onWheel, { passive: false });
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointerup", onPointerUp);
     canvas.addEventListener("pointercancel", onPointerUp);
@@ -33461,8 +33472,8 @@ void main() {
       const near = nearestPerson();
       const nearD = near ? Math.hypot(near.x - player.x, near.z - player.z) : 99;
       const twoShot = nearD < 2.8;
-      const back2 = indoors ? twoShot ? 3.5 : 3.2 : 4.4;
-      const up = indoors ? 0.4 : 0.5;
+      const back2 = Math.max(1.8, (indoors ? twoShot ? 3.5 : 3.2 : 4.4) + camZoom);
+      const up = camLift;
       camera.fov = indoors ? 68 : 60;
       camera.updateProjectionMatrix();
       let camYaw = yaw;
