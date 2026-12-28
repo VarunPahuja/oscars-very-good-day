@@ -20,6 +20,10 @@ export interface PlateLine {
     /** A thought of Oscar's rather than something said out loud. */
     think: boolean;
     alpha?: number;
+    /** How much of the line has typed out, in characters. */
+    shown?: number;
+    /** Show the little arrow: the line is done, waiting for him. */
+    arrow?: boolean;
 }
 
 export interface HudState {
@@ -223,37 +227,80 @@ export function drawMapButton(ctx: CanvasRenderingContext2D, at: HudLayout, u: n
 }
 
 /**
- * The dialogue plate: a band across the bottom, inset, the name on its own row
- * and the line flowing at the full width. Returns the height it used, so a
- * caller with more than one line can stack them.
+ * The dialogue box: a cream panel with a thick ink border, inset from the edges
+ * of the screen, tall enough for two lines whatever the line is. The speaker's
+ * name hangs off the top edge on the left in an ink tab, and when the line has
+ * finished a little arrow blinks in the corner waiting for him to press.
+ *
+ * Returns the height it used, so a caller with a prompt pill can sit it above.
  */
 export function drawPlate(
     ctx: CanvasRenderingContext2D, w: number, bottom: number, plate: PlateLine, u: number,
 ): number {
-    const padX = 5 * u;
-    const bandW = w - 12 * u;
-    const nameW = textWidth(plate.who, 1) * u + 4 * u;
-    const rows = wrapWords(plate.text, (bandW - padX * 2) / u);
-    const boxH = (6 + rows.length * 9 + 3) * u;
-    const bx = 6 * u;
+    const side = 4 * u;
+    const foot = 3 * u;
+    const padX = 6 * u;
+    const padY = 4 * u;
+    const lineH = 9 * u;
+    const boxW = w - side * 2;
+    // Measured on the whole line, not on what has typed: the box must not grow
+    // a row halfway through a sentence.
+    const rows = wrapWords(plate.text, (boxW - padX * 2) / u);
+    const lines = Math.max(2, rows.length);
+    const boxH = padY * 2 + lines * lineH;
+    const bx = side;
     const by = bottom - boxH;
+    const shown = plate.shown === undefined ? plate.text.length : Math.max(0, Math.floor(plate.shown));
+
     ctx.globalAlpha = plate.alpha === undefined ? 1 : Math.max(0, Math.min(1, plate.alpha));
-    ctx.fillStyle = plate.think ? 'rgba(47,38,32,0.5)' : 'rgba(24,17,12,0.78)';
-    ctx.fillRect(bx - 2 * u, by - 2 * u, bandW + 4 * u, boxH + 4 * u);
-    ctx.fillStyle = plate.think ? 'rgba(251,241,220,0.3)' : P.paper;
-    ctx.fillRect(bx, by, nameW, 9 * u);
+
+    // The border: ink, thick, with the cream face inside it.
+    const b = 2 * u;
+    ctx.fillStyle = P.panel;
+    ctx.fillRect(bx - b, by - b, boxW + b * 2, boxH + b * 2);
+    ctx.fillStyle = P.paper;
+    ctx.fillRect(bx, by, boxW, boxH);
+    // A second, thinner ink line just inside, the way the games double them up.
+    ctx.fillStyle = P.panel;
+    ctx.fillRect(bx + b, by + b, boxW - b * 2, u);
+    ctx.fillRect(bx + b, by + boxH - b - u, boxW - b * 2, u);
+
+    // The name tab, hanging off the top edge on the left, in ink with cream type.
+    const tabW = textWidth(plate.who, 1) * u + 8 * u;
+    const tabH = 11 * u;
+    const tabX = bx + 4 * u;
+    const tabY = by - tabH + b;
+    ctx.fillStyle = P.panel;
+    ctx.fillRect(tabX - b, tabY - b, tabW + b * 2, tabH + b * 2);
     ctx.save();
-    ctx.translate(bx + 2 * u, by + u);
+    ctx.translate(tabX + 4 * u, tabY + 2 * u);
     ctx.scale(u, u);
-    drawText(ctx, plate.who, 0, 0, plate.think ? P.paper : P.ink, 1);
+    drawText(ctx, plate.who, 0, 0, P.paper, 1);
     ctx.restore();
+
+    // The line, revealed a character at a time across the rows.
+    let left = shown;
     rows.forEach((row, i) => {
+        if (left <= 0) return;
+        const piece = row.slice(0, left);
+        left -= row.length + 1;
         ctx.save();
-        ctx.translate(bx + padX, by + (12 + i * 9) * u);
+        ctx.translate(bx + padX, by + padY + i * lineH);
         ctx.scale(u, u);
-        drawText(ctx, row, 0, 0, P.paper, 1);
+        drawText(ctx, piece, 0, 0, P.ink, 1);
         ctx.restore();
     });
+
+    // The arrow: on and off twice a second, in the bottom right corner.
+    if (plate.arrow && Math.floor(performance.now() / 250) % 2 === 0) {
+        const ax = bx + boxW - 7 * u;
+        const ay = by + boxH - 6 * u;
+        ctx.fillStyle = P.panel;
+        for (let i = 0; i < 4; i++) {
+            ctx.fillRect(ax + i * u, ay + i * u, (7 - i * 2) * u, u);
+        }
+    }
+
     ctx.globalAlpha = 1;
     return boxH;
 }

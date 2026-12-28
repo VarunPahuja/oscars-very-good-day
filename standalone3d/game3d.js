@@ -28525,6 +28525,24 @@ void main() {
     }
   };
 
+  // src/shared/typewriter.ts
+  var CHARS_PER_SECOND = 36;
+  function newTyping(text) {
+    return { text, shown: 0, done: text.length === 0 };
+  }
+  function tickTyping(t, dt) {
+    if (t.done) return;
+    t.shown = Math.min(t.text.length, t.shown + dt * CHARS_PER_SECOND);
+    if (t.shown >= t.text.length) {
+      t.shown = t.text.length;
+      t.done = true;
+    }
+  }
+  function finishTyping(t) {
+    t.shown = t.text.length;
+    t.done = true;
+  }
+
   // node_modules/three/examples/jsm/utils/BufferGeometryUtils.js
   function mergeGeometries(geometries, useGroups = false) {
     const isIndexed = geometries[0].index !== null;
@@ -29712,30 +29730,57 @@ void main() {
     return b;
   }
   function drawPlate(ctx, w, bottom, plate, u) {
-    const padX = 5 * u;
-    const bandW = w - 12 * u;
-    const nameW = textWidth(plate.who, 1) * u + 4 * u;
-    const rows = wrapWords(plate.text, (bandW - padX * 2) / u);
-    const boxH = (6 + rows.length * 9 + 3) * u;
-    const bx2 = 6 * u;
+    const side = 4 * u;
+    const foot = 3 * u;
+    const padX = 6 * u;
+    const padY = 4 * u;
+    const lineH = 9 * u;
+    const boxW = w - side * 2;
+    const rows = wrapWords(plate.text, (boxW - padX * 2) / u);
+    const lines = Math.max(2, rows.length);
+    const boxH = padY * 2 + lines * lineH;
+    const bx2 = side;
     const by = bottom - boxH;
+    const shown = plate.shown === void 0 ? plate.text.length : Math.max(0, Math.floor(plate.shown));
     ctx.globalAlpha = plate.alpha === void 0 ? 1 : Math.max(0, Math.min(1, plate.alpha));
-    ctx.fillStyle = plate.think ? "rgba(47,38,32,0.5)" : "rgba(24,17,12,0.78)";
-    ctx.fillRect(bx2 - 2 * u, by - 2 * u, bandW + 4 * u, boxH + 4 * u);
-    ctx.fillStyle = plate.think ? "rgba(251,241,220,0.3)" : P.paper;
-    ctx.fillRect(bx2, by, nameW, 9 * u);
+    const b = 2 * u;
+    ctx.fillStyle = P.panel;
+    ctx.fillRect(bx2 - b, by - b, boxW + b * 2, boxH + b * 2);
+    ctx.fillStyle = P.paper;
+    ctx.fillRect(bx2, by, boxW, boxH);
+    ctx.fillStyle = P.panel;
+    ctx.fillRect(bx2 + b, by + b, boxW - b * 2, u);
+    ctx.fillRect(bx2 + b, by + boxH - b - u, boxW - b * 2, u);
+    const tabW = textWidth(plate.who, 1) * u + 8 * u;
+    const tabH = 11 * u;
+    const tabX = bx2 + 4 * u;
+    const tabY = by - tabH + b;
+    ctx.fillStyle = P.panel;
+    ctx.fillRect(tabX - b, tabY - b, tabW + b * 2, tabH + b * 2);
     ctx.save();
-    ctx.translate(bx2 + 2 * u, by + u);
+    ctx.translate(tabX + 4 * u, tabY + 2 * u);
     ctx.scale(u, u);
-    drawText(ctx, plate.who, 0, 0, plate.think ? P.paper : P.ink, 1);
+    drawText(ctx, plate.who, 0, 0, P.paper, 1);
     ctx.restore();
+    let left = shown;
     rows.forEach((row, i) => {
+      if (left <= 0) return;
+      const piece = row.slice(0, left);
+      left -= row.length + 1;
       ctx.save();
-      ctx.translate(bx2 + padX, by + (12 + i * 9) * u);
+      ctx.translate(bx2 + padX, by + padY + i * lineH);
       ctx.scale(u, u);
-      drawText(ctx, row, 0, 0, P.paper, 1);
+      drawText(ctx, piece, 0, 0, P.ink, 1);
       ctx.restore();
     });
+    if (plate.arrow && Math.floor(performance.now() / 250) % 2 === 0) {
+      const ax = bx2 + boxW - 7 * u;
+      const ay = by + boxH - 6 * u;
+      ctx.fillStyle = P.panel;
+      for (let i = 0; i < 4; i++) {
+        ctx.fillRect(ax + i * u, ay + i * u, (7 - i * 2) * u, u);
+      }
+    }
     ctx.globalAlpha = 1;
     return boxH;
   }
@@ -30988,9 +31033,17 @@ void main() {
       return Math.max(1.2, Math.min(4, 0.6 + text.length * 0.048));
     }
     function say(who, text) {
-      plate = { who, text, life: dwellFor(text) };
+      plate = { who, text, life: dwellFor(text) + 8, typing: newTyping(text) };
     }
     function tryTalk() {
+      if (plate) {
+        if (!plate.typing.done) {
+          finishTyping(plate.typing);
+          return;
+        }
+        plate = null;
+        return;
+      }
       for (const sp of spots) {
         if (sp.found) continue;
         if (Math.hypot(sp.x - player.x, sp.z - player.z) < 1.8) {
@@ -31331,7 +31384,14 @@ void main() {
         clock: clockText(),
         goal: null,
         prompt: currentPrompt(),
-        plate: plate ? { who: plate.who, text: plate.text, think: false, alpha: Math.min(1, plate.life / 0.35) } : null,
+        plate: plate ? {
+          who: plate.who,
+          text: plate.text,
+          think: false,
+          alpha: Math.min(1, plate.life / 0.35),
+          shown: plate.typing.shown,
+          arrow: plate.typing.done
+        } : null,
         end: ended ? { headline: TEXT.ending.headline, sub: TEXT.ending.line } : null
       };
       const list = measureList(state.items, u, internalW);
@@ -31439,7 +31499,8 @@ void main() {
         }
       }
       if (plate) {
-        plate.life -= dt;
+        tickTyping(plate.typing, dt);
+        if (plate.typing.done) plate.life -= dt;
         if (plate.life <= 0) plate = null;
       }
       skyDome.position.copy(camera.position);
@@ -31471,6 +31532,7 @@ void main() {
         family: family.map((m) => ({ name: m.name, visible: m.group.visible }))
       }),
       talk: () => tryTalk(),
+      say: (who, text) => say(who, text),
       map: () => mapOpen,
       firstPerson: () => firstPerson,
       toggleMap: () => {

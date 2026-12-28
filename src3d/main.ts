@@ -6,6 +6,7 @@
 // resolution, so every pixel in the picture is the same size and lines up.
 
 import * as THREE from 'three';
+import { Typing, newTyping, tickTyping, finishTyping } from '../src/shared/typewriter';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
     MAP_W, MAP_H, HOUSE, GARDEN, ROOMS, ROOM_DOORS, POND, PATHS, TREES, BUSHES, LANDMARKS,
@@ -731,7 +732,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
 
     /* ------------------------------------------------------------------ speech */
 
-    interface Plate { who: string; text: string; life: number; }
+    interface Plate { who: string; text: string; life: number; typing: Typing; }
     let plate: Plate | null = null;
 
     /** The map: off until he asks for it. */
@@ -746,10 +747,22 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
     }
 
     function say(who: string, text: string): void {
-        plate = { who, text, life: dwellFor(text) };
+        // The line types out; the dwell only starts once it has finished, and it
+        // is long enough that the box never vanishes while he is still reading.
+        plate = { who, text, life: dwellFor(text) + 8, typing: newTyping(text) };
     }
 
     function tryTalk(): void {
+        // A line on screen owns the press: the first one fills it, the next
+        // takes it away. He is never made to wait for the typing.
+        if (plate) {
+            if (!plate.typing.done) {
+                finishTyping(plate.typing);
+                return;
+            }
+            plate = null;
+            return;
+        }
         for (const sp of spots) {
             if (sp.found) continue;
             if (Math.hypot(sp.x - player.x, sp.z - player.z) < 1.8) {
@@ -1137,7 +1150,11 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             goal: null,
             prompt: currentPrompt(),
             plate: plate
-                ? { who: plate.who, text: plate.text, think: false, alpha: Math.min(1, plate.life / 0.35) }
+                ? {
+                    who: plate.who, text: plate.text, think: false,
+                    alpha: Math.min(1, plate.life / 0.35),
+                    shown: plate.typing.shown, arrow: plate.typing.done,
+                }
                 : null,
             end: ended ? { headline: TEXT.ending.headline, sub: TEXT.ending.line } : null,
         };
@@ -1269,7 +1286,8 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             }
         }
         if (plate) {
-            plate.life -= dt;
+            tickTyping(plate.typing, dt);
+            if (plate.typing.done) plate.life -= dt;
             if (plate.life <= 0) plate = null;
         }
 
@@ -1303,6 +1321,7 @@ export function mount3d(host: HTMLElement): { destroy: () => void } {
             family: family.map((m) => ({ name: m.name, visible: m.group.visible })),
         }),
         talk: () => tryTalk(),
+        say: (who: string, text: string) => say(who, text),
         map: () => mapOpen,
         firstPerson: () => firstPerson,
         toggleMap: () => { mapOpen = !mapOpen; },
